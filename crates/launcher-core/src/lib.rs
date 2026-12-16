@@ -4,7 +4,14 @@
 //! para poder probarlo sin Tauri y reutilizarlo con otra UI en el futuro.
 
 pub mod auth;
+pub mod download;
 pub mod error;
+pub mod install;
+pub mod instance;
+pub mod java;
+pub mod launch;
+pub mod meta;
+pub mod os;
 pub mod paths;
 
 pub use error::{Error, Result};

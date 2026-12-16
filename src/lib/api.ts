@@ -31,3 +31,35 @@ export const api = {
   setActive: (uuid: string) => invoke<AccountsView>("set_active_account", { uuid }),
   dataDir: () => invoke<string>("data_dir"),
 };
+
+export type VersionSummary = {
+  id: string;
+  type: "release" | "snapshot" | "old_beta" | "old_alpha";
+  releaseTime: string;
+};
+
+export type Instance = {
+  id: string;
+  name: string;
+  group: string | null;
+  version: string;
+  created_at: number;
+  last_played: number | null;
+};
+
+export type Stage = "version" | "libraries" | "natives" | "assets" | "java";
+
+export type LaunchProgress = { instance_id: string; stage: Stage; done: number; total: number };
+export type GameLog = { instance_id: string; line: string };
+export type GameExit = { instance_id: string; code: number | null };
+
+export const instancesApi = {
+  listVersions: (includeSnapshots: boolean) =>
+    invoke<VersionSummary[]>("list_versions", { includeSnapshots }),
+  list: () => invoke<Instance[]>("list_instances"),
+  create: (name: string, version: string, group: string | null) =>
+    invoke<Instance[]>("create_instance", { name, version, group }),
+  remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),
+  openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
+  launch: (id: string) => invoke<void>("launch_instance", { id }),
+};

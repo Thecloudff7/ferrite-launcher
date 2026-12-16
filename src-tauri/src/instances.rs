@@ -1,0 +1,231 @@
+//! Comandos de versiones, instancias y lanzamiento.
+
+use launcher_core::auth::{Account, MicrosoftAuth};
+use launcher_core::install::{Installer, Progress};
+use launcher_core::instance::Instance;
+use launcher_core::meta::{VersionManifest, VersionSummary, VersionType};
+use launcher_core::os::Env;
+use launcher_core::{Error, launch};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+use tokio::io::{AsyncBufReadExt, BufReader};
+
+use crate::AppState;
+
+type CmdResult<T> = Result<T, String>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+#[tauri::command]
+pub async fn list_versions(
+    state: State<'_, AppState>,
+    include_snapshots: bool,
+) -> CmdResult<Vec<VersionSummary>> {
+    let mut cache = state.manifest.lock().await;
+    if cache.is_none() {
+        *cache = Some(VersionManifest::fetch(&state.http).await.map_err(err)?);
+    }
+    let manifest = cache.as_ref().expect("recién cargado");
+    Ok(manifest
+        .versions
+        .iter()
+        .filter(|v| {
+            v.kind == VersionType::Release || (include_snapshots && v.kind == VersionType::Snapshot)
+        })
+        .cloned()
+        .collect())
+}
+
+#[tauri::command]
+pub async fn list_instances(state: State<'_, AppState>) -> CmdResult<Vec<Instance>> {
+    state.instances.list().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn create_instance(
+    state: State<'_, AppState>,
+    name: String,
+    version: String,
+    group: Option<String>,
+) -> CmdResult<Vec<Instance>> {
+    state
+        .instances
+        .create(&name, &version, group)
+        .await
+        .map_err(err)?;
+    state.instances.list().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn delete_instance(state: State<'_, AppState>, id: String) -> CmdResult<Vec<Instance>> {
+    if state.running.lock().await.contains(&id) {
+        return Err("cierra el juego antes de borrar la instancia".into());
+    }
+    state.instances.delete(&id).await.map_err(err)?;
+    state.instances.list().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn open_instance_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<()> {
+    let dir = state.instances.game_dir(&id);
+    app.opener()
+        .open_path(dir.display().to_string(), None::<&str>)
+        .map_err(err)
+}
+
+#[derive(Clone, Serialize)]
+struct ProgressEvent<'a> {
+    instance_id: &'a str,
+    #[serde(flatten)]
+    progress: Progress,
+}
+
+#[derive(Clone, Serialize)]
+struct LogEvent<'a> {
+    instance_id: &'a str,
+    line: String,
+}
+
+#[derive(Clone, Serialize)]
+struct ExitEvent<'a> {
+    instance_id: &'a str,
+    code: Option<i32>,
+}
+
+/// Cuenta activa con el token renovado si hacía falta.
+async fn active_account(state: &AppState) -> CmdResult<Account> {
+    let account = state
+        .accounts
+        .lock()
+        .await
+        .active()
+        .cloned()
+        .ok_or("añade o elige una cuenta antes de jugar")?;
+    if !account.is_microsoft() || !account.needs_refresh(crate::now_secs()) {
+        return Ok(account);
+    }
+    let id = state.ms_client_id.clone().unwrap_or_default();
+    let refreshed = MicrosoftAuth::new(state.http.clone(), id)
+        .map_err(err)?
+        .refresh(&account)
+        .await
+        .map_err(|e| format!("no se pudo renovar la sesión, vuelve a iniciar sesión: {e}"))?;
+    let mut store = state.accounts.lock().await;
+    store.upsert(refreshed.clone());
+    store.save().await.map_err(err)?;
+    Ok(refreshed)
+}
+
+/// Descarga lo que falte y arranca el juego. Vuelve en cuanto el proceso ha arrancado;
+/// los logs llegan como eventos `game-log` y el cierre como `game-exit`.
+#[tauri::command]
+pub async fn launch_instance(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<()> {
+    if !state.running.lock().await.insert(id.clone()) {
+        return Err("esta instancia ya está en marcha".into());
+    }
+    let result = prepare_and_spawn(&app, &state, &id).await;
+    if result.is_err() {
+        state.running.lock().await.remove(&id);
+    }
+    result
+}
+
+async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdResult<()> {
+    let account = active_account(state).await?;
+    let mut instance = state.instances.get(id).await.map_err(err)?;
+    let game_dir = state.instances.game_dir(id);
+    let env = Env::current();
+
+    let progress = |p: Progress| {
+        // Los assets son miles de archivos: no saturar la interfaz.
+        if p.total < 200 || p.done.is_multiple_of(50) || p.done == p.total {
+            let _ = app.emit(
+                "launch-progress",
+                ProgressEvent {
+                    instance_id: id,
+                    progress: p,
+                },
+            );
+        }
+    };
+    let installer = Installer {
+        http: &state.http,
+        paths: &state.paths,
+        env: &env,
+    };
+    let prepared = installer
+        .install(
+            &instance.version,
+            &game_dir,
+            instance.settings.java_path.as_deref(),
+            &progress,
+        )
+        .await
+        .map_err(|e: Error| err(e))?;
+
+    let cmd = launch::build(&prepared, &account, &instance.settings, &game_dir, &env);
+    let _ = app.emit(
+        "game-log",
+        LogEvent {
+            instance_id: id,
+            line: format!(
+                "[launcher] {}",
+                cmd.redacted(launch::access_token(&account))
+            ),
+        },
+    );
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("no se pudo arrancar Java: {e}"))?;
+
+    instance.last_played = Some(crate::now_secs());
+    let _ = state.instances.save(&instance).await;
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let app = app.clone();
+    let id = id.to_owned();
+    tauri::async_runtime::spawn(async move {
+        let pipe = |reader: Option<Box<dyn tokio::io::AsyncRead + Unpin + Send>>| {
+            let app = app.clone();
+            let id = id.clone();
+            async move {
+                let Some(reader) = reader else { return };
+                let mut lines = BufReader::new(reader).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    let _ = app.emit(
+                        "game-log",
+                        LogEvent {
+                            instance_id: &id,
+                            line,
+                        },
+                    );
+                }
+            }
+        };
+        let out = pipe(stdout.map(|s| Box::new(s) as _));
+        let errs = pipe(stderr.map(|s| Box::new(s) as _));
+        let (_, _, status) = tokio::join!(out, errs, child.wait());
+        let code = status.ok().and_then(|s| s.code());
+        app.state::<AppState>().running.lock().await.remove(&id);
+        let _ = app.emit(
+            "game-exit",
+            ExitEvent {
+                instance_id: &id,
+                code,
+            },
+        );
+    });
+    Ok(())
+}

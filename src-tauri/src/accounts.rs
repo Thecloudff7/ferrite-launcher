@@ -1,4 +1,4 @@
-//! Comandos que la interfaz llama con `invoke(...)`.
+//! Comandos de cuentas.
 
 use launcher_core::auth::{Account, AccountKind, DeviceCode, MicrosoftAuth};
 use serde::Serialize;
@@ -98,15 +98,12 @@ pub async fn finish_microsoft_login(
 #[tauri::command]
 pub async fn refresh_active_account(state: State<'_, AppState>) -> CmdResult<AccountsView> {
     let active = state.accounts.lock().await.active().cloned();
-    if let Some(account) = active {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if account.is_microsoft() && account.needs_refresh(now) {
-            let refreshed = ms_auth(&state)?.refresh(&account).await.map_err(err)?;
-            save_account(&state, refreshed).await?;
-        }
+    if let Some(account) = active
+        && account.is_microsoft()
+        && account.needs_refresh(crate::now_secs())
+    {
+        let refreshed = ms_auth(&state)?.refresh(&account).await.map_err(err)?;
+        save_account(&state, refreshed).await?;
     }
     Ok(view(&state).await)
 }

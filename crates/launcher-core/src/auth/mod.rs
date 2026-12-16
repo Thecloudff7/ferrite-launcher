@@ -4,6 +4,7 @@ mod microsoft;
 mod offline;
 mod store;
 
+pub(crate) use microsoft::now_secs;
 pub use microsoft::{DeviceCode, MicrosoftAuth};
 pub use offline::offline_uuid;
 pub use store::AccountStore;

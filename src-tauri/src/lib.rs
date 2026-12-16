@@ -1,6 +1,11 @@
-mod commands;
+mod accounts;
+mod instances;
+
+use std::collections::HashSet;
 
 use launcher_core::auth::AccountStore;
+use launcher_core::instance::InstanceManager;
+use launcher_core::meta::VersionManifest;
 use launcher_core::paths::LauncherPaths;
 use tauri::Manager;
 use tokio::sync::Mutex;
@@ -9,8 +14,20 @@ pub struct AppState {
     pub paths: LauncherPaths,
     pub http: reqwest::Client,
     pub accounts: Mutex<AccountStore>,
+    pub instances: InstanceManager,
+    /// Lista de versiones de Mojang, cacheada mientras la app está abierta.
+    pub manifest: Mutex<Option<VersionManifest>>,
+    /// Instancias con el juego abierto.
+    pub running: Mutex<HashSet<String>>,
     /// Client ID de Azure. Se lee en tiempo de ejecución o se incrusta al compilar.
     pub ms_client_id: Option<String>,
+}
+
+pub(crate) fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -30,22 +47,31 @@ pub fn run() {
                 .build()?;
 
             app.manage(AppState {
+                instances: InstanceManager::new(paths.instances_dir()),
                 paths,
                 http,
                 accounts: Mutex::new(accounts),
+                manifest: Mutex::new(None),
+                running: Mutex::new(HashSet::new()),
                 ms_client_id,
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::list_accounts,
-            commands::add_offline_account,
-            commands::start_microsoft_login,
-            commands::finish_microsoft_login,
-            commands::refresh_active_account,
-            commands::remove_account,
-            commands::set_active_account,
-            commands::data_dir,
+            accounts::list_accounts,
+            accounts::add_offline_account,
+            accounts::start_microsoft_login,
+            accounts::finish_microsoft_login,
+            accounts::refresh_active_account,
+            accounts::remove_account,
+            accounts::set_active_account,
+            accounts::data_dir,
+            instances::list_versions,
+            instances::list_instances,
+            instances::create_instance,
+            instances::delete_instance,
+            instances::open_instance_folder,
+            instances::launch_instance,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar la aplicación");
