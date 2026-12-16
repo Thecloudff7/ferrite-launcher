@@ -1,0 +1,10 @@
+//! Núcleo del launcher.
+//!
+//! Todo lo que no es interfaz vive aquí (cuentas, descargas, instancias),
+//! para poder probarlo sin Tauri y reutilizarlo con otra UI en el futuro.
+
+pub mod auth;
+pub mod error;
+pub mod paths;
+
+pub use error::{Error, Result};

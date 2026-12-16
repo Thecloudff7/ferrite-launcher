@@ -1,0 +1,44 @@
+use std::path::{Path, PathBuf};
+
+use directories::ProjectDirs;
+
+use crate::{Error, Result};
+
+/// Carpetas donde el launcher guarda sus datos.
+///
+/// Windows: `%APPDATA%\RustLauncher\data`
+/// macOS:   `~/Library/Application Support/dev.thecloud.RustLauncher`
+/// Linux:   `~/.local/share/rustlauncher`
+#[derive(Debug, Clone)]
+pub struct LauncherPaths {
+    root: PathBuf,
+}
+
+impl LauncherPaths {
+    pub fn from_system() -> Result<Self> {
+        let dirs = ProjectDirs::from("dev", "thecloud", "RustLauncher").ok_or(Error::NoDataDir)?;
+        Ok(Self::new(dirs.data_dir()))
+    }
+
+    /// Útil para tests o para un modo "portable".
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn accounts_file(&self) -> PathBuf {
+        self.root.join("accounts.json")
+    }
+
+    pub fn instances_dir(&self) -> PathBuf {
+        self.root.join("instances")
+    }
+
+    pub fn shared_dir(&self) -> PathBuf {
+        // librerías, assets y versiones compartidas entre instancias
+        self.root.join("meta")
+    }
+}

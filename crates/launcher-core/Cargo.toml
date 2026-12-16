@@ -1,0 +1,19 @@
+[package]
+name = "launcher-core"
+description = "Núcleo del launcher: cuentas, descargas, instancias. Sin dependencias de UI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+uuid = { version = "1", features = ["serde", "v4"] }
+md-5 = "0.10"
+directories = "6"
+
+[dev-dependencies]
+tempfile = "3"
