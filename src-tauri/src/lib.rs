@@ -42,6 +42,7 @@ pub(crate) fn now_secs() -> u64 {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let paths = LauncherPaths::from_system()?;
             let accounts =
@@ -103,6 +104,7 @@ pub fn run() {
             modpacks::curseforge_files,
             modpacks::curseforge_install,
             modpacks::import_pack,
+            modpacks::import_pack_file,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar la aplicación");

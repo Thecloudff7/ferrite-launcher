@@ -17,5 +17,6 @@ pub mod meta;
 pub mod modrinth;
 pub mod os;
 pub mod paths;
+pub mod prism;
 
 pub use error::{Error, Result};

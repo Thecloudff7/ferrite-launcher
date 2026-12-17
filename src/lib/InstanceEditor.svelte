@@ -1,7 +1,8 @@
 <script lang="ts">
   import PixelIcon from "$lib/PixelIcon.svelte";
+  import { instLoader } from "$lib/format";
   import Icon from "$lib/Icon.svelte";
-  import { instancesApi as api, loaderLabel, type Instance } from "$lib/api";
+  import { instancesApi as api, type Instance } from "$lib/api";
 
   let {
     instance,
@@ -97,7 +98,7 @@
       <div class="version">
         <span>Minecraft <span class="mono">{instance.version}</span></span>
         <span>·</span>
-        <span>{loaderLabel(instance.loader)}</span>
+        <span>{instLoader(instance).full}</span>
       </div>
 
       <div class="mem">

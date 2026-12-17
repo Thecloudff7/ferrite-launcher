@@ -11,10 +11,9 @@
   import PixelIcon from "$lib/PixelIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { STAGES, percent } from "$lib/stages";
-  import { ago, date, gb, loaderClass, loaderName } from "$lib/format";
+  import { ago, date, gb, instLoader } from "$lib/format";
   import {
     instancesApi as api,
-    loaderLabel,
     type GameExit,
     type GameLog,
     type Instance,
@@ -62,7 +61,7 @@
 
   const visible = $derived.by(() => {
     const q = filter.trim().toLowerCase();
-    return q ? instances.filter((i) => `${i.name} ${i.version} ${loaderName(i.loader)}`.toLowerCase().includes(q)) : instances;
+    return q ? instances.filter((i) => `${i.name} ${i.version} ${instLoader(i).full}`.toLowerCase().includes(q)) : instances;
   });
 
   const groups = $derived.by(() => {
@@ -296,7 +295,7 @@
                   <span class="name">{inst.name}</span>
                   <span class="line">
                     <span class="mono ver">{inst.version}</span>
-                    <span class={`badge ${loaderClass(inst.loader)}`}>{loaderName(inst.loader)}</span>
+                    <span class={`badge ${instLoader(inst).cls}`}>{instLoader(inst).name}</span>
                   </span>
                   {#if p}
                     <span class="bar mini"><div style:width={`${percent(p)}%`}></div></span>
@@ -321,7 +320,7 @@
             <h2>{current.name}</h2>
             <div class="line">
               <span class="mono ver">{current.version}</span>
-              <span class={`badge ${loaderClass(current.loader)}`}>{loaderLabel(current.loader)}</span>
+              <span class={`badge ${instLoader(current).cls}`}>{instLoader(current).full}</span>
             </div>
           </div>
           <dl class="stats">

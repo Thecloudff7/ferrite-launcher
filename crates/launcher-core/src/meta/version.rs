@@ -60,9 +60,17 @@ impl Library {
     }
 
     /// Clasificador de nativos para este sistema en el formato antiguo, si lo hay.
+    /// Los perfiles de Prism añaden claves con arquitectura (`linux-arm64`): se prefieren si encajan.
     pub fn native_classifier(&self, env: &Env) -> Option<String> {
-        self.natives
-            .get(env.os.mojang_name())
+        let os = env.os.mojang_name();
+        let with_arch = match env.arch {
+            crate::os::Arch::Arm64 => Some(format!("{os}-arm64")),
+            crate::os::Arch::X86 => Some(format!("{os}-x86")),
+            crate::os::Arch::X86_64 => None,
+        };
+        with_arch
+            .and_then(|k| self.natives.get(&k))
+            .or_else(|| self.natives.get(os))
             .map(|c| c.replace("${arch}", env.arch.bits()))
     }
 

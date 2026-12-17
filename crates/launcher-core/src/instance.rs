@@ -29,10 +29,22 @@ pub struct Instance {
     pub loader: Option<LoaderSpec>,
     #[serde(default)]
     pub settings: InstanceSettings,
+    /// Instancia importada de Prism/MultiMC con un perfil propio (`profile.json`)
+    /// en vez de versión + loader. `None` en las normales.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<CustomProfile>,
     /// Segundos UNIX.
     pub created_at: u64,
     #[serde(default)]
     pub last_played: Option<u64>,
+}
+
+/// Lo que se muestra de una instancia con perfil propio.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CustomProfile {
+    /// "Forge", "Fabric"... si el perfil incluye un loader conocido.
+    pub loader: Option<String>,
+    pub loader_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -84,6 +96,11 @@ impl InstanceManager {
 
     pub fn dir(&self, id: &str) -> PathBuf {
         self.root.join(id)
+    }
+
+    /// Perfil de lanzamiento de las instancias importadas de Prism/MultiMC.
+    pub fn profile_path(&self, id: &str) -> PathBuf {
+        self.dir(id).join("profile.json")
     }
 
     pub fn game_dir(&self, id: &str) -> PathBuf {
@@ -141,6 +158,7 @@ impl InstanceManager {
             version: version.to_owned(),
             loader,
             settings: InstanceSettings::default(),
+            custom: None,
             created_at: crate::auth::now_secs(),
             last_played: None,
         };

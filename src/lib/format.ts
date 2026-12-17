@@ -1,4 +1,4 @@
-import type { LoaderSpec } from "$lib/api";
+import type { Instance, LoaderSpec } from "$lib/api";
 
 /** "Hace 2 h", "Ayer"… a partir de segundos Unix. */
 export function ago(secs: number | null): string {
@@ -36,4 +36,15 @@ export function loaderName(l: LoaderSpec | null): string {
 
 export function loaderClass(l: LoaderSpec | null): string {
   return l ? l.kind : "vanilla";
+}
+
+/** Loader de una instancia, también de las importadas con perfil propio. */
+export function instLoader(inst: Instance): { name: string; full: string; cls: string } {
+  if (inst.custom) {
+    const name = inst.custom.loader ?? "Personalizado";
+    const full = inst.custom.loader_version ? `${name} ${inst.custom.loader_version}` : name;
+    return { name, full, cls: inst.custom.loader?.toLowerCase() ?? "vanilla" };
+  }
+  const name = loaderName(inst.loader);
+  return { name, full: inst.loader ? `${name} ${inst.loader.version}` : name, cls: loaderClass(inst.loader) };
 }

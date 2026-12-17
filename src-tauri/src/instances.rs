@@ -20,21 +20,27 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+/// `include_old` añade las beta y alpha antiguas; `refresh` vuelve a descargar el manifiesto.
 #[tauri::command]
 pub async fn list_versions(
     state: State<'_, AppState>,
     include_snapshots: bool,
+    include_old: Option<bool>,
+    refresh: Option<bool>,
 ) -> CmdResult<Vec<VersionSummary>> {
+    let include_old = include_old.unwrap_or(false);
     let mut cache = state.manifest.lock().await;
-    if cache.is_none() {
+    if cache.is_none() || refresh.unwrap_or(false) {
         *cache = Some(VersionManifest::fetch(&state.http).await.map_err(err)?);
     }
     let manifest = cache.as_ref().expect("recién cargado");
     Ok(manifest
         .versions
         .iter()
-        .filter(|v| {
-            v.kind == VersionType::Release || (include_snapshots && v.kind == VersionType::Snapshot)
+        .filter(|v| match v.kind {
+            VersionType::Release => true,
+            VersionType::Snapshot => include_snapshots,
+            VersionType::OldBeta | VersionType::OldAlpha => include_old,
         })
         .cloned()
         .collect())
@@ -191,16 +197,35 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
         paths: &state.paths,
         env: &env,
     };
-    let prepared = installer
-        .install(
-            &instance.version,
-            instance.loader.as_ref(),
-            &game_dir,
-            instance.settings.java_path.as_deref(),
-            &progress,
-        )
-        .await
-        .map_err(|e: Error| err(e))?;
+    let prepared = if instance.custom.is_some() {
+        // Importada de Prism/MultiMC: se lanza con su propio perfil
+        let path = state.instances.profile_path(id);
+        let bytes = tokio::fs::read(&path)
+            .await
+            .map_err(|e| format!("no se pudo leer el perfil de la instancia: {e}"))?;
+        let profile = serde_json::from_slice(&bytes).map_err(err)?;
+        installer
+            .install_profile(
+                profile,
+                &format!("custom-{id}"),
+                &game_dir,
+                instance.settings.java_path.as_deref(),
+                &progress,
+            )
+            .await
+            .map_err(|e: Error| err(e))?
+    } else {
+        installer
+            .install(
+                &instance.version,
+                instance.loader.as_ref(),
+                &game_dir,
+                instance.settings.java_path.as_deref(),
+                &progress,
+            )
+            .await
+            .map_err(|e: Error| err(e))?
+    };
 
     let cmd = launch::build(&prepared, &account, &instance.settings, &game_dir, &env);
     let _ = app.emit(

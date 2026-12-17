@@ -5,6 +5,7 @@
   import PixelIcon from "$lib/PixelIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { compact } from "$lib/format";
+  import { isPack, onFileDrop, pickPack } from "$lib/files";
   import {
     instancesApi,
     modpacksApi as api,
@@ -36,7 +37,7 @@
 
   let installing = $state(false);
   let progress = $state<ModpackProgress | null>(null);
-  let fileInput = $state<HTMLInputElement>();
+  let root = $state<HTMLDivElement>();
   let dragging = $state(false);
 
   const SOURCES: { id: Source; label: string }[] = [
@@ -138,38 +139,42 @@
     if (v) run(v.install);
   }
 
-  async function importBlob(file: File) {
-    if (!/\.(mrpack|zip)$/i.test(file.name)) {
+  function importPath(path: string | null) {
+    if (!path || installing) return;
+    if (!isPack(path)) {
       error = "Solo se pueden importar archivos .mrpack o .zip";
       return;
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    run(() => api.importFile(bytes));
+    run(() => api.importPath(path));
   }
 
-  async function importFile() {
-    const file = fileInput?.files?.[0];
-    if (!file) return;
-    fileInput!.value = "";
-    importBlob(file);
+  async function browse() {
+    try {
+      importPath(await pickPack());
+    } catch (e) {
+      error = String(e);
+    }
   }
 
-  function drop(e: DragEvent) {
-    e.preventDefault();
-    dragging = false;
-    const file = e.dataTransfer?.files[0];
-    if (file && !installing) importBlob(file);
-  }
+  // Solo si esta pestaña está a la vista y no hay un diálogo abierto encima
+  const active = () => !!root?.offsetParent && !document.querySelector(".backdrop");
 
   onMount(() => {
     api.cfAvailable().then((v) => (cfAvailable = v));
     search();
     const un = listen<ModpackProgress>("modpack-progress", (e) => (progress = e.payload));
-    return () => un.then((f) => f());
+    const stopDrop = onFileDrop({
+      hover: (on) => (dragging = on && active()),
+      drop: (path) => active() && importPath(path),
+    });
+    return () => {
+      un.then((f) => f());
+      stopDrop();
+    };
   });
 </script>
 
-<div class="layout">
+<div class="layout" bind:this={root}>
   <section class="list">
     <header class="top">
       <div class="title">
@@ -187,8 +192,7 @@
           ><span class={`dot ${s.id}`}></span>{s.label}</button>
         {/each}
       </div>
-      <button onclick={() => fileInput?.click()} disabled={installing}><Icon name="download" />Importar</button>
-      <input type="file" accept=".mrpack,.zip" bind:this={fileInput} onchange={importFile} hidden />
+      <button onclick={browse} disabled={installing}><Icon name="download" />Importar</button>
     </header>
 
     <form class="search" onsubmit={search}>
@@ -293,17 +297,9 @@
       </div>
     {/if}
 
-    <button
-      class="drop"
-      class:dragging
-      disabled={installing}
-      onclick={() => fileInput?.click()}
-      ondragover={(e) => { e.preventDefault(); dragging = true; }}
-      ondragleave={() => (dragging = false)}
-      ondrop={drop}
-    >
+    <button class="drop" class:dragging disabled={installing} onclick={browse}>
       <Icon name="package" size={26} stroke={1.6} />
-      <span>Arrastra aquí un <span class="mono">.mrpack</span> o un <span class="mono">.zip</span> de CurseForge</span>
+      <span>Arrastra aquí un <span class="mono">.mrpack</span>, un <span class="mono">.zip</span> de CurseForge o una exportación de Prism</span>
     </button>
   </aside>
 </div>

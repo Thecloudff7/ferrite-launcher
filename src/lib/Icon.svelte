@@ -19,6 +19,7 @@
     terminal: '<path d="M4 6l6 6-6 6M12 18h8"/>',
     ungroup: '<path d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>',
     spinner: '<path d="M12 3a9 9 0 109 9"/>',
+    refresh: '<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>',
   } as const;
 
   let { name, size = 16, stroke = 2 }: { name: keyof typeof PATHS; size?: number; stroke?: number } = $props();

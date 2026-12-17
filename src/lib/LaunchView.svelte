@@ -3,8 +3,8 @@
   import PixelIcon from "$lib/PixelIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { STAGES, STAGE_ORDER, STEP_TITLES, percent } from "$lib/stages";
-  import { gb } from "$lib/format";
-  import { loaderLabel, type Instance, type LaunchProgress } from "$lib/api";
+  import { gb, instLoader } from "$lib/format";
+  import { type Instance, type LaunchProgress } from "$lib/api";
 
   let {
     instance,
@@ -82,7 +82,7 @@
         <span class={`pill ${status}`}><span class="dot"></span>{status === "prep" ? "Preparando" : status === "play" ? "En juego" : "Cerrado"}</span>
       </div>
       <div class="sub">
-        <span class="mono ver">{instance.version}</span><span>{loaderLabel(instance.loader)}</span><span>·</span><span>{gb(instance.settings.max_memory_mb)}</span>
+        <span class="mono ver">{instance.version}</span><span>{instLoader(instance).full}</span><span>·</span><span>{gb(instance.settings.max_memory_mb)}</span>
       </div>
     </div>
     <button onclick={onfolder}><Icon name="folder" />Carpeta</button>

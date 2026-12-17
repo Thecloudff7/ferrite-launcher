@@ -40,6 +40,7 @@ export type VersionSummary = {
 
 export type LoaderKind = "fabric" | "quilt" | "forge" | "neoforge";
 export type LoaderSpec = { kind: LoaderKind; version: string };
+export type LoaderVersion = { version: string; stable: boolean | null };
 
 export type InstanceSettings = {
   min_memory_mb: number;
@@ -55,6 +56,8 @@ export type Instance = {
   version: string;
   loader: LoaderSpec | null;
   settings: InstanceSettings;
+  /** Importada de Prism/MultiMC con perfil propio. */
+  custom?: { loader: string | null; loader_version: string | null } | null;
   created_at: number;
   last_played: number | null;
 };
@@ -66,11 +69,12 @@ export type GameLog = { instance_id: string; line: string };
 export type GameExit = { instance_id: string; code: number | null };
 
 export const instancesApi = {
-  listVersions: (includeSnapshots: boolean) =>
-    invoke<VersionSummary[]>("list_versions", { includeSnapshots }),
+  listVersions: (includeSnapshots: boolean, includeOld = false, refresh = false) =>
+    invoke<VersionSummary[]>("list_versions", { includeSnapshots, includeOld, refresh }),
+  loaderVersions: (kind: LoaderKind, mc: string) => invoke<LoaderVersion[]>("list_loader_versions", { kind, mc }),
   list: () => invoke<Instance[]>("list_instances"),
-  create: (name: string, version: string, loader: LoaderKind | null, group: string | null) =>
-    invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion: null, group }),
+  create: (name: string, version: string, loader: LoaderKind | null, group: string | null, loaderVersion: string | null = null) =>
+    invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion, group }),
   remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),
   update: (id: string, patch: { name?: string; group?: string; settings?: InstanceSettings }) =>
     invoke<Instance[]>("update_instance", { id, ...patch }),
@@ -132,6 +136,7 @@ export const modpacksApi = {
   versions: (project: string) => invoke<ProjectVersion[]>("modrinth_versions", { project }),
   install: (version: ProjectVersion) => invoke<PackResult>("modrinth_install", { version }),
   importFile: (bytes: Uint8Array) => invoke<PackResult>("import_pack", bytes),
+  importPath: (path: string) => invoke<PackResult>("import_pack_file", { path }),
   cfAvailable: () => invoke<boolean>("curseforge_available"),
   cfSearch: (query: string, offset = 0) => invoke<CfMod[]>("curseforge_search", { query, offset }),
   cfFiles: (modId: number) => invoke<CfFile[]>("curseforge_files", { modId }),
