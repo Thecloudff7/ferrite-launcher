@@ -56,7 +56,12 @@ async fn main() -> launcher_core::Result<()> {
     );
     eprintln!("\n{}\n", cmd.redacted("0"));
 
-    let status = cmd.spawn()?.wait().await?;
+    // Aquí heredamos la consola para ver la salida del juego directamente.
+    let status = tokio::process::Command::new(&cmd.java)
+        .args(&cmd.args)
+        .current_dir(&cmd.game_dir)
+        .status()
+        .await?;
     eprintln!("el juego terminó con {status}");
     Ok(())
 }
