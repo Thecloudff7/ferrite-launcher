@@ -2,7 +2,7 @@
 
 use launcher_core::auth::{Account, MicrosoftAuth};
 use launcher_core::install::{Installer, Progress};
-use launcher_core::instance::Instance;
+use launcher_core::instance::{Instance, InstancePatch, InstanceSettings};
 use launcher_core::loader::{self, LoaderKind, LoaderSpec, LoaderVersion};
 use launcher_core::meta::{VersionManifest, VersionSummary, VersionType};
 use launcher_core::os::Env;
@@ -256,4 +256,50 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
         );
     });
     Ok(())
+}
+
+/// `group` vacío = quitar el grupo; ausente = no tocar.
+#[tauri::command]
+pub async fn update_instance(
+    state: State<'_, AppState>,
+    id: String,
+    name: Option<String>,
+    group: Option<String>,
+    settings: Option<InstanceSettings>,
+) -> CmdResult<Vec<Instance>> {
+    let patch = InstancePatch {
+        name,
+        group: group.map(Some),
+        settings,
+    };
+    state.instances.update(&id, patch).await.map_err(err)?;
+    state.instances.list().await.map_err(err)
+}
+
+/// `to` vacío = desagrupar sus instancias.
+#[tauri::command]
+pub async fn rename_group(
+    state: State<'_, AppState>,
+    from: String,
+    to: String,
+) -> CmdResult<Vec<Instance>> {
+    state
+        .instances
+        .rename_group(&from, Some(to))
+        .await
+        .map_err(err)?;
+    state.instances.list().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn copy_instance(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+) -> CmdResult<Vec<Instance>> {
+    if state.running.lock().await.contains(&id) {
+        return Err("cierra el juego antes de copiar la instancia".into());
+    }
+    state.instances.copy(&id, &name).await.map_err(err)?;
+    state.instances.list().await.map_err(err)
 }

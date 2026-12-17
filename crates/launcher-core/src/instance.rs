@@ -45,6 +45,22 @@ pub struct InstanceSettings {
     pub extra_jvm_args: Vec<String>,
 }
 
+impl InstanceSettings {
+    pub fn validate(&self) -> Result<()> {
+        if self.min_memory_mb < 256 || self.max_memory_mb < 512 {
+            return Err(Error::Other(
+                "la memoria mínima es 256 MB y la máxima al menos 512 MB".into(),
+            ));
+        }
+        if self.min_memory_mb > self.max_memory_mb {
+            return Err(Error::Other(
+                "la memoria mínima no puede ser mayor que la máxima".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl Default for InstanceSettings {
     fn default() -> Self {
         Self {
@@ -121,7 +137,7 @@ impl InstanceManager {
         let inst = Instance {
             id,
             name: name.to_owned(),
-            group: group.map(|g| g.trim().to_owned()).filter(|g| !g.is_empty()),
+            group: clean_group(group),
             version: version.to_owned(),
             loader,
             settings: InstanceSettings::default(),
@@ -129,6 +145,58 @@ impl InstanceManager {
             last_played: None,
         };
         tokio::fs::create_dir_all(self.game_dir(&inst.id)).await?;
+        self.save(&inst).await?;
+        Ok(inst)
+    }
+
+    /// Cambia nombre, grupo y ajustes. El id (carpeta) no cambia.
+    pub async fn update(&self, id: &str, patch: InstancePatch) -> Result<Instance> {
+        let mut inst = self.get(id).await?;
+        if let Some(name) = patch.name {
+            let name = name.trim();
+            if name.is_empty() {
+                return Err(Error::Other("la instancia necesita un nombre".into()));
+            }
+            inst.name = name.to_owned();
+        }
+        if let Some(group) = patch.group {
+            inst.group = clean_group(group);
+        }
+        if let Some(settings) = patch.settings {
+            settings.validate()?;
+            inst.settings = settings;
+        }
+        self.save(&inst).await?;
+        Ok(inst)
+    }
+
+    /// Renombra un grupo en todas sus instancias. `None` como destino = desagrupar.
+    pub async fn rename_group(&self, from: &str, to: Option<String>) -> Result<()> {
+        let to = clean_group(to);
+        for mut inst in self.list().await? {
+            if inst.group.as_deref() == Some(from) {
+                inst.group = to.clone();
+                self.save(&inst).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Copia una instancia entera (mundos, mods, config) con otro nombre.
+    pub async fn copy(&self, id: &str, new_name: &str) -> Result<Instance> {
+        let src = self.get(id).await?;
+        let new_id = self.unique_id(&slugify(new_name)).await;
+        let (from, to) = (self.dir(id), self.dir(&new_id));
+        tokio::task::spawn_blocking(move || copy_dir(&from, &to))
+            .await
+            .map_err(|e| Error::Other(e.to_string()))??;
+        let inst = Instance {
+            id: new_id,
+            name: new_name.trim().to_owned(),
+            created_at: crate::auth::now_secs(),
+            last_played: None,
+            ..src
+        };
         self.save(&inst).await?;
         Ok(inst)
     }
@@ -154,6 +222,33 @@ impl InstanceManager {
         }
         id
     }
+}
+
+/// Cambios parciales: `None` = no tocar. Para `group`, `Some(None)` = quitar el grupo.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct InstancePatch {
+    pub name: Option<String>,
+    pub group: Option<Option<String>>,
+    pub settings: Option<InstanceSettings>,
+}
+
+fn clean_group(group: Option<String>) -> Option<String> {
+    group.map(|g| g.trim().to_owned()).filter(|g| !g.is_empty())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let dest = to.join(entry.file_name());
+        let ty = entry.file_type()?;
+        if ty.is_dir() {
+            copy_dir(&entry.path(), &dest)?;
+        } else if ty.is_file() {
+            std::fs::copy(entry.path(), dest)?;
+        }
+    }
+    Ok(())
 }
 
 async fn exists(p: &Path) -> bool {
@@ -202,5 +297,58 @@ mod tests {
         mgr.delete(&a.id).await.unwrap();
         assert_eq!(mgr.list().await.unwrap(), vec![b]);
         assert!(mgr.delete("../etc").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn groups_update_and_copy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mgr = InstanceManager::new(tmp.path());
+        let a = mgr
+            .create("A", "1.21.1", None, Some("PvP".into()))
+            .await
+            .unwrap();
+        let b = mgr
+            .create("B", "1.21.1", None, Some("PvP".into()))
+            .await
+            .unwrap();
+        tokio::fs::write(mgr.game_dir(&a.id).join("options.txt"), "x")
+            .await
+            .unwrap();
+
+        mgr.rename_group("PvP", Some("Competitivo".into()))
+            .await
+            .unwrap();
+        assert_eq!(
+            mgr.get(&b.id).await.unwrap().group.as_deref(),
+            Some("Competitivo")
+        );
+
+        let patch = InstancePatch {
+            group: Some(None),
+            name: Some("A2".into()),
+            ..Default::default()
+        };
+        let a = mgr.update(&a.id, patch).await.unwrap();
+        assert_eq!((a.name.as_str(), a.group), ("A2", None));
+
+        let bad = InstanceSettings {
+            min_memory_mb: 8000,
+            ..Default::default()
+        };
+        assert!(
+            mgr.update(
+                &a.id,
+                InstancePatch {
+                    settings: Some(bad),
+                    ..Default::default()
+                }
+            )
+            .await
+            .is_err()
+        );
+
+        let c = mgr.copy(&a.id, "Copia").await.unwrap();
+        assert_eq!(c.id, "copia");
+        assert!(mgr.game_dir(&c.id).join("options.txt").exists());
     }
 }

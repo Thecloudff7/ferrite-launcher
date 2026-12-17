@@ -41,12 +41,20 @@ export type VersionSummary = {
 export type LoaderKind = "fabric" | "quilt";
 export type LoaderSpec = { kind: LoaderKind; version: string };
 
+export type InstanceSettings = {
+  min_memory_mb: number;
+  max_memory_mb: number;
+  java_path: string | null;
+  extra_jvm_args: string[];
+};
+
 export type Instance = {
   id: string;
   name: string;
   group: string | null;
   version: string;
   loader: LoaderSpec | null;
+  settings: InstanceSettings;
   created_at: number;
   last_played: number | null;
 };
@@ -64,6 +72,10 @@ export const instancesApi = {
   create: (name: string, version: string, loader: LoaderKind | null, group: string | null) =>
     invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion: null, group }),
   remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),
+  update: (id: string, patch: { name?: string; group?: string; settings?: InstanceSettings }) =>
+    invoke<Instance[]>("update_instance", { id, ...patch }),
+  renameGroup: (from: string, to: string) => invoke<Instance[]>("rename_group", { from, to }),
+  copy: (id: string, name: string) => invoke<Instance[]>("copy_instance", { id, name }),
   openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
   launch: (id: string) => invoke<void>("launch_instance", { id }),
 };

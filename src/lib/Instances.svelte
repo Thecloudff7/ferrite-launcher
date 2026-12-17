@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
+  import InstanceEditor from "$lib/InstanceEditor.svelte";
   import {
     instancesApi as api,
     type GameExit,
@@ -55,6 +56,22 @@
       a === NO_GROUP ? 1 : b === NO_GROUP ? -1 : a.localeCompare(b),
     );
   });
+  // Edición y grupos
+  let editing = $state<string | null>(null);
+  let renaming = $state<string | null>(null);
+  let renameTo = $state("");
+  let collapsed = $state<Record<string, boolean>>(
+    JSON.parse(localStorage.getItem("collapsedGroups") ?? "{}"),
+  );
+  $effect(() => localStorage.setItem("collapsedGroups", JSON.stringify(collapsed)));
+
+  async function saveGroupName(from: string) {
+    await guard(async () => {
+      instances = await api.renameGroup(from, renameTo);
+      renaming = null;
+    });
+  }
+
   const groupNames = $derived(groups.map(([g]) => g).filter((g) => g !== NO_GROUP));
 
   async function guard(task: () => Promise<void>) {
@@ -189,7 +206,26 @@
   {/if}
 
   {#each groups as [group, list] (group)}
-    <h3>{group}</h3>
+    <div class="group">
+      {#if renaming === group}
+        <form class="rename" onsubmit={(e) => { e.preventDefault(); saveGroupName(group); }}>
+          <input bind:value={renameTo} placeholder="Vacío = desagrupar" />
+          <button type="submit" class="primary">OK</button>
+          <button type="button" onclick={() => (renaming = null)}>Cancelar</button>
+        </form>
+      {:else}
+        <button class="toggle" onclick={() => (collapsed[group] = !collapsed[group])}>
+          <span class="arrow">{collapsed[group] ? "▸" : "▾"}</span>
+          <h3>{group}</h3>
+          <small>{list.length}</small>
+        </button>
+        {#if group !== NO_GROUP}
+          <button class="small" onclick={() => { renaming = group; renameTo = group; }}>Renombrar</button>
+          <button class="small" onclick={() => guard(async () => { instances = await api.renameGroup(group, ""); })}>Desagrupar</button>
+        {/if}
+      {/if}
+    </div>
+    {#if !collapsed[group]}
     <ul>
       {#each list as inst (inst.id)}
         {@const p = progress[inst.id]}
@@ -214,13 +250,23 @@
           >
             {running[inst.id] ? (p ? "Preparando…" : "Jugando") : "Jugar"}
           </button>
+          <button onclick={() => (editing = editing === inst.id ? null : inst.id)}>Editar</button>
           <button onclick={() => guard(() => api.openFolder(inst.id))}>Carpeta</button>
           <button class="danger" class:armed={confirmDelete === inst.id} onclick={() => remove(inst)} disabled={running[inst.id]}>
             {confirmDelete === inst.id ? "¿Seguro?" : "Borrar"}
           </button>
         </li>
+        {#if editing === inst.id}
+          <InstanceEditor
+            instance={inst}
+            {groupNames}
+            onsaved={(l) => (instances = l)}
+            onclose={() => (editing = null)}
+          />
+        {/if}
       {/each}
     </ul>
+    {/if}
   {/each}
 
   {#if error}
@@ -251,6 +297,13 @@
   .bar { height: 6px; background: #12141a; border-radius: 3px; overflow: hidden; margin-top: 4px; }
   .bar div { height: 100%; background: #3c8d3c; transition: width 0.2s; }
   .armed { background: #8d3c3c; }
+  .group { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  .toggle { display: flex; align-items: center; gap: 8px; background: transparent; padding: 4px 0; flex: 1; text-align: left; }
+  .toggle:hover:not(:disabled) { background: transparent; }
+  .toggle h3 { margin: 0; }
+  .arrow { width: 12px; color: #8a8f99; }
+  .small { font-size: 0.75rem; padding: 4px 8px; background: transparent; color: #8a8f99; }
+  .rename { display: flex; gap: 8px; flex: 1; }
   .log { margin-top: 16px; }
   pre {
     max-height: 300px; overflow: auto; margin: 0; padding: 12px;
