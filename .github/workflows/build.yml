@@ -1,0 +1,60 @@
+name: Instaladores
+
+# Compila instaladores para probar. Se lanza a mano desde la pestaña Actions
+# o al subir una etiqueta v* (por ejemplo v0.1.0).
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+          - os: macos-latest
+            name: macos-apple-silicon
+          - os: macos-13
+            name: macos-intel
+          - os: ubuntu-22.04
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias de Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build
+        env:
+          # Variable opcional del repo para usar otro client ID de Azure.
+          MC_LAUNCHER_MS_CLIENT_ID: ${{ vars.MC_LAUNCHER_MS_CLIENT_ID }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-launcher-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+            target/release/bundle/dmg/*.dmg
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage

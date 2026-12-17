@@ -42,11 +42,14 @@ pub fn run() {
             let paths = LauncherPaths::from_system()?;
             let accounts =
                 tauri::async_runtime::block_on(AccountStore::load(paths.accounts_file()))?;
+            // Prioridad: variable al ejecutar > variable al compilar > ID del proyecto.
+            // Una variable vacía cuenta como no definida.
+            let non_empty = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_owned());
             let ms_client_id = std::env::var("MC_LAUNCHER_MS_CLIENT_ID")
                 .ok()
-                .or(option_env!("MC_LAUNCHER_MS_CLIENT_ID").map(str::to_owned))
-                .or(Some(DEFAULT_MS_CLIENT_ID.to_owned()))
-                .filter(|s| !s.trim().is_empty());
+                .and_then(|s| non_empty(&s))
+                .or_else(|| option_env!("MC_LAUNCHER_MS_CLIENT_ID").and_then(non_empty))
+                .or_else(|| non_empty(DEFAULT_MS_CLIENT_ID));
             let http = reqwest::Client::builder()
                 .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
                 .build()?;
