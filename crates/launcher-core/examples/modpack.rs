@@ -3,10 +3,14 @@
 //! ```sh
 //! cargo run -p launcher-core --example modpack -- fabulously-optimized ./datos-prueba
 //! ```
-//! Después se puede lanzar con el ejemplo `play` usando la versión y el loader que imprime.
+//! Añade `--launch` al final para arrancarlo con una cuenta offline al terminar.
 
+use launcher_core::auth::Account;
+use launcher_core::install::Installer;
 use launcher_core::instance::InstanceManager;
+use launcher_core::launch;
 use launcher_core::modrinth;
+use launcher_core::os::Env;
 use launcher_core::paths::LauncherPaths;
 
 #[tokio::main]
@@ -14,6 +18,7 @@ async fn main() -> launcher_core::Result<()> {
     let mut args = std::env::args().skip(1);
     let project = args.next().unwrap_or_else(|| "fabulously-optimized".into());
     let root = args.next().unwrap_or_else(|| "./datos-prueba".into());
+    let launch_after = args.next().as_deref() == Some("--launch");
 
     let paths = LauncherPaths::new(std::path::absolute(&root)?);
     let http = reqwest::Client::builder()
@@ -46,5 +51,31 @@ async fn main() -> launcher_core::Result<()> {
     )
     .await?;
     println!("{}", serde_json::to_string_pretty(&inst)?);
+
+    if launch_after {
+        let env = Env::current();
+        let game_dir = instances.game_dir(&inst.id);
+        let prepared = Installer {
+            http: &http,
+            paths: &paths,
+            env: &env,
+        }
+        .install(
+            &inst.version,
+            inst.loader.as_ref(),
+            &game_dir,
+            None,
+            &|_| {},
+        )
+        .await?;
+        let account = Account::offline("Steve")?;
+        let cmd = launch::build(&prepared, &account, &inst.settings, &game_dir, &env);
+        let status = tokio::process::Command::new(&cmd.java)
+            .args(&cmd.args)
+            .current_dir(&cmd.game_dir)
+            .status()
+            .await?;
+        eprintln!("el juego terminó con {status}");
+    }
     Ok(())
 }
