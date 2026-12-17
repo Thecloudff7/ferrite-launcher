@@ -497,7 +497,10 @@ mod tests {
         assert_eq!(
             fi.substitute("[net.minecraft:client:1.21.1-2024:mappings@txt]", &data)
                 .unwrap(),
-            "/l/net/minecraft/client/1.21.1-2024/client-1.21.1-2024-mappings.txt"
+            Path::new("/l")
+                .join("net/minecraft/client/1.21.1-2024/client-1.21.1-2024-mappings.txt")
+                .display()
+                .to_string()
         );
     }
 }
