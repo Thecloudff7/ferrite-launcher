@@ -78,6 +78,16 @@ pub async fn versions_for(
     kind: LoaderKind,
     mc: &str,
 ) -> Result<Vec<LoaderVersion>> {
+    if kind.uses_installer() {
+        let versions = crate::forge::versions_for(http, kind, mc).await?;
+        return Ok(versions
+            .into_iter()
+            .map(|v| LoaderVersion {
+                stable: Some(crate::forge::is_stable(&v)),
+                version: v,
+            })
+            .collect());
+    }
     let url = format!("{}/versions/loader/{mc}", kind.meta_base());
     let entries: Vec<LoaderEntry> = http
         .get(url)

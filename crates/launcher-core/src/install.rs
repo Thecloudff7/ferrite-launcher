@@ -196,7 +196,11 @@ impl Installer<'_> {
             .await?;
 
         let mut classpath = plan.classpath;
-        classpath.push(client_jar.clone());
+        // Forge/NeoForge cargan su propio cliente parcheado: el jar vanilla
+        // en el classpath chocaría con él ("Modules ... export package").
+        if !loader.is_some_and(|l| l.kind.uses_installer()) {
+            classpath.push(client_jar.clone());
+        }
         Ok(Prepared {
             version,
             java,
