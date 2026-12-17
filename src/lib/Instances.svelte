@@ -23,6 +23,7 @@
     natives: "Preparando nativos",
     assets: "Descargando assets",
     java: "Descargando Java",
+    loader: "Instalando el loader",
   };
   const MAX_LOG_LINES = 2000;
 
@@ -189,6 +190,8 @@
         <option value="">Vanilla</option>
         <option value="fabric">Fabric</option>
         <option value="quilt">Quilt</option>
+        <option value="forge">Forge</option>
+        <option value="neoforge">NeoForge</option>
       </select>
       <input placeholder="Grupo (opcional)" bind:value={newGroup} list="groups" />
       <datalist id="groups">

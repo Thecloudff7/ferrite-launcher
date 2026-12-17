@@ -77,11 +77,12 @@ impl Library {
 
 /// Ruta Maven relativa: `org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar`.
 pub fn maven_path(name: &str, classifier: Option<&str>) -> Option<String> {
+    // La extensión va al final: `grupo:artefacto:versión[:clasificador]@ext`
+    let (name, ext) = name.rsplit_once('@').unwrap_or((name, "jar"));
     let mut parts = name.split(':');
     let group = parts.next()?;
     let artifact = parts.next()?;
     let version = parts.next()?;
-    let (version, ext) = version.split_once('@').unwrap_or((version, "jar"));
     let classifier = classifier.or(parts.next());
     let file = match classifier {
         Some(c) => format!("{artifact}-{version}-{c}.{ext}"),

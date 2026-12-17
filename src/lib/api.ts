@@ -38,7 +38,7 @@ export type VersionSummary = {
   releaseTime: string;
 };
 
-export type LoaderKind = "fabric" | "quilt";
+export type LoaderKind = "fabric" | "quilt" | "forge" | "neoforge";
 export type LoaderSpec = { kind: LoaderKind; version: string };
 
 export type InstanceSettings = {
@@ -59,7 +59,7 @@ export type Instance = {
   last_played: number | null;
 };
 
-export type Stage = "version" | "libraries" | "natives" | "assets" | "java";
+export type Stage = "version" | "libraries" | "natives" | "assets" | "java" | "loader";
 
 export type LaunchProgress = { instance_id: string; stage: Stage; done: number; total: number };
 export type GameLog = { instance_id: string; line: string };
@@ -111,10 +111,11 @@ export const modpacksApi = {
   importFile: (bytes: Uint8Array) => invoke<Instance>("import_mrpack", bytes),
 };
 
-export const SUPPORTED_LOADERS = ["fabric", "quilt", "minecraft"];
+export const SUPPORTED_LOADERS = ["fabric", "quilt", "forge", "neoforge", "minecraft"];
 export const isSupported = (v: ProjectVersion) => v.loaders.every((l) => SUPPORTED_LOADERS.includes(l));
 
 export function loaderLabel(l: LoaderSpec | null) {
   if (!l) return "Vanilla";
-  return `${l.kind === "fabric" ? "Fabric" : "Quilt"} ${l.version}`;
+  const names: Record<LoaderKind, string> = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };
+  return `${names[l.kind]} ${l.version}`;
 }

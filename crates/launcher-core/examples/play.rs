@@ -1,7 +1,7 @@
 //! Prueba del núcleo sin interfaz: instala una versión y la lanza en modo offline.
 //!
 //! ```sh
-//! cargo run -p launcher-core --example play -- 1.21.1 Steve ./datos-prueba [fabric|quilt]
+//! cargo run -p launcher-core --example play -- 1.21.1 Steve ./datos-prueba [fabric|quilt|forge|neoforge]
 //! ```
 
 use std::sync::Mutex;
@@ -20,7 +20,7 @@ async fn main() -> launcher_core::Result<()> {
     let version = args.next().unwrap_or_else(|| "1.21.1".into());
     let user = args.next().unwrap_or_else(|| "Steve".into());
     let root = args.next().unwrap_or_else(|| "./datos-prueba".into());
-    // Opcional: "fabric" o "quilt" (usa la última versión estable del loader).
+    // Opcional: fabric, quilt, forge o neoforge (última versión estable del loader).
     let loader_kind = args.next();
 
     let paths = LauncherPaths::new(std::path::absolute(&root)?);
@@ -31,6 +31,8 @@ async fn main() -> launcher_core::Result<()> {
     let loader = match loader_kind.as_deref() {
         Some("fabric") => Some(LoaderKind::Fabric),
         Some("quilt") => Some(LoaderKind::Quilt),
+        Some("forge") => Some(LoaderKind::Forge),
+        Some("neoforge") => Some(LoaderKind::NeoForge),
         _ => None,
     };
     let loader = match loader {

@@ -6,6 +6,7 @@
 pub mod auth;
 pub mod download;
 pub mod error;
+pub mod forge;
 pub mod install;
 pub mod instance;
 pub mod java;

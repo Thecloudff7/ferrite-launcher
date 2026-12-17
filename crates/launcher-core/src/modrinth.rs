@@ -212,22 +212,19 @@ fn parse_index(zip: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<(PackIndex, P
         .get("minecraft")
         .cloned()
         .ok_or_else(|| Error::Other("el modpack no indica la versión de Minecraft".into()))?;
-    if deps.contains_key("forge") || deps.contains_key("neoforge") {
-        return Err(Error::Other(
-            "este modpack usa Forge/NeoForge, que todavía no está soportado".into(),
-        ));
-    }
-    let loader = if let Some(v) = deps.get("quilt-loader") {
-        Some(LoaderSpec {
-            kind: LoaderKind::Quilt,
+    let loader = [
+        ("neoforge", LoaderKind::NeoForge),
+        ("forge", LoaderKind::Forge),
+        ("quilt-loader", LoaderKind::Quilt),
+        ("fabric-loader", LoaderKind::Fabric),
+    ]
+    .into_iter()
+    .find_map(|(key, kind)| {
+        deps.get(key).map(|v| LoaderSpec {
+            kind,
             version: v.clone(),
         })
-    } else {
-        deps.get("fabric-loader").map(|v| LoaderSpec {
-            kind: LoaderKind::Fabric,
-            version: v.clone(),
-        })
-    };
+    });
 
     let info = PackInfo {
         name: index.name.clone(),
@@ -365,9 +362,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_forge() {
-        let idx = INDEX.replace("fabric-loader", "forge");
-        assert!(inspect(&make_pack(&idx, &[])).is_err());
+    fn detects_neoforge() {
+        let idx = INDEX.replace("\"fabric-loader\":\"0.16.9\"", "\"neoforge\":\"21.1.77\"");
+        let info = inspect(&make_pack(&idx, &[])).unwrap();
+        assert_eq!(info.loader.unwrap().kind, LoaderKind::NeoForge);
     }
 
     #[test]

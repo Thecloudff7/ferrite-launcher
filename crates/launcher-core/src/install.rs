@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::download::{self, Download};
+use crate::forge::ForgeInstall;
 use crate::loader::{self, LoaderSpec};
 use crate::meta::version::{Library, maven_path};
 use crate::meta::{VersionInfo, VersionManifest};
@@ -24,6 +25,8 @@ pub enum Stage {
     Natives,
     Assets,
     Java,
+    /// Forge/NeoForge: descargas y processors del instalador.
+    Loader,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -71,10 +74,10 @@ pub struct Installer<'a> {
 }
 
 impl Installer<'_> {
-    fn versions_dir(&self) -> PathBuf {
+    pub(crate) fn versions_dir(&self) -> PathBuf {
         self.paths.shared_dir().join("versions")
     }
-    fn libraries_dir(&self) -> PathBuf {
+    pub(crate) fn libraries_dir(&self) -> PathBuf {
         self.paths.shared_dir().join("libraries")
     }
     fn assets_dir(&self) -> PathBuf {
@@ -115,18 +118,13 @@ impl Installer<'_> {
     ) -> Result<Prepared> {
         let report = |stage| move |done, total| progress(Progress { stage, done, total });
 
-        // 1. JSON de versión + jar del cliente
+        // 1. JSON de versión vanilla + jar del cliente
         report(Stage::Version)(0, 2);
-        let mut version = self.version_info(version_id).await?;
-        if let Some(spec) = loader {
-            let profile =
-                loader::profile(self.http, &self.versions_dir(), spec, version_id).await?;
-            version = loader::merge(version, profile);
-        }
-        let client = version
+        let vanilla = self.version_info(version_id).await?;
+        let client = vanilla
             .downloads
             .client
-            .as_ref()
+            .clone()
             .ok_or_else(|| Error::Other(format!("la versión {version_id} no tiene cliente")))?;
         let client_jar = self
             .versions_dir()
@@ -141,11 +139,48 @@ impl Installer<'_> {
         .await?;
         report(Stage::Version)(2, 2);
 
-        // 2. Librerías
+        // 2. Java (Forge lo necesita para su instalador)
+        let java = match java_override {
+            Some(p) => p.to_path_buf(),
+            None => {
+                java::ensure_runtime(
+                    self.http,
+                    &self.java_dir(),
+                    vanilla.java_component(),
+                    self.env,
+                    &report(Stage::Java),
+                )
+                .await?
+            }
+        };
+
+        // 3. Loader
+        let version = match loader {
+            None => vanilla,
+            Some(spec) if spec.kind.uses_installer() => {
+                let profile = ForgeInstall {
+                    http: self.http,
+                    versions_dir: &self.versions_dir(),
+                    libraries_dir: &self.libraries_dir(),
+                    client_jar: &client_jar,
+                    java: &java,
+                }
+                .run(spec, version_id, &report(Stage::Loader))
+                .await?;
+                loader::merge(vanilla, profile)
+            }
+            Some(spec) => {
+                let profile =
+                    loader::profile(self.http, &self.versions_dir(), spec, version_id).await?;
+                loader::merge(vanilla, profile)
+            }
+        };
+
+        // 4. Librerías
         let plan = self.plan_libraries(&version.libraries);
         download::download_all(self.http, plan.downloads, &report(Stage::Libraries)).await?;
 
-        // 3. Nativos
+        // 5. Nativos
         let natives_dir = self.paths.shared_dir().join("natives").join(version_id);
         report(Stage::Natives)(0, 1);
         let natives = plan.natives.clone();
@@ -155,25 +190,10 @@ impl Installer<'_> {
             .map_err(|e| Error::Other(e.to_string()))??;
         report(Stage::Natives)(1, 1);
 
-        // 4. Assets
+        // 6. Assets
         let game_assets = self
             .install_assets(&version, game_dir, &report(Stage::Assets))
             .await?;
-
-        // 5. Java
-        let java = match java_override {
-            Some(p) => p.to_path_buf(),
-            None => {
-                java::ensure_runtime(
-                    self.http,
-                    &self.java_dir(),
-                    version.java_component(),
-                    self.env,
-                    &report(Stage::Java),
-                )
-                .await?
-            }
-        };
 
         let mut classpath = plan.classpath;
         classpath.push(client_jar.clone());
@@ -225,7 +245,10 @@ impl Installer<'_> {
                 if !plan.classpath.contains(&d.path) {
                     plan.classpath.push(d.path.clone());
                 }
-                plan.downloads.push(d);
+                // URL vacía (Forge): la genera el instalador, solo va al classpath.
+                if !d.url.is_empty() {
+                    plan.downloads.push(d);
+                }
             }
 
             // Nativos en el formato antiguo (clasificadores)

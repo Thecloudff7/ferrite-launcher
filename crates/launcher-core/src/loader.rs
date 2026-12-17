@@ -18,13 +18,16 @@ use crate::{Error, Result};
 pub enum LoaderKind {
     Fabric,
     Quilt,
+    Forge,
+    #[serde(rename = "neoforge")]
+    NeoForge,
 }
 
 impl LoaderKind {
     fn meta_base(self) -> &'static str {
         match self {
-            Self::Fabric => "https://meta.fabricmc.net/v2",
             Self::Quilt => "https://meta.quiltmc.org/v3",
+            _ => "https://meta.fabricmc.net/v2",
         }
     }
 
@@ -32,7 +35,14 @@ impl LoaderKind {
         match self {
             Self::Fabric => "fabric",
             Self::Quilt => "quilt",
+            Self::Forge => "forge",
+            Self::NeoForge => "neoforge",
         }
+    }
+
+    /// Forge y NeoForge se instalan ejecutando su instalador (ver `forge.rs`).
+    pub fn uses_installer(self) -> bool {
+        matches!(self, Self::Forge | Self::NeoForge)
     }
 }
 

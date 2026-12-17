@@ -134,7 +134,7 @@
               {#if versions.length === 0 && !error}
                 <span class="muted">Cargando versiones…</span>
               {:else if supported.length === 0}
-                <span class="muted">Ninguna versión usa Fabric o Quilt (Forge aún no está soportado).</span>
+                <span class="muted">Ninguna versión usa un loader soportado.</span>
               {:else}
                 <select bind:value={chosen}>
                   {#each supported as v (v.id)}
