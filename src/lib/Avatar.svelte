@@ -7,14 +7,14 @@
 </script>
 
 {#if failed}
-  <PixelIcon seed={uuid} {size} radius={2} />
+  <PixelIcon seed={uuid} {size} radius={0} />
 {:else}
   <img
     src={`https://mc-heads.net/avatar/${uuid}/${size}`}
     alt=""
     width={size}
     height={size}
-    style:border-radius={`${Math.round(size / 6)}px`}
+    style:border-radius="0"
     onerror={() => (failed = true)}
   />
 {/if}

@@ -204,7 +204,7 @@
     {#if notice}<p class="ok note">{notice}</p>{/if}
     {#if error}<p class="error note">{error}</p>{/if}
     {#if blocked}
-      <div class="blocked">
+      <div class="blocked tooltip">
         <p>
           Estos mods no se pueden descargar automáticamente (lo decide su autor). Descárgalos a mano y
           ponlos en la carpeta indicada de la instancia:
@@ -225,11 +225,13 @@
       {#each hits as hit (hit.id)}
         <li>
           <button class="hit" class:selected={open?.id === hit.id} onclick={() => choose(hit)}>
-            {#if hit.icon}
-              <img src={hit.icon} alt="" width="52" height="52" />
-            {:else}
-              <PixelIcon seed={hit.id} size={52} radius={2} />
-            {/if}
+            <span class="slot ic">
+              {#if hit.icon}
+                <img src={hit.icon} alt="" width="48" height="48" />
+              {:else}
+                <PixelIcon seed={hit.id} size={48} radius={0} />
+              {/if}
+            </span>
             <span class="info">
               <span class="name"><strong>{hit.title}</strong>{#if hit.author}<small>de {hit.author}</small>{/if}</span>
               <span class="desc">{hit.description}</span>
@@ -254,11 +256,13 @@
       </div>
     {:else if open}
       <div class="packhead">
-        {#if open.icon}
-          <img src={open.icon} alt="" width="72" height="72" />
-        {:else}
-          <PixelIcon seed={open.id} size={72} radius={2} />
-        {/if}
+        <span class="slot ic big-ic">
+          {#if open.icon}
+            <img src={open.icon} alt="" width="68" height="68" />
+          {:else}
+            <PixelIcon seed={open.id} size={68} radius={0} />
+          {/if}
+        </span>
         <div class="pt">
           <h2>{open.title}</h2>
           <span class="muted">{open.author ? `de ${open.author} · ` : ""}{source === "modrinth" ? "Modrinth" : "CurseForge"}</span>
@@ -305,82 +309,86 @@
 
 <style>
   .layout { display: flex; height: 100%; }
-  .list { flex: 1; min-width: 0; overflow-y: auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 16px; }
+  .list { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 14px; }
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .title { margin-right: auto; display: flex; flex-direction: column; gap: 2px; }
-  .sources { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
-  .sources button { height: 30px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; box-shadow: none; }
-  .sources button.on, .sources button.on:hover:not(:disabled) { background: var(--border); color: var(--text); }
+  .title :global(h1) { font-size: 26px; }
+  .sources { display: flex; gap: 6px; }
+  .sources button { height: 38px; padding: 0 14px; font-size: 13px; color: var(--muted); }
+  .sources button.on, .sources button.on:hover:not(:disabled) { color: #fff; background: #4a4a4e; }
   .dot { width: 8px; height: 8px; }
-  .dot.modrinth { background: var(--ok); }
-  .dot.curseforge { background: #f0a08a; }
+  .dot.modrinth { background: #1bd96a; }
+  .dot.curseforge { background: #f16436; }
 
   .search {
-    display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: var(--r);
-    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px;
+    background: var(--field); border: 2px solid #000; color: var(--faint); box-shadow: var(--sunken);
   }
-  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--accent); }
+  .search:focus-within { box-shadow: var(--sunken), 0 0 0 2px var(--select); }
   .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; height: 100%; font-size: 15px; color: var(--text); box-shadow: none; }
-  .n { font-size: 12px; white-space: nowrap; }
+  .search input:focus { box-shadow: none; }
+  .n { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
   .note { margin: 0; }
 
-  .blocked { border: 1px solid rgba(242, 166, 75, 0.4); background: rgba(242, 166, 75, 0.06); border-radius: var(--r); padding: 14px 16px; }
+  .blocked { padding: 14px 16px; }
   .blocked p { margin: 0 0 8px; color: var(--text-2); }
   .blocked ul { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
   .blocked li { display: flex; flex-direction: column; }
 
-  .hits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .hits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .hit {
-    width: 100%; height: auto; justify-content: flex-start; gap: 14px; padding: 10px 12px; border-radius: var(--r);
-    background: var(--surface); border-color: #232b27; text-align: left; box-shadow: none;
+    width: 100%; height: auto; justify-content: flex-start; gap: 14px; padding: 6px 12px 6px 6px; font-weight: 400;
+    background: var(--surface); text-align: left; box-shadow: none;
   }
-  .hit:hover:not(:disabled) { background: var(--surface-2); border-color: #36423c; }
-  .hit.selected, .hit.selected:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); }
-  .hit img, .packhead img { border-radius: var(--r); flex: none; background: var(--surface-2); object-fit: cover; }
+  .hit:hover:not(:disabled) { background: #2a2a2c; }
+  .hit:active:not(:disabled) { box-shadow: none; }
+  .hit.selected, .hit.selected:hover:not(:disabled) { background: #34342f; border-color: var(--select); }
+  .ic { flex: none; width: 60px; height: 60px; display: grid; place-items: center; }
+  .ic img { display: block; object-fit: cover; }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .name strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .name small { font-size: 12px; white-space: nowrap; }
-  .desc { font-size: 13px; color: #a9b5ae; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .dl { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+  .desc { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .dl { flex: none; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--text-2); }
 
   .details {
-    flex: 0 0 330px; overflow-y: auto; padding: 24px 22px; display: flex; flex-direction: column; gap: 18px;
-    background: var(--side); border-left: 1px solid var(--line);
+    flex: 0 0 330px; overflow-y: auto; padding: 22px 20px; display: flex; flex-direction: column; gap: 16px;
+    background: #262628; border-left: 2px solid #000; box-shadow: inset 2px 0 0 #3a3a3c;
   }
   .packhead { display: flex; align-items: center; gap: 14px; }
-  .packhead img { border-radius: var(--r); box-shadow: var(--hard-shadow); }
+  .big-ic { width: 84px; height: 84px; }
   .pt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .pt h2 { font-size: 20px; overflow-wrap: anywhere; }
+  .pt h2 { font-size: 22px; line-height: 1.1; overflow-wrap: anywhere; }
   .pt span { font-size: 13px; }
   .long { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-2); }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 0; margin-bottom: 8px; }
   .vers { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
-  .ver { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r); border: 1px solid transparent; cursor: pointer; }
-  .ver:hover { background: var(--surface); }
-  .ver.on { background: var(--surface-2); border-color: var(--border-strong); }
+  .ver { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 2px solid transparent; cursor: pointer; }
+  .ver:hover { background: #2e2e30; }
+  .ver.on { background: #34342f; border-color: var(--select); }
   .ver.off { opacity: 0.55; cursor: default; }
   .vt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .vt .mono { font-size: 13px; overflow-wrap: anywhere; }
   .vm { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .install { height: 50px; font-family: var(--font-pixel); font-weight: 400; font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; border-width: 2px; box-shadow: var(--bevel-accent), var(--hard-shadow); }
-  .where { margin: -8px 0 0; font-size: 12px; text-align: center; }
-  .where strong { color: var(--text); font-weight: 500; }
+  .install { height: 54px; font-size: 20px; }
+  .where { margin: -6px 0 0; font-size: 12px; text-align: center; }
+  .where strong { color: var(--text); font-weight: 600; }
 
   .placeholder, .installing { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 12px; text-align: center; color: var(--muted); }
   .placeholder p, .installing p { margin: 0; }
-  .installing { color: var(--accent); }
+  .installing { color: var(--accent-text); }
   .installing h2 { color: var(--text); }
   .installing .bar { width: 100%; margin-top: 6px; }
 
   .drop {
-    margin-top: auto; height: auto; justify-content: flex-start; gap: 12px; padding: 16px; text-align: left;
-    background: transparent; border: 1.5px dashed #33403a; border-radius: var(--r); color: var(--muted); font-size: 13px;
+    margin-top: auto; height: auto; justify-content: flex-start; gap: 12px; padding: 16px; text-align: left; font-weight: 400;
+    background: var(--slot); border: 2px dashed #5b5b5b; color: var(--muted); font-size: 13px; box-shadow: none;
   }
   .drop :global(svg) { color: var(--ok); }
   .drop .mono { color: var(--text); }
-  .drop:hover:not(:disabled), .drop.dragging { background: rgba(127, 209, 174, 0.06); border-color: var(--ok); }
+  .drop:hover:not(:disabled), .drop.dragging { background: #1e2a16; border-color: var(--ok); }
 
   @media (max-width: 1020px) {
     .details { flex-basis: 290px; }

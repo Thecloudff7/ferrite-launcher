@@ -84,7 +84,7 @@
     <ul class="accounts">
       {#each view.accounts as acc (acc.uuid)}
         <li class:active={acc.active}>
-          <Avatar uuid={acc.uuid} size={44} />
+          <span class="slot av"><Avatar uuid={acc.uuid} size={40} /></span>
           <span class="who">
             <strong>{acc.username}</strong>
             {#if acc.kind === "microsoft"}
@@ -181,15 +181,16 @@
   .empty { display: flex; align-items: center; gap: 12px; padding: 16px; color: var(--muted); }
 
   .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
-  .accounts li { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--r); background: var(--surface); border: 1px solid #232b27; }
-  .accounts li.active { background: var(--surface-2); border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .accounts li { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 8px; background: var(--surface); border: 2px solid #000; }
+  .accounts li.active { background: #34342f; border-color: var(--select); }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
   .who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
-  .tag { font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); padding: 4px 6px 3px; box-shadow: var(--bevel-accent); }
+  .tag { font-family: var(--font-pixel); font-size: 13px; color: #fff; background: var(--accent); padding: 3px 8px; border: 2px solid #000; box-shadow: var(--bevel-accent); text-shadow: 1px 1px 0 #24470f; }
   .icon.danger { background: transparent; }
+  .av { width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
 
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
-  .card { padding: 22px; border-radius: var(--r); display: flex; flex-direction: column; gap: 16px; }
+  .card { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
   .card > p { margin: 0; font-size: 13px; line-height: 1.55; }
   .ch { display: flex; align-items: center; gap: 12px; color: var(--muted); }
   .ch h2 { font-size: 18px; color: var(--text); }
@@ -201,19 +202,19 @@
 
   .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 14px; color: var(--text-2); }
   .steps li { display: flex; gap: 12px; align-items: flex-start; }
-  .num { flex: none; width: 22px; height: 22px; border-radius: var(--r); display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
-  .done .num { background: rgba(127, 209, 174, 0.16); color: var(--ok); }
-  .now .num { background: var(--accent); color: var(--on-accent); }
+  .num { flex: none; width: 24px; height: 24px; display: grid; place-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 600; background: var(--slot); box-shadow: var(--sunken); color: var(--muted); }
+  .done .num { background: #2d6115; box-shadow: none; color: var(--ok); }
+  .now .num { background: var(--accent); color: #fff; box-shadow: var(--bevel-accent); }
   .col { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
   .coderow { display: flex; gap: 10px; }
   .code {
-    flex: 1; text-align: center; padding: 14px 10px; border-radius: var(--r); background: var(--field); border: 1px solid #2a3430;
-    font-family: var(--font-pixel); font-size: 28px; letter-spacing: 0.12em; color: var(--accent); user-select: all;
-    box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+    flex: 1; text-align: center; padding: 14px 10px; background: var(--field); border: 2px solid #000;
+    font-family: var(--font-pixel); font-weight: 700; font-size: 30px; letter-spacing: 0.14em; color: var(--select); user-select: all;
+    box-shadow: var(--sunken);
   }
   .copy { width: 56px; height: auto; }
-  .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r); background: var(--side); font-size: 13px; color: var(--muted); }
-  .waiting :global(svg) { color: var(--accent); }
+  .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--slot); box-shadow: var(--sunken); font-size: 13px; color: var(--muted); }
+  .waiting :global(svg) { color: var(--accent-text); }
   .waiting .mono { margin-left: auto; }
   footer { font-size: 12px; overflow-wrap: anywhere; }
 </style>
