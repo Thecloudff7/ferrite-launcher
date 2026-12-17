@@ -1,46 +1,158 @@
 <script lang="ts">
   import Accounts from "$lib/Accounts.svelte";
-  import Instances from "$lib/Instances.svelte";
+  import Instances, { type Activity } from "$lib/Instances.svelte";
   import Modpacks from "$lib/Modpacks.svelte";
+  import Icon from "$lib/Icon.svelte";
+  import Avatar from "$lib/Avatar.svelte";
   import type { AccountsView } from "$lib/api";
+  import { getVersion } from "@tauri-apps/api/app";
+  import { onMount } from "svelte";
 
-  let tab = $state<"instances" | "modpacks" | "accounts">("instances");
+  type Tab = "instances" | "modpacks" | "accounts";
+  let tab = $state<Tab>("instances");
   let refreshKey = $state(0);
   let accounts = $state<AccountsView | null>(null);
+  let activity = $state<Activity | null>(null);
+  let instanceCount = $state(0);
+  let version = $state("");
+  onMount(() => {
+    getVersion().then((v) => (version = v)).catch(() => {});
+  });
+  // Pide a Instancias que abra el log de una instancia (cambia en cada clic)
+  let logRequest = $state<{ id: string; n: number } | null>(null);
   const active = $derived(accounts?.accounts.find((a) => a.active));
+
+  const NAV: { id: Tab; label: string; icon: "grid" | "package" | "user" }[] = [
+    { id: "instances", label: "Instancias", icon: "grid" },
+    { id: "modpacks", label: "Modpacks", icon: "package" },
+    { id: "accounts", label: "Cuentas", icon: "user" },
+  ];
+
+  function openActivity() {
+    if (!activity) return;
+    tab = "instances";
+    logRequest = { id: activity.id, n: (logRequest?.n ?? 0) + 1 };
+  }
 </script>
 
-<main>
-  <header>
-    <h1>Rust Launcher</h1>
-    <nav>
-      <button class:on={tab === "instances"} onclick={() => (tab = "instances")}>Instancias</button>
-      <button class:on={tab === "modpacks"} onclick={() => (tab = "modpacks")}>Modpacks</button>
-      <button class:on={tab === "accounts"} onclick={() => (tab = "accounts")}>Cuentas</button>
-    </nav>
-    <button class="who" onclick={() => (tab = "accounts")}>
-      {active ? `Jugando como ${active.username}` : "Añadir cuenta"}
-    </button>
-  </header>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <span></span><span class="d"></span><span></span>
+        <span class="d"></span><span class="o"></span><span class="d"></span>
+        <span></span><span class="d"></span><span class="g"></span>
+      </span>
+      Rust Launcher
+    </div>
 
-  <!-- Ambos montados para que los eventos del juego no se pierdan al cambiar de pestaña -->
-  <div hidden={tab !== "instances"}>
-    <Instances hasAccount={!!active} {refreshKey} />
-  </div>
-  <div hidden={tab !== "modpacks"}>
-    <Modpacks oninstalled={() => refreshKey++} />
-  </div>
-  <div hidden={tab !== "accounts"}>
-    <Accounts onchange={(v) => (accounts = v)} />
-  </div>
-</main>
+    <nav aria-label="Secciones">
+      {#each NAV as item (item.id)}
+        <button class="nav" class:on={tab === item.id} aria-current={tab === item.id ? "page" : undefined} onclick={() => (tab = item.id)}>
+          <Icon name={item.icon} size={18} />
+          {item.label}
+          {#if item.id === "instances" && instanceCount}<span class="count mono">{instanceCount}</span>{/if}
+        </button>
+      {/each}
+    </nav>
+
+    {#if activity}
+      <div class="activity">
+        <div class="label">Actividad</div>
+        <button class="act" onclick={openActivity}>
+          <span class="row"><span>{activity.label}</span>{#if activity.pct !== null}<span class="mono pct">{activity.pct}%</span>{/if}</span>
+          {#if activity.pct !== null}<span class="bar"><div style:width={`${activity.pct}%`}></div></span>{/if}
+          <span class="sub">{activity.name}</span>
+        </button>
+      </div>
+    {/if}
+
+    <div class="foot">
+      <button class="who" onclick={() => (tab = "accounts")}>
+        {#if active}
+          <Avatar uuid={active.uuid} size={34} />
+          <span class="who-text">
+            <strong>{active.username}</strong>
+            <span class="kind" class:ms={active.kind === "microsoft"}><span class="dot"></span>{active.kind === "microsoft" ? "Microsoft" : "Offline"}</span>
+          </span>
+        {:else}
+          <span class="noacc"><Icon name="plus" /></span>
+          <span class="who-text"><strong>Añadir cuenta</strong><span class="kind">Necesaria para jugar</span></span>
+        {/if}
+      </button>
+      <div class="ver mono">{version ? `v${version} · ` : ""}Rust + Tauri</div>
+    </div>
+  </aside>
+
+  <!-- Todas montadas para que los eventos del juego no se pierdan al cambiar de pestaña -->
+  <main>
+    <div class="view" hidden={tab !== "instances"}>
+      <Instances
+        hasAccount={!!active}
+        {refreshKey}
+        {logRequest}
+        onactivity={(a) => (activity = a)}
+        oncount={(n) => (instanceCount = n)}
+        onaccounts={() => (tab = "accounts")}
+      />
+    </div>
+    <div class="view" hidden={tab !== "modpacks"}>
+      <Modpacks oninstalled={() => refreshKey++} />
+    </div>
+    <div class="view" hidden={tab !== "accounts"}>
+      <Accounts onchange={(v) => (accounts = v)} />
+    </div>
+  </main>
+</div>
 
 <style>
-  main { max-width: 900px; margin: 0 auto; padding: 24px; }
-  header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-  h1 { margin: 0; font-size: 1.5rem; }
-  nav { display: flex; gap: 4px; flex: 1; }
-  nav button { background: transparent; }
-  nav button.on { background: #2b303b; }
-  .who { color: #8fd18f; background: transparent; }
+  .app { display: flex; height: 100vh; overflow: hidden; }
+  .sidebar {
+    flex: 0 0 232px; display: flex; flex-direction: column; gap: 28px; padding: 20px 14px;
+    background: var(--side); border-right: 1px solid var(--line); overflow-y: auto;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px; padding: 0 8px;
+    font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.02em;
+  }
+  .mark { width: 30px; height: 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .mark span { background: var(--accent); }
+  .mark .d { background: #b9773a; }
+  .mark .o { background: #2c3531; }
+  .mark .g { background: var(--ok); }
+
+  nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav {
+    justify-content: flex-start; gap: 12px; height: 42px; padding: 0 12px; border: 0;
+    background: transparent; color: var(--muted); font-weight: 500;
+  }
+  .nav:hover:not(:disabled) { background: #1a201d; color: var(--text); border: 0; }
+  .nav.on, .nav.on:hover:not(:disabled) { background: var(--surface-2); color: var(--text); font-weight: 600; }
+  .nav.on :global(svg) { color: var(--accent); }
+  .count { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+  .activity { display: flex; flex-direction: column; gap: 8px; }
+  .activity .label { padding: 0 12px; }
+  .act {
+    height: auto; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px;
+    background: transparent; text-align: left;
+  }
+  .act .row { display: flex; justify-content: space-between; font-size: 13px; }
+  .act .pct { color: var(--accent); }
+  .act .bar { height: 4px; }
+  .act .sub { font-size: 12px; color: var(--muted); }
+
+  .foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+  .who { height: auto; justify-content: flex-start; gap: 10px; padding: 10px; border-radius: 10px; text-align: left; }
+  .noacc { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
+  .who-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .who-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kind { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .kind.ms { color: var(--ok); }
+  .dot { width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+  .ver { font-size: 11px; color: var(--faint); padding: 0 12px; }
+
+  main { flex: 1; min-width: 0; overflow: hidden; }
+  .view { height: 100%; }
+  .view[hidden] { display: none; }
 </style>

@@ -13,10 +13,11 @@
     "windows": [
       {
         "title": "Rust Launcher",
-        "width": 1000,
-        "height": 680,
-        "minWidth": 800,
-        "minHeight": 560
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 620,
+        "dragDropEnabled": false
       }
     ],
     "security": {

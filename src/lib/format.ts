@@ -1,0 +1,39 @@
+import type { LoaderSpec } from "$lib/api";
+
+/** "Hace 2 h", "Ayer"… a partir de segundos Unix. */
+export function ago(secs: number | null): string {
+  if (!secs) return "Nunca";
+  const d = Date.now() / 1000 - secs;
+  if (d < 60) return "Ahora mismo";
+  if (d < 3600) return `Hace ${Math.floor(d / 60)} min`;
+  if (d < 86400) return `Hace ${Math.floor(d / 3600)} h`;
+  const days = Math.floor(d / 86400);
+  if (days === 1) return "Ayer";
+  if (days < 7) return `Hace ${days} días`;
+  if (days < 30) return `Hace ${Math.floor(days / 7)} sem.`;
+  return new Date(secs * 1000).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function date(secs: number): string {
+  return new Date(secs * 1000).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function gb(mb: number): string {
+  return `${(Math.round((mb / 1024) * 2) / 2).toLocaleString("es-ES")} GB`;
+}
+
+export function compact(n: number): string {
+  if (n >= 1e6) return `${(n / 1e6).toLocaleString("es-ES", { maximumFractionDigits: 1 })} M`;
+  if (n >= 1e3) return `${Math.round(n / 1e3)} k`;
+  return String(Math.round(n));
+}
+
+const KIND_NAMES = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" } as const;
+
+export function loaderName(l: LoaderSpec | null): string {
+  return l ? KIND_NAMES[l.kind] : "Vanilla";
+}
+
+export function loaderClass(l: LoaderSpec | null): string {
+  return l ? l.kind : "vanilla";
+}
