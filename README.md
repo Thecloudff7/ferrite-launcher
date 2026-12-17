@@ -35,8 +35,9 @@ pnpm tauri build      # instalador para tu sistema
 
 ## Login con Microsoft
 
-El modo offline funciona sin configurar nada. Para cuentas Microsoft hace falta
-un client ID propio de Azure:
+El modo offline funciona sin configurar nada. El proyecto ya trae su client ID
+de Azure (`1493a1ad-76e7-4b54-a896-e890f510ee42`, en `src-tauri/src/lib.rs`).
+Para usar uno propio:
 
 1. En [Azure Portal → App registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
    crea una app con *Personal Microsoft accounts only*.
@@ -44,7 +45,7 @@ un client ID propio de Azure:
 3. Mojang exige aprobar cada app nueva para usar la API de Minecraft: pide acceso
    con el [formulario de Mojang](https://aka.ms/mce-reviewappid). Hasta que lo aprueben,
    el último paso del login devuelve 403 y la app lo indica.
-4. Lanza la app con el ID:
+4. Lanza la app con tu ID (sustituye al del proyecto):
 
 ```sh
 MC_LAUNCHER_MS_CLIENT_ID=tu-client-id pnpm tauri dev

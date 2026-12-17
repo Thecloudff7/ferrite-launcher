@@ -23,6 +23,10 @@ pub struct AppState {
     pub ms_client_id: Option<String>,
 }
 
+/// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
+/// Se puede cambiar con la variable `MC_LAUNCHER_MS_CLIENT_ID`.
+const DEFAULT_MS_CLIENT_ID: &str = "1493a1ad-76e7-4b54-a896-e890f510ee42";
+
 pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -41,6 +45,7 @@ pub fn run() {
             let ms_client_id = std::env::var("MC_LAUNCHER_MS_CLIENT_ID")
                 .ok()
                 .or(option_env!("MC_LAUNCHER_MS_CLIENT_ID").map(str::to_owned))
+                .or(Some(DEFAULT_MS_CLIENT_ID.to_owned()))
                 .filter(|s| !s.trim().is_empty());
             let http = reqwest::Client::builder()
                 .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
