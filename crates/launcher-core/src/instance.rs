@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::loader::LoaderSpec;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -23,6 +24,9 @@ pub struct Instance {
     pub group: Option<String>,
     /// Versión de Minecraft (`1.21.1`).
     pub version: String,
+    /// Fabric/Quilt; `None` = vanilla.
+    #[serde(default)]
+    pub loader: Option<LoaderSpec>,
     #[serde(default)]
     pub settings: InstanceSettings,
     /// Segundos UNIX.
@@ -106,6 +110,7 @@ impl InstanceManager {
         &self,
         name: &str,
         version: &str,
+        loader: Option<LoaderSpec>,
         group: Option<String>,
     ) -> Result<Instance> {
         let name = name.trim();
@@ -118,6 +123,7 @@ impl InstanceManager {
             name: name.to_owned(),
             group: group.map(|g| g.trim().to_owned()).filter(|g| !g.is_empty()),
             version: version.to_owned(),
+            loader,
             settings: InstanceSettings::default(),
             created_at: crate::auth::now_secs(),
             last_played: None,
@@ -183,10 +189,10 @@ mod tests {
         let mgr = InstanceManager::new(tmp.path());
 
         let a = mgr
-            .create("Survival", "1.21.1", Some(" Vanilla ".into()))
+            .create("Survival", "1.21.1", None, Some(" Vanilla ".into()))
             .await
             .unwrap();
-        let b = mgr.create("Survival", "1.20.1", None).await.unwrap();
+        let b = mgr.create("Survival", "1.20.1", None, None).await.unwrap();
         assert_eq!(a.id, "survival");
         assert_eq!(b.id, "survival-2");
         assert_eq!(a.group.as_deref(), Some("Vanilla"));

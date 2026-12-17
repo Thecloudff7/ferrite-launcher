@@ -38,11 +38,15 @@ export type VersionSummary = {
   releaseTime: string;
 };
 
+export type LoaderKind = "fabric" | "quilt";
+export type LoaderSpec = { kind: LoaderKind; version: string };
+
 export type Instance = {
   id: string;
   name: string;
   group: string | null;
   version: string;
+  loader: LoaderSpec | null;
   created_at: number;
   last_played: number | null;
 };
@@ -57,9 +61,48 @@ export const instancesApi = {
   listVersions: (includeSnapshots: boolean) =>
     invoke<VersionSummary[]>("list_versions", { includeSnapshots }),
   list: () => invoke<Instance[]>("list_instances"),
-  create: (name: string, version: string, group: string | null) =>
-    invoke<Instance[]>("create_instance", { name, version, group }),
+  create: (name: string, version: string, loader: LoaderKind | null, group: string | null) =>
+    invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion: null, group }),
   remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),
   openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
   launch: (id: string) => invoke<void>("launch_instance", { id }),
 };
+
+export type SearchHit = {
+  project_id: string;
+  slug: string;
+  title: string;
+  description: string;
+  icon_url: string | null;
+  author: string;
+  downloads: number;
+  versions: string[];
+  categories: string[];
+};
+
+export type ProjectVersion = {
+  id: string;
+  name: string;
+  version_number: string;
+  game_versions: string[];
+  loaders: string[];
+  files: { url: string; filename: string; primary: boolean; size: number; hashes: { sha1: string } }[];
+  date_published: string;
+};
+
+export type ModpackProgress = { done: number; total: number };
+
+export const modpacksApi = {
+  search: (query: string, offset = 0) => invoke<SearchHit[]>("modrinth_search", { query, offset }),
+  versions: (project: string) => invoke<ProjectVersion[]>("modrinth_versions", { project }),
+  install: (version: ProjectVersion) => invoke<Instance>("modrinth_install", { version }),
+  importFile: (bytes: Uint8Array) => invoke<Instance>("import_mrpack", bytes),
+};
+
+export const SUPPORTED_LOADERS = ["fabric", "quilt", "minecraft"];
+export const isSupported = (v: ProjectVersion) => v.loaders.every((l) => SUPPORTED_LOADERS.includes(l));
+
+export function loaderLabel(l: LoaderSpec | null) {
+  if (!l) return "Vanilla";
+  return `${l.kind === "fabric" ? "Fabric" : "Quilt"} ${l.version}`;
+}

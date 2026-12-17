@@ -3,6 +3,7 @@
 use launcher_core::auth::{Account, MicrosoftAuth};
 use launcher_core::install::{Installer, Progress};
 use launcher_core::instance::Instance;
+use launcher_core::loader::{self, LoaderKind, LoaderSpec, LoaderVersion};
 use launcher_core::meta::{VersionManifest, VersionSummary, VersionType};
 use launcher_core::os::Env;
 use launcher_core::{Error, launch};
@@ -45,15 +46,41 @@ pub async fn list_instances(state: State<'_, AppState>) -> CmdResult<Vec<Instanc
 }
 
 #[tauri::command]
+pub async fn list_loader_versions(
+    state: State<'_, AppState>,
+    kind: LoaderKind,
+    mc: String,
+) -> CmdResult<Vec<LoaderVersion>> {
+    loader::versions_for(&state.http, kind, &mc)
+        .await
+        .map_err(err)
+}
+
+/// `loader_version` vacío = última versión estable.
+#[tauri::command]
 pub async fn create_instance(
     state: State<'_, AppState>,
     name: String,
     version: String,
+    loader: Option<LoaderKind>,
+    loader_version: Option<String>,
     group: Option<String>,
 ) -> CmdResult<Vec<Instance>> {
+    let loader = match loader {
+        None => None,
+        Some(kind) => {
+            let v = match loader_version.filter(|v| !v.trim().is_empty()) {
+                Some(v) => v,
+                None => loader::latest_stable(&state.http, kind, &version)
+                    .await
+                    .map_err(err)?,
+            };
+            Some(LoaderSpec { kind, version: v })
+        }
+    };
     state
         .instances
-        .create(&name, &version, group)
+        .create(&name, &version, loader, group)
         .await
         .map_err(err)?;
     state.instances.list().await.map_err(err)
@@ -167,6 +194,7 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
     let prepared = installer
         .install(
             &instance.version,
+            instance.loader.as_ref(),
             &game_dir,
             instance.settings.java_path.as_deref(),
             &progress,

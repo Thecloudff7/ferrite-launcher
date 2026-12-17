@@ -47,8 +47,11 @@ pub struct Library {
     #[serde(default)]
     pub natives: HashMap<String, String>,
     pub extract: Option<Extract>,
-    /// Repositorio Maven alternativo (lo usan Fabric/Forge).
+    /// Repositorio Maven alternativo (lo usan Fabric/Quilt).
     pub url: Option<String>,
+    /// Fabric pone el hash y el tamaño aquí en vez de en `downloads`.
+    pub sha1: Option<String>,
+    pub size: Option<u64>,
 }
 
 impl Library {

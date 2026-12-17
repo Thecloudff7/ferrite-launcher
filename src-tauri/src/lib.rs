@@ -1,5 +1,6 @@
 mod accounts;
 mod instances;
+mod modpacks;
 
 use std::collections::HashSet;
 
@@ -76,10 +77,15 @@ pub fn run() {
             accounts::data_dir,
             instances::list_versions,
             instances::list_instances,
+            instances::list_loader_versions,
             instances::create_instance,
             instances::delete_instance,
             instances::open_instance_folder,
             instances::launch_instance,
+            modpacks::modrinth_search,
+            modpacks::modrinth_versions,
+            modpacks::modrinth_install,
+            modpacks::import_mrpack,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar la aplicación");

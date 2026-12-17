@@ -4,6 +4,8 @@
   import {
     instancesApi as api,
     type GameExit,
+    type LoaderKind,
+    loaderLabel,
     type GameLog,
     type Instance,
     type LaunchProgress,
@@ -11,7 +13,7 @@
     type VersionSummary,
   } from "$lib/api";
 
-  let { hasAccount }: { hasAccount: boolean } = $props();
+  let { hasAccount, refreshKey = 0 }: { hasAccount: boolean; refreshKey?: number } = $props();
 
   const NO_GROUP = "Sin grupo";
   const STAGES: Record<Stage, string> = {
@@ -33,6 +35,7 @@
   let newName = $state("");
   let newVersion = $state("");
   let newGroup = $state("");
+  let newLoader = $state<LoaderKind | "">("");
 
   // Estado de lanzamiento por instancia
   let progress = $state<Record<string, LaunchProgress>>({});
@@ -73,7 +76,7 @@
   async function create(ev: SubmitEvent) {
     ev.preventDefault();
     await guard(async () => {
-      instances = await api.create(newName, newVersion, newGroup || null);
+      instances = await api.create(newName, newVersion, newLoader || null, newGroup || null);
       newName = "";
       creating = false;
     });
@@ -118,10 +121,15 @@
     if (id === selected) tick().then(() => logBox?.scrollTo(0, logBox.scrollHeight));
   }
 
-  onMount(() => {
+  // Recargar cuando otra pestaña (Modpacks) crea una instancia
+  $effect(() => {
+    refreshKey;
     guard(async () => {
       instances = await api.list();
     });
+  });
+
+  onMount(() => {
     loadVersions();
 
     const unlisten = [
@@ -160,6 +168,11 @@
           <option value={v.id}>{v.id}{v.type === "snapshot" ? " (snapshot)" : ""}</option>
         {/each}
       </select>
+      <select bind:value={newLoader} title="Loader de mods">
+        <option value="">Vanilla</option>
+        <option value="fabric">Fabric</option>
+        <option value="quilt">Quilt</option>
+      </select>
       <input placeholder="Grupo (opcional)" bind:value={newGroup} list="groups" />
       <datalist id="groups">
         {#each groupNames as g (g)}<option value={g}></option>{/each}
@@ -183,7 +196,7 @@
         <li class:selected={selected === inst.id}>
           <button class="info" onclick={() => (selected = inst.id)}>
             <strong>{inst.name}</strong>
-            <small>Minecraft {inst.version}</small>
+            <small>Minecraft {inst.version} · {loaderLabel(inst.loader)}</small>
           </button>
 
           {#if p}

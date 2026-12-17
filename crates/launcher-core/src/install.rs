@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::download::{self, Download};
+use crate::loader::{self, LoaderSpec};
 use crate::meta::version::{Library, maven_path};
 use crate::meta::{VersionInfo, VersionManifest};
 use crate::os::Env;
@@ -107,6 +108,7 @@ impl Installer<'_> {
     pub async fn install(
         &self,
         version_id: &str,
+        loader: Option<&LoaderSpec>,
         game_dir: &Path,
         java_override: Option<&Path>,
         progress: ProgressFn<'_>,
@@ -115,7 +117,12 @@ impl Installer<'_> {
 
         // 1. JSON de versión + jar del cliente
         report(Stage::Version)(0, 2);
-        let version = self.version_info(version_id).await?;
+        let mut version = self.version_info(version_id).await?;
+        if let Some(spec) = loader {
+            let profile =
+                loader::profile(self.http, &self.versions_dir(), spec, version_id).await?;
+            version = loader::merge(version, profile);
+        }
         let client = version
             .downloads
             .client

@@ -1,9 +1,11 @@
 <script lang="ts">
   import Accounts from "$lib/Accounts.svelte";
   import Instances from "$lib/Instances.svelte";
+  import Modpacks from "$lib/Modpacks.svelte";
   import type { AccountsView } from "$lib/api";
 
-  let tab = $state<"instances" | "accounts">("instances");
+  let tab = $state<"instances" | "modpacks" | "accounts">("instances");
+  let refreshKey = $state(0);
   let accounts = $state<AccountsView | null>(null);
   const active = $derived(accounts?.accounts.find((a) => a.active));
 </script>
@@ -13,6 +15,7 @@
     <h1>Rust Launcher</h1>
     <nav>
       <button class:on={tab === "instances"} onclick={() => (tab = "instances")}>Instancias</button>
+      <button class:on={tab === "modpacks"} onclick={() => (tab = "modpacks")}>Modpacks</button>
       <button class:on={tab === "accounts"} onclick={() => (tab = "accounts")}>Cuentas</button>
     </nav>
     <button class="who" onclick={() => (tab = "accounts")}>
@@ -22,7 +25,10 @@
 
   <!-- Ambos montados para que los eventos del juego no se pierdan al cambiar de pestaña -->
   <div hidden={tab !== "instances"}>
-    <Instances hasAccount={!!active} />
+    <Instances hasAccount={!!active} {refreshKey} />
+  </div>
+  <div hidden={tab !== "modpacks"}>
+    <Modpacks oninstalled={() => refreshKey++} />
   </div>
   <div hidden={tab !== "accounts"}>
     <Accounts onchange={(v) => (accounts = v)} />

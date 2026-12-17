@@ -1,7 +1,7 @@
 //! Prueba del núcleo sin interfaz: instala una versión y la lanza en modo offline.
 //!
 //! ```sh
-//! cargo run -p launcher-core --example play -- 1.21.1 Steve ./datos-prueba
+//! cargo run -p launcher-core --example play -- 1.21.1 Steve ./datos-prueba [fabric|quilt]
 //! ```
 
 use std::sync::Mutex;
@@ -10,6 +10,7 @@ use launcher_core::auth::Account;
 use launcher_core::install::{Installer, Progress};
 use launcher_core::instance::InstanceSettings;
 use launcher_core::launch;
+use launcher_core::loader::{self, LoaderKind, LoaderSpec};
 use launcher_core::os::Env;
 use launcher_core::paths::LauncherPaths;
 
@@ -19,12 +20,26 @@ async fn main() -> launcher_core::Result<()> {
     let version = args.next().unwrap_or_else(|| "1.21.1".into());
     let user = args.next().unwrap_or_else(|| "Steve".into());
     let root = args.next().unwrap_or_else(|| "./datos-prueba".into());
+    // Opcional: "fabric" o "quilt" (usa la última versión estable del loader).
+    let loader_kind = args.next();
 
     let paths = LauncherPaths::new(std::path::absolute(&root)?);
     let http = reqwest::Client::builder()
         .user_agent("rust-mc-launcher-example")
         .build()?;
     let env = Env::current();
+    let loader = match loader_kind.as_deref() {
+        Some("fabric") => Some(LoaderKind::Fabric),
+        Some("quilt") => Some(LoaderKind::Quilt),
+        _ => None,
+    };
+    let loader = match loader {
+        Some(kind) => Some(LoaderSpec {
+            kind,
+            version: loader::latest_stable(&http, kind, &version).await?,
+        }),
+        None => None,
+    };
     let game_dir = paths.instances_dir().join("prueba").join(".minecraft");
     tokio::fs::create_dir_all(&game_dir).await?;
 
@@ -43,7 +58,7 @@ async fn main() -> launcher_core::Result<()> {
         paths: &paths,
         env: &env,
     }
-    .install(&version, &game_dir, None, &progress)
+    .install(&version, loader.as_ref(), &game_dir, None, &progress)
     .await?;
 
     let account = Account::offline(&user)?;
