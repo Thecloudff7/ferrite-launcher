@@ -1,7 +1,8 @@
 <script lang="ts">
-  import "@fontsource-variable/inter";
-  import "@fontsource-variable/space-grotesk";
-  import "@fontsource-variable/jetbrains-mono";
+  import "@fontsource-variable/ibm-plex-sans";
+  import "@fontsource/ibm-plex-mono/400.css";
+  import "@fontsource/ibm-plex-mono/500.css";
+  import "@fontsource/silkscreen/400.css";
   import "../app.css";
   let { children } = $props();
 </script>

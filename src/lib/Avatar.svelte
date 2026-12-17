@@ -7,7 +7,7 @@
 </script>
 
 {#if failed}
-  <PixelIcon seed={uuid} {size} radius={Math.round(size / 6)} />
+  <PixelIcon seed={uuid} {size} radius={2} />
 {:else}
   <img
     src={`https://mc-heads.net/avatar/${uuid}/${size}`}

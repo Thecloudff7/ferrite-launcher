@@ -229,16 +229,13 @@
       <header class="top">
         <div class="title">
           <h1>Instancias</h1>
-          <p class="muted">
-            {instances.length} {instances.length === 1 ? "instancia" : "instancias"}
-            {#if groupNames.length}en {groupNames.length} {groupNames.length === 1 ? "grupo" : "grupos"}{/if}
-          </p>
+          <span class="tcount">{instances.length}</span>
         </div>
         <label class="search">
           <Icon name="search" />
           <span class="sr-only">Buscar instancia</span>
           <input bind:this={searchBox} bind:value={filter} placeholder="Buscar…" />
-          <kbd class="mono">Ctrl K</kbd>
+          <kbd class="pixel">CTRL K</kbd>
         </label>
         <button class="primary" onclick={() => (creating = true)}><Icon name="plus" stroke={2.5} />Nueva instancia</button>
       </header>
@@ -247,7 +244,7 @@
 
       {#if instances.length === 0}
         <div class="empty">
-          <PixelIcon seed="vacío" size={64} radius={10} />
+          <PixelIcon seed="vacío" size={64} radius={2} />
           <h2>Aún no hay instancias</h2>
           <p class="muted">Crea una desde cero o instala un modpack.</p>
           <button class="primary" onclick={() => (creating = true)}><Icon name="plus" stroke={2.5} />Nueva instancia</button>
@@ -269,7 +266,7 @@
             <button class="toggle" aria-expanded={!collapsed[group]} onclick={() => (collapsed[group] = !collapsed[group])}>
               <span class="chev" class:open={!collapsed[group]}><Icon name="chevron" size={14} stroke={2.5} /></span>
               <span class="gname">{group}</span>
-              <span class="gcount mono">{list.length}</span>
+              <span class="gcount">{list.length}</span>
             </button>
             {#if group !== NO_GROUP}
               <span class="gtools">
@@ -290,7 +287,7 @@
             {#each list as inst (inst.id)}
               {@const p = progress[inst.id]}
               <button class="card" class:selected={current?.id === inst.id} onclick={() => (selected = inst.id)} ondblclick={() => hasAccount && !running[inst.id] && play(inst)}>
-                <PixelIcon seed={inst.id} />
+                <PixelIcon seed={inst.id} size={44} radius={2} />
                 <span class="meta">
                   <span class="name">{inst.name}</span>
                   <span class="line">
@@ -315,7 +312,7 @@
     {#if current}
       <aside class="details">
         <div class="head">
-          <PixelIcon seed={current.id} size={96} radius={12} />
+          <PixelIcon seed={current.id} size={88} radius={2} />
           <div class="ttl">
             <h2>{current.name}</h2>
             <div class="line">
@@ -324,7 +321,7 @@
             </div>
           </div>
           <dl class="stats">
-            <div><dt>RAM</dt><dd class="mono">{gb(current.settings.max_memory_mb)}</dd></div>
+            <div><dt>Ram</dt><dd class="mono">{gb(current.settings.max_memory_mb)}</dd></div>
             <div><dt>Java</dt><dd class="mono">{current.settings.java_path ? "Propio" : "Auto"}</dd></div>
             <div><dt>Jugada</dt><dd class="mono small">{ago(current.last_played)}</dd></div>
           </dl>
@@ -371,41 +368,43 @@
   .list { flex: 1; min-width: 0; overflow-y: auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
 
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .title { margin-right: auto; display: flex; flex-direction: column; gap: 2px; }
-  .title p { margin: 0; font-size: 13px; }
+  .title { margin-right: auto; display: flex; align-items: baseline; gap: 10px; }
+  .tcount { font-family: var(--font-mono); font-size: 14px; color: var(--faint); }
   .search {
     display: flex; align-items: center; gap: 8px; height: 40px; width: 230px; padding: 0 10px 0 12px;
-    border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    border-radius: var(--r); background: #0b0e0d; border: 1px solid #2a3430; color: var(--muted);
+    box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
   }
-  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242, 166, 75, 0.12); }
+  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; height: 100%; color: var(--text); box-shadow: none; }
-  kbd { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+  kbd { font-size: 9px; color: var(--muted); border: 1px solid var(--border); border-bottom-width: 2px; padding: 2px 4px 1px; }
 
   .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 64px 0; text-align: center; }
   .empty p { margin: 0 0 8px; }
 
   .group { display: flex; align-items: center; gap: 4px; min-height: 32px; margin-top: 4px; }
-  .toggle { height: 32px; padding: 0 6px 0 0; border: 0; background: transparent; gap: 10px; color: var(--muted); }
+  .toggle { height: 32px; padding: 0 6px 0 0; border: 0; background: transparent; gap: 10px; color: var(--muted); box-shadow: none; }
   .toggle:hover:not(:disabled) { background: transparent; color: var(--text); }
   .chev { display: grid; transition: transform 0.15s; }
   .chev.open { transform: rotate(90deg); }
-  .gname { font-family: var(--font-display); font-weight: 600; font-size: 15px; color: var(--text); }
-  .gcount { font-size: 12px; background: var(--surface-2); border-radius: 4px; padding: 1px 6px; }
+  .gname { font-weight: 600; font-size: 14px; color: var(--text); }
+  .gcount { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
   .gtools { display: flex; opacity: 0; transition: opacity 0.12s; }
   .gtools .icon { width: 30px; height: 30px; }
   .group:hover .gtools, .gtools:focus-within { opacity: 1; }
-  .rule { flex: 1; height: 1px; background: var(--line); margin-left: 6px; }
+  .rule { flex: 1; height: 2px; margin-left: 6px; background: repeating-linear-gradient(90deg, #26302b 0 4px, transparent 4px 8px); }
   .rename { display: flex; gap: 8px; flex: 1; }
   .rename input { flex: 1; max-width: 320px; }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
   .card {
-    height: auto; justify-content: flex-start; gap: 12px; padding: 12px; border-radius: 10px; text-align: left;
-    background: var(--surface); border: 1px solid #232b27; min-width: 0;
+    height: auto; justify-content: flex-start; gap: 12px; padding: 10px; border-radius: var(--r); text-align: left;
+    background: var(--surface); border: 1px solid #232b27; min-width: 0; box-shadow: none;
   }
+  .card:active:not(:disabled) { transform: none; }
   .card:hover:not(:disabled) { background: var(--surface-2); border-color: #36423c; }
   .card.selected, .card.selected:hover:not(:disabled) {
-    background: var(--surface-2); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242, 166, 75, 0.14);
+    background: var(--surface-2); border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent);
   }
   .meta { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
   .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -419,30 +418,33 @@
     background: var(--side); border-left: 1px solid var(--line);
   }
   .head { display: flex; flex-direction: column; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-  .head :global(.tile) { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.45); }
+  .head :global(.tile) { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), var(--hard-shadow); }
   .ttl { display: flex; flex-direction: column; gap: 6px; }
-  .ttl h2 { font-size: 22px; overflow-wrap: anywhere; }
-  .stats { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .stats div { background: var(--surface); border-radius: 8px; padding: 10px; min-width: 0; }
-  .stats dt { font-size: 11px; color: var(--muted); }
+  .ttl h2 { font-size: 20px; overflow-wrap: anywhere; }
+  .stats { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #232b27; background: #0b0e0d; }
+  .stats div { padding: 8px 10px; min-width: 0; }
+  .stats div + div { border-left: 1px solid #232b27; }
+  .stats dt { font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
   .stats dd { margin: 4px 0 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stats dd.small { font-size: 12px; font-family: var(--font-ui); padding-top: 2px; }
 
   .play.big {
-    height: 52px; border-radius: 10px; font-family: var(--font-display); font-weight: 700; font-size: 17px;
-    box-shadow: 0 8px 24px rgba(242, 166, 75, 0.18);
+    height: 54px; font-family: var(--font-pixel); font-weight: 400; font-size: 18px; letter-spacing: 0.08em;
+    text-transform: uppercase; border-width: 2px; box-shadow: var(--bevel-accent), var(--hard-shadow);
   }
+  .play.big:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: var(--bevel-accent), 2px 2px 0 rgba(0, 0, 0, 0.45); }
   .play:disabled { opacity: 0.55; }
   .hint { margin: -6px 0 0; font-size: 12px; color: var(--muted); }
   .link { height: auto; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; }
   .link:hover:not(:disabled) { background: none; color: var(--accent-hover); }
 
-  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .actions button { height: 56px; flex-direction: column; gap: 5px; padding: 0; font-size: 11px; color: var(--text-2); }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .actions button { height: 52px; flex-direction: column; gap: 4px; padding: 0; font-size: 11px; color: var(--text-2); }
   .actions .danger { color: var(--danger); }
 
-  .facts { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
-  .facts > div:not(.label) { display: flex; justify-content: space-between; gap: 12px; }
+  .facts { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .facts > div:not(.label) { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .facts > div:not(.label)::after { content: none; }
   .facts > div > span:first-child { color: var(--muted); }
   .facts > div > span:last-child { text-align: right; overflow-wrap: anywhere; }
   .logbtn { justify-content: flex-start; padding: 0 8px; margin: 4px -8px 0; }

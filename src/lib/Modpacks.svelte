@@ -179,7 +179,6 @@
     <header class="top">
       <div class="title">
         <h1>Modpacks</h1>
-        <p class="muted">Busca e instala en un clic, o importa un archivo</p>
       </div>
       <div class="sources" role="group" aria-label="Fuente">
         {#each SOURCES as s (s.id)}
@@ -229,7 +228,7 @@
             {#if hit.icon}
               <img src={hit.icon} alt="" width="52" height="52" />
             {:else}
-              <PixelIcon seed={hit.id} size={52} radius={8} />
+              <PixelIcon seed={hit.id} size={52} radius={2} />
             {/if}
             <span class="info">
               <span class="name"><strong>{hit.title}</strong>{#if hit.author}<small>de {hit.author}</small>{/if}</span>
@@ -258,7 +257,7 @@
         {#if open.icon}
           <img src={open.icon} alt="" width="72" height="72" />
         {:else}
-          <PixelIcon seed={open.id} size={72} radius={12} />
+          <PixelIcon seed={open.id} size={72} radius={2} />
         {/if}
         <div class="pt">
           <h2>{open.title}</h2>
@@ -309,36 +308,35 @@
   .list { flex: 1; min-width: 0; overflow-y: auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 16px; }
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .title { margin-right: auto; display: flex; flex-direction: column; gap: 2px; }
-  .title p { margin: 0; font-size: 13px; }
-  .sources { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
-  .sources button { height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; }
+  .sources { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
+  .sources button { height: 30px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; box-shadow: none; }
   .sources button.on, .sources button.on:hover:not(:disabled) { background: var(--border); color: var(--text); }
-  .dot { width: 8px; height: 8px; border-radius: 4px; }
+  .dot { width: 8px; height: 8px; }
   .dot.modrinth { background: var(--ok); }
   .dot.curseforge { background: #f0a08a; }
 
   .search {
-    display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 10px;
+    display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: var(--r);
     background: var(--surface); border: 1px solid var(--border); color: var(--muted);
   }
-  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242, 166, 75, 0.12); color: var(--accent); }
+  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--accent); }
   .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; height: 100%; font-size: 15px; color: var(--text); box-shadow: none; }
   .n { font-size: 12px; white-space: nowrap; }
   .note { margin: 0; }
 
-  .blocked { border: 1px solid rgba(242, 166, 75, 0.4); background: rgba(242, 166, 75, 0.06); border-radius: 12px; padding: 14px 16px; }
+  .blocked { border: 1px solid rgba(242, 166, 75, 0.4); background: rgba(242, 166, 75, 0.06); border-radius: var(--r); padding: 14px 16px; }
   .blocked p { margin: 0 0 8px; color: var(--text-2); }
   .blocked ul { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
   .blocked li { display: flex; flex-direction: column; }
 
   .hits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
   .hit {
-    width: 100%; height: auto; justify-content: flex-start; gap: 14px; padding: 12px 14px; border-radius: 12px;
-    background: var(--surface); border-color: #232b27; text-align: left;
+    width: 100%; height: auto; justify-content: flex-start; gap: 14px; padding: 10px 12px; border-radius: var(--r);
+    background: var(--surface); border-color: #232b27; text-align: left; box-shadow: none;
   }
   .hit:hover:not(:disabled) { background: var(--surface-2); border-color: #36423c; }
   .hit.selected, .hit.selected:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); }
-  .hit img, .packhead img { border-radius: 8px; flex: none; background: var(--surface-2); object-fit: cover; }
+  .hit img, .packhead img { border-radius: var(--r); flex: none; background: var(--surface-2); object-fit: cover; }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .name strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -351,7 +349,7 @@
     background: var(--side); border-left: 1px solid var(--line);
   }
   .packhead { display: flex; align-items: center; gap: 14px; }
-  .packhead img { border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); }
+  .packhead img { border-radius: var(--r); box-shadow: var(--hard-shadow); }
   .pt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .pt h2 { font-size: 20px; overflow-wrap: anywhere; }
   .pt span { font-size: 13px; }
@@ -359,14 +357,14 @@
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 0; margin-bottom: 8px; }
   .vers { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
-  .ver { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+  .ver { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r); border: 1px solid transparent; cursor: pointer; }
   .ver:hover { background: var(--surface); }
   .ver.on { background: var(--surface-2); border-color: var(--border-strong); }
   .ver.off { opacity: 0.55; cursor: default; }
   .vt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .vt .mono { font-size: 13px; overflow-wrap: anywhere; }
   .vm { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .install { height: 50px; border-radius: 10px; font-family: var(--font-display); font-weight: 700; font-size: 16px; }
+  .install { height: 50px; font-family: var(--font-pixel); font-weight: 400; font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; border-width: 2px; box-shadow: var(--bevel-accent), var(--hard-shadow); }
   .where { margin: -8px 0 0; font-size: 12px; text-align: center; }
   .where strong { color: var(--text); font-weight: 500; }
 
@@ -378,7 +376,7 @@
 
   .drop {
     margin-top: auto; height: auto; justify-content: flex-start; gap: 12px; padding: 16px; text-align: left;
-    background: transparent; border: 1.5px dashed #33403a; border-radius: 12px; color: var(--muted); font-size: 13px;
+    background: transparent; border: 1.5px dashed #33403a; border-radius: var(--r); color: var(--muted); font-size: 13px;
   }
   .drop :global(svg) { color: var(--ok); }
   .drop .mono { color: var(--text); }

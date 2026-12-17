@@ -75,7 +75,7 @@
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="edit-title">
   <form class="contents" onsubmit={save}>
     <header>
-      <PixelIcon seed={instance.id} size={36} />
+      <PixelIcon seed={instance.id} size={36} radius={2} />
       <div class="ttl">
         <h2 id="edit-title">Editar instancia</h2>
         <span class="muted">Los cambios se aplican en el siguiente arranque</span>

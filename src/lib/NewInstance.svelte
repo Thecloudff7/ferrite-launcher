@@ -280,7 +280,7 @@
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && !busy && onclose()}>
   <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="new-title">
     <header class="top">
-      <PixelIcon seed={iconSeed} size={72} radius={12} />
+      <PixelIcon seed={iconSeed} size={72} radius={2} />
       <div class="fields">
         <h2 id="new-title" class="sr-only">Nueva instancia</h2>
         <label class="row"><span>Nombre</span><input bind:value={name} placeholder={suggested || (pane === "custom" ? "Mi instancia" : "El del modpack")} /></label>
@@ -412,7 +412,7 @@
               {#each hits as hit (hit.id)}
                 <li>
                   <button type="button" class="hit" class:on={openHit?.id === hit.id} onclick={() => chooseHit(hit)}>
-                    {#if hit.icon}<img src={hit.icon} alt="" width="40" height="40" />{:else}<PixelIcon seed={hit.id} size={40} />{/if}
+                    {#if hit.icon}<img src={hit.icon} alt="" width="40" height="40" />{:else}<PixelIcon seed={hit.id} size={40} radius={2} />{/if}
                     <span class="hinfo">
                       <strong>{hit.title}</strong>
                       <small>{hit.author ? `de ${hit.author} · ` : ""}{compact(hit.downloads)} descargas</small>
@@ -479,11 +479,11 @@
 
   .split { flex: 1; min-height: 0; display: flex; }
   nav { flex: 0 0 190px; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-right: 1px solid var(--line); background: var(--side); }
-  .src { justify-content: flex-start; gap: 10px; height: 40px; border: 0; background: transparent; color: var(--muted); font-weight: 500; }
+  .src { justify-content: flex-start; gap: 10px; height: 38px; border: 0; background: transparent; color: var(--muted); font-weight: 500; box-shadow: none; }
   .src:hover:not(:disabled) { background: #1a201d; color: var(--text); border: 0; }
   .src.on, .src.on:hover:not(:disabled) { background: var(--surface-2); color: var(--text); font-weight: 600; }
   .src.on :global(svg) { color: var(--accent); }
-  .dot { width: 9px; height: 9px; border-radius: 5px; margin: 0 4px; }
+  .dot { width: 8px; height: 8px; margin: 0 4px; }
   .dot.modrinth { background: var(--ok); }
   .dot.curseforge { background: #f0a08a; }
 
@@ -493,20 +493,22 @@
   .pad { padding: 12px; margin: 0; }
 
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .search { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 8px; background: var(--field); border: 1px solid #2a3430; color: var(--muted); }
+  .search { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: var(--r); background: var(--field); border: 1px solid #2a3430; color: var(--muted); }
   .search:focus-within { border-color: var(--accent); }
   .search input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: transparent; box-shadow: none; }
   .search.big { flex: none; height: 42px; }
   .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
 
-  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #232b27; border-radius: 10px; overflow: hidden; background: var(--field); }
+  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #232b27; border-radius: var(--r); overflow: hidden; background: var(--field); }
   .thead, .tr { display: grid; grid-template-columns: 1fr 120px 90px; gap: 12px; padding: 0 14px; align-items: center; }
-  .thead { height: 34px; flex: none; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); border-bottom: 1px solid var(--line); background: var(--side); }
+  .thead { height: 32px; flex: none; font-family: var(--font-pixel); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); border-bottom: 1px solid var(--line); background: var(--side); }
   .tbody { flex: 1; overflow-y: auto; }
-  .tr { width: 100%; height: 34px; border: 0; border-radius: 0; background: transparent; text-align: left; font-size: 13px; }
+  .tr { width: 100%; height: 30px; border: 0; border-radius: 0; background: transparent; text-align: left; font-size: 13px; box-shadow: none; }
+  .tr:nth-child(even) { background: rgba(255, 255, 255, 0.015); }
+  .tr:active:not(:disabled) { transform: none; }
   .tr:hover:not(:disabled) { background: var(--surface); border: 0; }
   .tr.on, .tr.on:hover:not(:disabled) { background: rgba(242, 166, 75, 0.14); box-shadow: inset 3px 0 0 var(--accent); }
-  .latest { margin-left: 8px; font-family: var(--font-ui); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+  .latest { margin-left: 8px; font-family: var(--font-pixel); font-size: 9px; text-transform: uppercase; color: var(--accent); }
   .date { color: var(--muted); font-size: 12px; }
   .type { font-size: 12px; color: var(--muted); }
   .type.snapshot { color: var(--info); }
@@ -521,7 +523,7 @@
 
   .drop {
     flex: 1; height: auto; flex-direction: column; gap: 10px; padding: 24px; text-align: center;
-    background: transparent; border: 1.5px dashed #33403a; border-radius: 14px; color: var(--text-2);
+    background: transparent; border: 1.5px dashed #33403a; border-radius: var(--r); color: var(--text-2);
   }
   .drop :global(svg) { color: var(--ok); }
   .drop:hover:not(:disabled), .drop.dragging { background: rgba(127, 209, 174, 0.06); border-color: var(--ok); }
@@ -531,17 +533,17 @@
 
   .packs { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
   .hits { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-  .hit { width: 100%; height: auto; justify-content: flex-start; gap: 10px; padding: 8px 10px; text-align: left; background: transparent; border-color: transparent; }
+  .hit { width: 100%; height: auto; justify-content: flex-start; gap: 10px; padding: 8px 10px; text-align: left; background: transparent; border-color: transparent; box-shadow: none; }
   .hit:hover:not(:disabled) { background: var(--surface); border-color: transparent; }
   .hit.on, .hit.on:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); }
-  .hit img { border-radius: 6px; flex: none; object-fit: cover; background: var(--surface-2); }
+  .hit img { border-radius: var(--r); flex: none; object-fit: cover; background: var(--surface-2); }
   .hinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .hinfo strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hinfo small { font-size: 12px; }
   .pvers { display: flex; flex-direction: column; gap: 8px; min-height: 0; border-left: 1px solid var(--line); padding-left: 12px; }
   .desc { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
   .vlist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-  .ver { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+  .ver { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r); border: 1px solid transparent; cursor: pointer; }
   .ver > span { display: flex; flex-direction: column; min-width: 0; }
   .ver .mono { font-size: 13px; overflow-wrap: anywhere; }
   .ver small { font-size: 12px; overflow-wrap: anywhere; }
