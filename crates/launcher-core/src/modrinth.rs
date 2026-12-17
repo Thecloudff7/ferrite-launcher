@@ -184,7 +184,7 @@ pub struct PackInfo {
 
 /// Convierte una ruta del pack en una ruta segura dentro de `root`.
 /// Rechaza rutas absolutas y `..` (un pack malicioso podría escribir fuera).
-fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
+pub(crate) fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     let mut out = root.to_path_buf();
     for c in rel.components() {
@@ -298,7 +298,16 @@ pub async fn import(
 }
 
 fn extract_overrides(zip: &mut zip::ZipArchive<Cursor<&[u8]>>, game_dir: &Path) -> Result<()> {
-    for prefix in ["overrides/", "client-overrides/"] {
+    extract_dirs(zip, game_dir, &["overrides/", "client-overrides/"])
+}
+
+/// Copia el contenido de las carpetas `prefixes` del zip a `game_dir`, en orden.
+pub(crate) fn extract_dirs(
+    zip: &mut zip::ZipArchive<Cursor<&[u8]>>,
+    game_dir: &Path,
+    prefixes: &[&str],
+) -> Result<()> {
+    for prefix in prefixes {
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i)?;
             let name = entry.name().replace('\\', "/");

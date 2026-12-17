@@ -5,6 +5,7 @@ mod modpacks;
 use std::collections::HashSet;
 
 use launcher_core::auth::AccountStore;
+use launcher_core::curseforge::CurseForge;
 use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
 use launcher_core::paths::LauncherPaths;
@@ -22,6 +23,8 @@ pub struct AppState {
     pub running: Mutex<HashSet<String>>,
     /// Client ID de Azure. Se lee en tiempo de ejecución o se incrusta al compilar.
     pub ms_client_id: Option<String>,
+    /// `None` si el launcher se compiló sin clave de CurseForge.
+    pub curseforge: Option<CurseForge>,
 }
 
 /// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
@@ -55,7 +58,14 @@ pub fn run() {
                 .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
                 .build()?;
 
+            // Clave de CurseForge: variable al ejecutar o incrustada al compilar (secreto del CI).
+            let cf_key = std::env::var("CURSEFORGE_API_KEY")
+                .ok()
+                .or_else(|| option_env!("CURSEFORGE_API_KEY").map(str::to_owned));
+            let curseforge = CurseForge::new(http.clone(), cf_key);
+
             app.manage(AppState {
+                curseforge,
                 instances: InstanceManager::new(paths.instances_dir()),
                 paths,
                 http,
@@ -88,7 +98,11 @@ pub fn run() {
             modpacks::modrinth_search,
             modpacks::modrinth_versions,
             modpacks::modrinth_install,
-            modpacks::import_mrpack,
+            modpacks::curseforge_available,
+            modpacks::curseforge_search,
+            modpacks::curseforge_files,
+            modpacks::curseforge_install,
+            modpacks::import_pack,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar la aplicación");

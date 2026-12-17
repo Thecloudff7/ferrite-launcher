@@ -45,6 +45,8 @@ jobs:
         env:
           # Variable opcional del repo para usar otro client ID de Azure.
           MC_LAUNCHER_MS_CLIENT_ID: ${{ vars.MC_LAUNCHER_MS_CLIENT_ID }}
+          # Clave de la API de CurseForge, se incrusta en la app (como hacen otros launchers).
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:

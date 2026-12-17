@@ -1,5 +1,6 @@
-//! Comandos de modpacks de Modrinth.
+//! Comandos de modpacks (Modrinth y CurseForge).
 
+use launcher_core::curseforge::{self, BlockedFile, CfFile, CfMod, CurseForge};
 use launcher_core::instance::Instance;
 use launcher_core::modrinth::{self, ProjectVersion, SearchHit};
 use serde::Serialize;
@@ -22,12 +23,26 @@ struct ModpackProgress {
     total: u64,
 }
 
+/// Resultado de instalar un modpack. `blocked` = mods que hay que bajar a mano (CurseForge).
+#[derive(Serialize)]
+pub struct PackResult {
+    instance: Instance,
+    blocked: Vec<BlockedFile>,
+}
+
 fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
     move |done, total| {
-        if total < 100 || done % 10 == 0 || done == total {
+        if total < 100 || done.is_multiple_of(10) || done == total {
             let _ = app.emit("modpack-progress", ModpackProgress { done, total });
         }
     }
+}
+
+fn cf(state: &AppState) -> CmdResult<&CurseForge> {
+    state
+        .curseforge
+        .as_ref()
+        .ok_or_else(|| "esta versión del launcher no tiene clave de CurseForge".into())
 }
 
 #[tauri::command]
@@ -54,11 +69,11 @@ pub async fn modrinth_install(
     app: AppHandle,
     state: State<'_, AppState>,
     version: ProjectVersion,
-) -> CmdResult<Instance> {
+) -> CmdResult<PackResult> {
     let bytes = modrinth::download_mrpack(&state.http, &version)
         .await
         .map_err(err)?;
-    modrinth::import(
+    let instance = modrinth::import(
         &state.http,
         &state.instances,
         &bytes,
@@ -66,26 +81,85 @@ pub async fn modrinth_install(
         &progress(&app),
     )
     .await
-    .map_err(err)
+    .map_err(err)?;
+    Ok(PackResult {
+        instance,
+        blocked: vec![],
+    })
 }
 
-/// Importa un `.mrpack` del disco. El archivo llega como cuerpo binario de la llamada.
 #[tauri::command]
-pub async fn import_mrpack(
+pub fn curseforge_available(state: State<'_, AppState>) -> bool {
+    state.curseforge.is_some()
+}
+
+#[tauri::command]
+pub async fn curseforge_search(
+    state: State<'_, AppState>,
+    query: String,
+    offset: Option<u32>,
+) -> CmdResult<Vec<CfMod>> {
+    cf(&state)?
+        .search(&query, offset.unwrap_or(0))
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn curseforge_files(state: State<'_, AppState>, mod_id: u64) -> CmdResult<Vec<CfFile>> {
+    cf(&state)?.files(mod_id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn curseforge_install(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    file: CfFile,
+) -> CmdResult<PackResult> {
+    let cf = cf(&state)?;
+    let bytes = cf.download_pack(&file).await.map_err(err)?;
+    let report = cf
+        .import(
+            &state.instances,
+            &bytes,
+            Some(DEFAULT_GROUP.into()),
+            &progress(&app),
+        )
+        .await
+        .map_err(err)?;
+    Ok(PackResult {
+        instance: report.instance,
+        blocked: report.blocked,
+    })
+}
+
+/// Importa un modpack del disco (`.mrpack` o `.zip` de CurseForge).
+/// El archivo llega como cuerpo binario de la llamada.
+#[tauri::command]
+pub async fn import_pack(
     app: AppHandle,
     state: State<'_, AppState>,
     request: Request<'_>,
-) -> CmdResult<Instance> {
+) -> CmdResult<PackResult> {
     let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("se esperaba el archivo .mrpack".into());
+        return Err("se esperaba el archivo del modpack".into());
     };
-    modrinth::import(
-        &state.http,
-        &state.instances,
-        bytes,
-        Some(DEFAULT_GROUP.into()),
-        &progress(&app),
-    )
-    .await
-    .map_err(err)
+    let group = Some(DEFAULT_GROUP.to_owned());
+    if curseforge::is_curseforge_pack(bytes) {
+        let report = cf(&state)?
+            .import(&state.instances, bytes, group, &progress(&app))
+            .await
+            .map_err(err)?;
+        return Ok(PackResult {
+            instance: report.instance,
+            blocked: report.blocked,
+        });
+    }
+    let instance = modrinth::import(&state.http, &state.instances, bytes, group, &progress(&app))
+        .await
+        .map_err(err)?;
+    Ok(PackResult {
+        instance,
+        blocked: vec![],
+    })
 }

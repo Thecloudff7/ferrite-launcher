@@ -104,11 +104,38 @@ export type ProjectVersion = {
 
 export type ModpackProgress = { done: number; total: number };
 
+export type BlockedFile = { name: string; file_name: string; url: string; folder: string };
+export type PackResult = { instance: Instance; blocked: BlockedFile[] };
+
+export type CfMod = {
+  id: number;
+  name: string;
+  slug: string;
+  summary: string;
+  download_count: number;
+  logo: { thumbnail_url: string } | null;
+  authors: { name: string }[];
+};
+
+export type CfFile = {
+  id: number;
+  mod_id: number;
+  display_name: string;
+  file_name: string;
+  download_url: string | null;
+  game_versions: string[];
+  file_date: string;
+};
+
 export const modpacksApi = {
   search: (query: string, offset = 0) => invoke<SearchHit[]>("modrinth_search", { query, offset }),
   versions: (project: string) => invoke<ProjectVersion[]>("modrinth_versions", { project }),
-  install: (version: ProjectVersion) => invoke<Instance>("modrinth_install", { version }),
-  importFile: (bytes: Uint8Array) => invoke<Instance>("import_mrpack", bytes),
+  install: (version: ProjectVersion) => invoke<PackResult>("modrinth_install", { version }),
+  importFile: (bytes: Uint8Array) => invoke<PackResult>("import_pack", bytes),
+  cfAvailable: () => invoke<boolean>("curseforge_available"),
+  cfSearch: (query: string, offset = 0) => invoke<CfMod[]>("curseforge_search", { query, offset }),
+  cfFiles: (modId: number) => invoke<CfFile[]>("curseforge_files", { modId }),
+  cfInstall: (file: CfFile) => invoke<PackResult>("curseforge_install", { file }),
 };
 
 export const SUPPORTED_LOADERS = ["fabric", "quilt", "forge", "neoforge", "minecraft"];
