@@ -12,7 +12,6 @@
   import Avatar from "$lib/Avatar.svelte";
   import type { AccountsView, Instance } from "$lib/api";
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
-  import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
   type Page = "library" | "modpacks" | "console" | "settings" | "accounts";
   let page = $state<Page>("library");
@@ -20,13 +19,10 @@
   let version = $state("");
   let creating = $state(false);
   let editing = $state<Instance | null>(null);
-  let theme = $state<ThemeId>(savedTheme());
-  let paletteOpen = $state(false);
   let searchBox = $state<HTMLInputElement>();
 
   const active = $derived(accounts?.accounts.find((a) => a.active));
   const current = $derived(lib.selected);
-  const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
   const act = $derived(lib.activity);
 
   const NAV: [Page, string][] = [
@@ -35,8 +31,6 @@
     ["console", "Consola"],
     ["settings", "Ajustes"],
   ];
-
-  $effect(() => applyTheme(theme));
 
   onMount(() => {
     getVersion().then((v) => (version = v)).catch(() => {});
@@ -59,13 +53,11 @@
       e.preventDefault();
       page = "library";
       searchBox?.focus();
-    } else if (e.key === "Escape" && paletteOpen) {
-      paletteOpen = false;
     }
   }
 </script>
 
-<svelte:window onkeydown={onkey} onclick={() => (paletteOpen = false)} />
+<svelte:window onkeydown={onkey} />
 
 <div class="app">
   <header class="titlebar">
@@ -80,26 +72,7 @@
       {/each}
     </nav>
     <span class="grow"></span>
-    <div class="color-control">
-      <button
-        class="ghost"
-        aria-expanded={paletteOpen}
-        aria-haspopup="menu"
-        aria-label="Cambiar color de acento"
-        onclick={(e) => { e.stopPropagation(); paletteOpen = !paletteOpen; }}
-      >
-        <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
-      </button>
-      {#if paletteOpen}
-        <div class="palette-menu" role="menu" aria-label="Color de acento">
-          {#each THEMES as t (t.id)}
-            <button role="menuitemradio" aria-checked={t.id === theme} class:on={t.id === theme} onclick={() => { theme = t.id; paletteOpen = false; }}>
-              <span class="swatch" style:background={t.color}></span>{t.name}<span class="grow"></span>{#if t.id === theme}<Icon name="check" size={14} />{/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
+    <div class="edition"><span class="edition-dot"></span>Emerald</div>
     <span class="sep"></span>
     <button class="ghost profile" class:on={page === "accounts"} onclick={() => (page = "accounts")}>
       {#if active}
@@ -153,7 +126,7 @@
       </div>
       <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
       <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
-      <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
+      <div class="page" hidden={page !== "settings"}><Settings /></div>
       <div class="page" hidden={page !== "accounts"}><Accounts onchange={(v) => (accounts = v)} /></div>
     </main>
   </div>
@@ -206,16 +179,8 @@
   .mainnav button.on { background: var(--control); color: var(--text); font-weight: 550; }
   .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
-  .color-control { position: relative; }
-  .palette-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); flex: none; }
-  .palette-menu {
-    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 170px; padding: 5px;
-    display: flex; flex-direction: column; gap: 2px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
-  }
-  .palette-menu button { justify-content: flex-start; gap: 8px; padding: 9px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; }
-  .palette-menu button:hover:not(:disabled), .palette-menu button.on { background: var(--selected); }
-  .swatch { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+  .edition { display: flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--muted); font-size: 11px; }
+  .edition-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--accent); flex: none; }
   .profile { gap: 7px; padding: 4px 8px; font-size: 11px; font-weight: 400; }
   .profile.on { background: var(--control); color: var(--text); }
   .profile :global(.tile), .avatar { border-radius: 4px; }
@@ -259,6 +224,5 @@
   @media (max-width: 850px) {
     .shell { grid-template-columns: 145px minmax(0, 1fr); }
     .toolbar .search { max-width: 200px; }
-    .color-label { display: none; }
   }
 </style>

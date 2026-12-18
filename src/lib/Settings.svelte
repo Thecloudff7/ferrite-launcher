@@ -2,9 +2,6 @@
   import { onMount } from "svelte";
   import Icon from "$lib/Icon.svelte";
   import { instancesApi as api, type InstanceSettings } from "$lib/api";
-  import { THEMES, type ThemeId } from "$lib/theme";
-
-  let { theme = $bindable() }: { theme: ThemeId } = $props();
 
   let defaults = $state<InstanceSettings | null>(null);
   let javaPath = $state("");
@@ -42,24 +39,15 @@
 
   <section class="section">
     <h2 class="section-title">Apariencia</h2>
-    <span class="secondary">Color de acento</span>
+    <span class="secondary">Tema de la aplicación</span>
     <div class="samples">
-      {#each THEMES as t (t.id)}
-        <button
-          class="sample"
-          class:on={theme === t.id}
-          aria-pressed={theme === t.id}
-          style:--sample-color={t.color}
-          style:--sample-selection={t.selection}
-          onclick={() => (theme = t.id)}
-        >
-          <span class="preview" aria-hidden="true">
-            <span class="phead"><span class="mark"></span><span class="pline"></span></span>
-            <span class="pbody"><span class="psel"></span><span class="pbtn"></span></span>
-          </span>
-          <span class="slabel">{t.name}{#if theme === t.id}<Icon name="check" size={14} />{/if}</span>
-        </button>
-      {/each}
+      <div class="sample on">
+        <span class="preview" aria-hidden="true">
+          <span class="phead"><span class="mark"></span><span class="pline"></span></span>
+          <span class="pbody"><span class="psel"></span><span class="pbtn"></span></span>
+        </span>
+        <span class="slabel">Esmeralda<Icon name="check" size={14} /></span>
+      </div>
     </div>
   </section>
 
@@ -90,19 +78,16 @@
   .settings { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 25px 24px; }
   .section { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
   .section-title { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
-  .samples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 3px; }
-  .sample {
-    flex-direction: column; align-items: stretch; gap: 11px; padding: 10px; text-align: left; white-space: normal;
-    background: var(--surface); font-weight: 400;
-  }
-  .sample.on, .sample.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
+  .samples { display: grid; grid-template-columns: minmax(0, 220px); gap: 10px; margin-top: 3px; }
+  .sample { display: flex; flex-direction: column; gap: 11px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .sample.on { background: var(--selected); border-color: var(--focus); }
   .preview { display: flex; flex-direction: column; height: 58px; overflow: hidden; background: var(--side); border: 1px solid var(--line); border-radius: 4px; }
-  .phead { display: flex; align-items: center; gap: 4px; padding: 6px; background: #282a2d; border-bottom: 1px solid #393c3f; }
-  .mark { width: 9px; height: 9px; border-radius: 2px; background: var(--sample-color); }
-  .pline { width: 29px; height: 4px; border-radius: 3px; background: #85888a; }
+  .phead { display: flex; align-items: center; gap: 4px; padding: 6px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .mark { width: 9px; height: 9px; border-radius: 2px; background: var(--accent); }
+  .pline { width: 29px; height: 4px; border-radius: 3px; background: #779684; }
   .pbody { flex: 1; display: flex; align-items: center; gap: 5px; padding: 5px; }
-  .psel { width: 35%; height: 22px; border-radius: 3px; background: var(--sample-selection); border-left: 2px solid var(--sample-color); }
-  .pbtn { width: 38%; height: 15px; margin-left: auto; border-radius: 3px; background: var(--sample-color); }
+  .psel { width: 35%; height: 22px; border-radius: 3px; background: var(--selected); border-left: 2px solid var(--accent); }
+  .pbtn { width: 38%; height: 15px; margin-left: auto; border-radius: 3px; background: var(--accent); }
   .slabel { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 550; }
   .slabel :global(svg) { color: var(--accent); }
 
@@ -111,5 +96,4 @@
   .desc h3 { font-weight: 550; }
   .java { width: 280px; }
 
-  @media (max-width: 850px) { .samples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

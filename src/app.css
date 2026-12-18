@@ -1,17 +1,20 @@
-/* Colección: software de escritorio sobrio y compacto, pensado para bibliotecas grandes.
-   Grafito neutro, paneles planos, bordes de 1 px y radios pequeños.
-   Las paletas solo cambian los tokens de acento (ver src/lib/theme.ts). */
+/* Nexus · Full Emerald: variante de Colección con la paleta verde en todas las superficies.
+   Misma estructura compacta (bordes de 1 px, radios pequeños, sin degradados); solo cambian los colores. */
 :root {
   color-scheme: dark;
-  --bg: #202224;
-  --surface: #282a2d;
-  --side: #1b1d1f;
-  --control: #303336;
-  --control-hover: #3a3d40;
-  --line: #393c3f;
-  --text: #f0f0ef;
-  --muted: #a7a9ac;
-  --faint: #8d9093;
+  --bg: #101b16;
+  --surface: #1c3025;
+  --side: #14241b;
+  --control: #253c2e;
+  --control-hover: #2f4a39;
+  --line: #354d3d;
+  --text: #f2fae9;
+  --muted: #a0b7a3;
+  --faint: #7f9884;
+  --accent: #a6e66b;
+  --accent-ink: #17270e;
+  --selected: #2b4330;
+  --focus: #80b85b;
   --radius: 5px;
   --radius-sm: 4px;
   --ok: #8fd19e;
@@ -19,16 +22,7 @@
   --danger: #efa6a6;
   --font-ui: "Inter Variable", Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
-
-  /* Ámbar (original) */
-  --accent: #e4b66e;
-  --accent-ink: #292013;
-  --selected: #3b3326;
-  --focus: #bc945c;
 }
-:root[data-theme="emerald"] { --accent: #76d2a4; --accent-ink: #132a20; --selected: #283d34; --focus: #519a7a; }
-:root[data-theme="steel"] { --accent: #9ebbdc; --accent-ink: #1a293a; --selected: #303a48; --focus: #7499c1; }
-:root[data-theme="graphite"] { --accent: #dddeda; --accent-ink: #232627; --selected: #3a3b3b; --focus: #a7abaa; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -149,7 +143,7 @@ a:hover { text-decoration: underline; }
 .contents { display: contents; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #3a3d40; border: 3px solid transparent; border-radius: 6px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: var(--line); border: 3px solid transparent; border-radius: 6px; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -173,10 +173,10 @@
   .follow { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
   .logbar > button { min-height: 28px; padding: 4px 9px; }
 
-  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: #cdd5c9; }
+  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: #d6e8d4; }
   .l { padding: 0 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .l:hover { background: #ffffff06; }
-  .pre { color: #7d8285; }
+  .pre { color: var(--faint); }
   .l.warn .msg { color: var(--warn); }
   .l.error .msg { color: var(--danger); }
   .l.launcher .msg { color: var(--accent); }
