@@ -7,18 +7,18 @@
 </script>
 
 {#if failed}
-  <PixelIcon seed={uuid} {size} radius={0} />
+  <PixelIcon seed={uuid} {size} radius={4} />
 {:else}
   <img
     src={`https://mc-heads.net/avatar/${uuid}/${size}`}
     alt=""
     width={size}
     height={size}
-    style:border-radius="0"
+    style:border-radius="4px"
     onerror={() => (failed = true)}
   />
 {/if}
 
 <style>
-  img { flex: none; image-rendering: pixelated; background: var(--surface-2); }
+  img { flex: none; image-rendering: pixelated; background: var(--control); }
 </style>

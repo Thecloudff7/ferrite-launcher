@@ -70,7 +70,7 @@
 <div class="page">
   <header>
     <h1>Cuentas</h1>
-    <p class="muted">La cuenta activa es la que juega en todas las instancias</p>
+    <p class="secondary">La cuenta activa es la que juega en todas las instancias</p>
   </header>
 
   {#if error}<p class="error">{error}</p>{/if}
@@ -84,7 +84,7 @@
     <ul class="accounts">
       {#each view.accounts as acc (acc.uuid)}
         <li class:active={acc.active}>
-          <span class="slot av"><Avatar uuid={acc.uuid} size={40} /></span>
+          <Avatar uuid={acc.uuid} size={40} />
           <span class="who">
             <strong>{acc.username}</strong>
             {#if acc.kind === "microsoft"}
@@ -175,46 +175,47 @@
 </div>
 
 <style>
-  .page { height: 100%; overflow-y: auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 22px; }
-  header { display: flex; flex-direction: column; gap: 2px; }
-  header p { margin: 0; font-size: 13px; }
-  .empty { display: flex; align-items: center; gap: 12px; padding: 16px; color: var(--muted); }
+  .page { height: 100%; overflow-y: auto; padding: 25px 24px 40px; display: flex; flex-direction: column; gap: 18px; }
+  header { display: flex; flex-direction: column; gap: 4px; }
+  .empty { display: flex; align-items: center; gap: 12px; padding: 16px; color: var(--muted); text-align: left; }
 
-  .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
-  .accounts li { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 8px; background: var(--surface); border: 2px solid #000; }
-  .accounts li.active { background: #34342f; border-color: var(--select); }
-  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-  .who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
-  .tag { font-family: var(--font-pixel); font-size: 13px; color: #fff; background: var(--accent); padding: 3px 8px; border: 2px solid #000; box-shadow: var(--bevel-accent); text-shadow: 1px 1px 0 #24470f; }
-  .icon.danger { background: transparent; }
-  .av { width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
+  .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 7px; max-width: 900px; }
+  .accounts li { display: flex; align-items: center; gap: 12px; padding: 9px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .accounts li.active { background: var(--selected); border-color: var(--focus); }
+  .accounts li :global(.tile) { border-radius: 5px; }
+  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+  .who strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .tag { font-size: 11px; font-weight: 600; color: var(--accent); padding: 3px 7px; border: 1px solid var(--focus); border-radius: 4px; }
+  .icon.danger { background: transparent; border-color: transparent; }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
-  .card { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-  .card > p { margin: 0; font-size: 13px; line-height: 1.55; }
-  .ch { display: flex; align-items: center; gap: 12px; color: var(--muted); }
-  .ch h2 { font-size: 18px; color: var(--text); }
-  .ms { width: 22px; height: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-  .ms span:nth-child(1), .ms span:nth-child(4) { background: var(--text-2); }
-  .ms span:nth-child(2), .ms span:nth-child(3) { background: var(--muted); }
-  .small { font-size: 12px; margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; max-width: 900px; }
+  .card { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
+  .card > p { font-size: 12px; line-height: 1.5; }
+  .ch { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .ch h2 { font-size: 15px; letter-spacing: -0.2px; color: var(--text); }
+  .ms { width: 18px; height: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .ms span:nth-child(1) { background: #f25022; }
+  .ms span:nth-child(2) { background: #7fba00; }
+  .ms span:nth-child(3) { background: #00a4ef; }
+  .ms span:nth-child(4) { background: #ffb900; }
+  .small { font-size: 11px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
-  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 14px; color: var(--text-2); }
-  .steps li { display: flex; gap: 12px; align-items: flex-start; }
-  .num { flex: none; width: 24px; height: 24px; display: grid; place-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 600; background: var(--slot); box-shadow: var(--sunken); color: var(--muted); }
-  .done .num { background: #2d6115; box-shadow: none; color: var(--ok); }
-  .now .num { background: var(--accent); color: #fff; box-shadow: var(--bevel-accent); }
-  .col { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
-  .coderow { display: flex; gap: 10px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+  .steps li { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); }
+  .steps li.done, .steps li.now { color: var(--text); }
+  .num { flex: none; width: 20px; height: 20px; display: grid; place-items: center; font-size: 11px; font-weight: 600; border-radius: 4px; background: var(--control); color: var(--muted); }
+  .done .num { background: var(--selected); color: var(--accent); }
+  .now .num { background: var(--accent); color: var(--accent-ink); }
+  .col { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+  .coderow { display: flex; gap: 7px; }
   .code {
-    flex: 1; text-align: center; padding: 14px 10px; background: var(--field); border: 2px solid #000;
-    font-family: var(--font-pixel); font-weight: 700; font-size: 30px; letter-spacing: 0.14em; color: var(--select); user-select: all;
-    box-shadow: var(--sunken);
+    flex: 1; text-align: center; padding: 12px 10px; border-radius: var(--radius); background: var(--side); border: 1px solid var(--line);
+    font: 600 24px/1 var(--font-mono); letter-spacing: 0.14em; color: var(--accent); user-select: all;
   }
-  .copy { width: 56px; height: auto; }
-  .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--slot); box-shadow: var(--sunken); font-size: 13px; color: var(--muted); }
-  .waiting :global(svg) { color: var(--accent-text); }
+  .copy { min-width: 48px; }
+  .waiting { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: var(--radius); background: var(--side); border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .waiting :global(svg) { color: var(--accent); }
   .waiting .mono { margin-left: auto; }
-  footer { font-size: 12px; overflow-wrap: anywhere; }
+  footer { font-size: 11px; overflow-wrap: anywhere; }
 </style>

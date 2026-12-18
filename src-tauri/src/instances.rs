@@ -283,6 +283,20 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
     Ok(())
 }
 
+#[tauri::command]
+pub async fn get_defaults(state: State<'_, AppState>) -> CmdResult<InstanceSettings> {
+    Ok(state.instances.defaults().await)
+}
+
+#[tauri::command]
+pub async fn set_defaults(
+    state: State<'_, AppState>,
+    settings: InstanceSettings,
+) -> CmdResult<InstanceSettings> {
+    state.instances.set_defaults(&settings).await.map_err(err)?;
+    Ok(settings)
+}
+
 /// `group` vacío = quitar el grupo; ausente = no tocar.
 #[tauri::command]
 pub async fn update_instance(
@@ -291,11 +305,13 @@ pub async fn update_instance(
     name: Option<String>,
     group: Option<String>,
     settings: Option<InstanceSettings>,
+    favorite: Option<bool>,
 ) -> CmdResult<Vec<Instance>> {
     let patch = InstancePatch {
         name,
         group: group.map(Some),
         settings,
+        favorite,
     };
     state.instances.update(&id, patch).await.map_err(err)?;
     state.instances.list().await.map_err(err)

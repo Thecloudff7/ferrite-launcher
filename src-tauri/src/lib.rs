@@ -92,6 +92,8 @@ pub fn run() {
             instances::create_instance,
             instances::delete_instance,
             instances::update_instance,
+            instances::get_defaults,
+            instances::set_defaults,
             instances::rename_group,
             instances::copy_instance,
             instances::open_instance_folder,

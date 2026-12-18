@@ -191,11 +191,11 @@
           ><span class={`dot ${s.id}`}></span>{s.label}</button>
         {/each}
       </div>
-      <button onclick={browse} disabled={installing}><Icon name="download" />Importar</button>
+      <button onclick={browse} disabled={installing}><Icon name="folder-open" />Importar</button>
     </header>
 
     <form class="search" onsubmit={search}>
-      <Icon name="search" size={18} />
+      <Icon name="search" />
       <span class="sr-only">Buscar modpacks</span>
       <input placeholder={`Buscar en ${source === "modrinth" ? "Modrinth" : "CurseForge"}…`} bind:value={query} />
       {#if loading}<Icon name="spinner" />{:else if hits.length}<span class="muted n">{hits.length} resultados</span>{/if}
@@ -204,7 +204,7 @@
     {#if notice}<p class="ok note">{notice}</p>{/if}
     {#if error}<p class="error note">{error}</p>{/if}
     {#if blocked}
-      <div class="blocked tooltip">
+      <div class="blocked panel">
         <p>
           Estos mods no se pueden descargar automáticamente (lo decide su autor). Descárgalos a mano y
           ponlos en la carpeta indicada de la instancia:
@@ -225,11 +225,11 @@
       {#each hits as hit (hit.id)}
         <li>
           <button class="hit" class:selected={open?.id === hit.id} onclick={() => choose(hit)}>
-            <span class="slot ic">
+            <span class="thumb ic">
               {#if hit.icon}
-                <img src={hit.icon} alt="" width="48" height="48" />
+                <img src={hit.icon} alt="" />
               {:else}
-                <PixelIcon seed={hit.id} size={48} radius={0} />
+                <PixelIcon seed={hit.id} size={46} radius={5} />
               {/if}
             </span>
             <span class="info">
@@ -256,11 +256,11 @@
       </div>
     {:else if open}
       <div class="packhead">
-        <span class="slot ic big-ic">
+        <span class="thumb ic big-ic">
           {#if open.icon}
-            <img src={open.icon} alt="" width="68" height="68" />
+            <img src={open.icon} alt="" />
           {:else}
-            <PixelIcon seed={open.id} size={68} radius={0} />
+            <PixelIcon seed={open.id} size={64} radius={5} />
           {/if}
         </span>
         <div class="pt">
@@ -271,7 +271,7 @@
       <p class="long">{open.description}</p>
 
       <fieldset>
-        <legend class="label">Versión</legend>
+        <legend><h3>Versión</h3></legend>
         {#if versions === null}
           <p class="muted"><Icon name="spinner" /> Cargando versiones…</p>
         {:else if versions.length === 0}
@@ -309,88 +309,75 @@
 
 <style>
   .layout { display: flex; height: 100%; }
-  .list { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 14px; }
-  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .title { margin-right: auto; display: flex; flex-direction: column; gap: 2px; }
-  .title :global(h1) { font-size: 26px; }
-  .sources { display: flex; gap: 6px; }
-  .sources button { height: 38px; padding: 0 14px; font-size: 13px; color: var(--muted); }
-  .sources button.on, .sources button.on:hover:not(:disabled) { color: #fff; background: #4a4a4e; }
-  .dot { width: 8px; height: 8px; }
-  .dot.modrinth { background: #1bd96a; }
-  .dot.curseforge { background: #f16436; }
+  .list { flex: 1; min-width: 0; overflow-y: auto; padding: 19px 21px 30px; display: flex; flex-direction: column; gap: 12px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .title { margin-right: auto; }
+  .sources { display: flex; gap: 4px; }
+  .sources button { color: var(--muted); font-weight: 500; }
+  .sources button.on, .sources button.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); color: var(--text); }
+  .dot { width: 8px; height: 8px; border-radius: 2px; }
+  .dot.modrinth { background: #6fc99a; }
+  .dot.curseforge { background: #e78a59; }
 
-  .search {
-    display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px;
-    background: var(--field); border: 2px solid #000; color: var(--faint); box-shadow: var(--sunken);
-  }
-  .search:focus-within { box-shadow: var(--sunken), 0 0 0 2px var(--select); }
-  .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; height: 100%; font-size: 15px; color: var(--text); box-shadow: none; }
-  .search input:focus { box-shadow: none; }
-  .n { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
-  .note { margin: 0; }
+  .search { background: var(--surface); }
+  .n { font-size: 11px; white-space: nowrap; }
+  .note { font-size: 12px; }
 
-  .blocked { padding: 14px 16px; }
-  .blocked p { margin: 0 0 8px; color: var(--text-2); }
+  .blocked { padding: 13px 15px; }
+  .blocked p { margin: 0 0 8px; font-size: 12px; }
   .blocked ul { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
   .blocked li { display: flex; flex-direction: column; }
 
-  .hits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-  .hit {
-    width: 100%; height: auto; justify-content: flex-start; gap: 14px; padding: 6px 12px 6px 6px; font-weight: 400;
-    background: var(--surface); text-align: left; box-shadow: none;
-  }
-  .hit:hover:not(:disabled) { background: #2a2a2c; }
-  .hit:active:not(:disabled) { box-shadow: none; }
-  .hit.selected, .hit.selected:hover:not(:disabled) { background: #34342f; border-color: var(--select); }
-  .ic { flex: none; width: 60px; height: 60px; display: grid; place-items: center; }
-  .ic img { display: block; object-fit: cover; }
-  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .hits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
+  .hit { width: 100%; justify-content: flex-start; gap: 11px; padding: 8px; text-align: left; white-space: normal; font-weight: 400; background: var(--surface); }
+  .hit.selected, .hit.selected:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
+  .ic { width: 46px; height: 46px; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .name strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .name small { font-size: 12px; white-space: nowrap; }
-  .desc { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .dl { flex: none; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--text-2); }
+  .name strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name small { font-size: 11px; white-space: nowrap; }
+  .desc { font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .dl { flex: none; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); font-family: var(--font-ui); }
 
   .details {
-    flex: 0 0 330px; overflow-y: auto; padding: 22px 20px; display: flex; flex-direction: column; gap: 16px;
-    background: #262628; border-left: 2px solid #000; box-shadow: inset 2px 0 0 #3a3a3c;
+    flex: 0 0 320px; overflow-y: auto; padding: 19px 18px; display: flex; flex-direction: column; gap: 14px;
+    background: var(--surface); border-left: 1px solid var(--line);
   }
-  .packhead { display: flex; align-items: center; gap: 14px; }
-  .big-ic { width: 84px; height: 84px; }
-  .pt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .pt h2 { font-size: 22px; line-height: 1.1; overflow-wrap: anywhere; }
-  .pt span { font-size: 13px; }
-  .long { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-2); }
+  .packhead { display: flex; align-items: center; gap: 12px; }
+  .big-ic { width: 64px; height: 64px; }
+  .pt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pt h2 { font-size: 16px; letter-spacing: -0.3px; overflow-wrap: anywhere; }
+  .pt span { font-size: 11px; }
+  .long { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 0; margin-bottom: 8px; }
-  .vers { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
-  .ver { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 2px solid transparent; cursor: pointer; }
-  .ver:hover { background: #2e2e30; }
-  .ver.on { background: #34342f; border-color: var(--select); }
-  .ver.off { opacity: 0.55; cursor: default; }
+  .vers { display: flex; flex-direction: column; gap: 5px; max-height: 280px; overflow-y: auto; }
+  .ver { display: flex; align-items: center; gap: 9px; padding: 8px 9px; cursor: pointer; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+  .ver:hover { background: var(--control); }
+  .ver.on { background: var(--selected); border-color: var(--focus); }
+  .ver.off { opacity: 0.5; cursor: default; }
   .vt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .vt .mono { font-size: 13px; overflow-wrap: anywhere; }
-  .vm { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-  .install { height: 54px; font-size: 20px; }
-  .where { margin: -6px 0 0; font-size: 12px; text-align: center; }
-  .where strong { color: var(--text); font-weight: 600; }
+  .vt .mono { font-size: 12px; font-family: var(--font-ui); font-weight: 500; overflow-wrap: anywhere; }
+  .vm { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+  .install { min-height: 37px; }
+  .where { font-size: 11px; color: var(--muted); text-align: center; }
+  .where strong { color: var(--text); font-weight: 550; }
 
   .placeholder, .installing { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 12px; text-align: center; color: var(--muted); }
   .placeholder p, .installing p { margin: 0; }
-  .installing { color: var(--accent-text); }
-  .installing h2 { color: var(--text); }
+  .installing :global(svg) { color: var(--accent); }
+  .installing h2 { color: var(--text); font-size: 15px; }
   .installing .bar { width: 100%; margin-top: 6px; }
 
   .drop {
-    margin-top: auto; height: auto; justify-content: flex-start; gap: 12px; padding: 16px; text-align: left; font-weight: 400;
-    background: var(--slot); border: 2px dashed #5b5b5b; color: var(--muted); font-size: 13px; box-shadow: none;
+    margin-top: auto; justify-content: flex-start; gap: 11px; padding: 13px; text-align: left; white-space: normal; font-weight: 400;
+    background: var(--bg); border: 1px dashed var(--line); color: var(--muted); font-size: 12px;
   }
-  .drop :global(svg) { color: var(--ok); }
+  .drop :global(svg) { color: var(--accent); }
   .drop .mono { color: var(--text); }
-  .drop:hover:not(:disabled), .drop.dragging { background: #1e2a16; border-color: var(--ok); }
+  .drop:hover:not(:disabled), .drop.dragging { background: var(--selected); border-color: var(--focus); }
 
   @media (max-width: 1020px) {
-    .details { flex-basis: 290px; }
+    .details { flex-basis: 280px; }
   }
 </style>

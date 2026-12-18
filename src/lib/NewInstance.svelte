@@ -29,11 +29,12 @@
   type Hit = { id: string; title: string; author: string; description: string; icon: string | null; downloads: number };
   type PackVersion = { id: string; title: string; meta: string; ok: boolean; install: () => Promise<PackResult> };
 
-  const PANES: { id: Pane; label: string; icon: "grid" | "download" | "package" }[] = [
-    { id: "custom", label: "Personalizado", icon: "grid" },
-    { id: "import", label: "Importar", icon: "download" },
-    { id: "modrinth", label: "Modrinth", icon: "package" },
-    { id: "curseforge", label: "CurseForge", icon: "package" },
+  // Color de cada origen, como en el prototipo de Colección
+  const PANES: { id: Pane; label: string; icon: "box" | "folder-open" | "circle-dot" | "flame"; color: string; hint: string }[] = [
+    { id: "custom", label: "Personalizado", icon: "box", color: "#a9be7f", hint: "Selecciona la versión de Minecraft" },
+    { id: "import", label: "Importar", icon: "folder-open", color: "#a8b8d5", hint: "Importa un modpack o una instancia existente" },
+    { id: "modrinth", label: "Modrinth", icon: "circle-dot", color: "#6fc99a", hint: "Modpacks publicados en Modrinth" },
+    { id: "curseforge", label: "CurseForge", icon: "flame", color: "#e78a59", hint: "Modpacks publicados en CurseForge" },
   ];
   const LOADERS: { id: LoaderKind | ""; label: string }[] = [
     { id: "", label: "Ninguno" },
@@ -62,7 +63,8 @@
   let versions = $state<VersionSummary[] | null>(null);
   let showRelease = $state(true);
   let showSnapshot = $state(false);
-  let showOld = $state(false);
+  let showBeta = $state(false);
+  let showAlpha = $state(false);
   let versionQuery = $state("");
   let version = $state("");
   let loader = $state<LoaderKind | "">("");
@@ -76,7 +78,8 @@
       const typeOk =
         (v.type === "release" && showRelease) ||
         (v.type === "snapshot" && showSnapshot) ||
-        ((v.type === "old_beta" || v.type === "old_alpha") && showOld);
+        (v.type === "old_beta" && showBeta) ||
+        (v.type === "old_alpha" && showAlpha);
       return typeOk && v.id.toLowerCase().includes(versionQuery.trim().toLowerCase());
     }),
   );
@@ -278,48 +281,57 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && !busy && onclose()}>
-  <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="new-title">
-    <header class="top">
-      <span class="slot hic"><PixelIcon seed={iconSeed} size={48} radius={0} /></span>
+  <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Nueva instancia">
+    <header>
+      <span class="brand-mark"><Icon name="blocks" size={16} stroke={2.2} /></span>
+      <strong>Nexus</strong>
+      <span class="sep"></span>
+      <span class="what">Nueva instancia</span>
+      <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose} disabled={busy}><Icon name="close" /></button>
+    </header>
+
+    <div class="identity">
+      <span class="pick"><PixelIcon seed={iconSeed} size={60} radius={5} /></span>
       <div class="fields">
-        <h2 id="new-title" class="sr-only">Nueva instancia</h2>
-        <label class="row"><span>Nombre</span><input bind:value={name} placeholder={suggested || (pane === "custom" ? "Mi instancia" : "El del modpack")} /></label>
-        <label class="row">
-          <span>Grupo</span>
+        <label class="field">Nombre<input bind:value={name} maxlength="70" placeholder={suggested || (pane === "custom" ? "Mi instancia" : "El del modpack")} /></label>
+        <label class="field">
+          Grupo
           <input bind:value={group} list="new-groups" placeholder="Sin grupo" />
           <datalist id="new-groups">
             {#each groupNames as g (g)}<option value={g}></option>{/each}
           </datalist>
         </label>
       </div>
-      <button type="button" class="icon close" aria-label="Cerrar" onclick={onclose} disabled={busy}><Icon name="close" /></button>
-    </header>
+    </div>
 
-    <div class="split">
-      <nav aria-label="Origen">
-        {#each PANES as p (p.id)}
+    <div class="content">
+      <nav class="sources" aria-label="Origen de la instancia">
+        <div class="source-heading">Crear</div>
+        {#each PANES as p, i (p.id)}
+          {#if i === 1}<div class="source-heading">Importar desde</div>{/if}
           <button
             type="button"
-            class="src"
+            class="source"
             class:on={pane === p.id}
-            aria-current={pane === p.id ? "page" : undefined}
+            aria-pressed={pane === p.id}
             onclick={() => switchPane(p.id)}
             disabled={busy || !!blocked || (p.id === "curseforge" && !cfAvailable)}
             title={p.id === "curseforge" && !cfAvailable ? "Esta versión del launcher no tiene clave de CurseForge" : ""}
           >
-            {#if p.id === "modrinth" || p.id === "curseforge"}<span class={`dot ${p.id}`}></span>{:else}<Icon name={p.icon} size={17} />{/if}
-            {p.label}
+            <span class="source-icon" style:--source-color={p.color}><Icon name={p.icon} size={14} /></span>
+            <span class="source-name">{p.label}</span>
           </button>
         {/each}
       </nav>
 
       <section class="pane">
         {#if blocked}
-          <h3>Faltan algunos mods</h3>
-          <p class="muted">
-            La instancia se ha creado, pero estos mods no se pueden descargar automáticamente (lo decide su autor).
-            Descárgalos a mano y ponlos en la carpeta indicada:
-          </p>
+          <div class="heading"><h2>Faltan algunos mods</h2>
+            <p class="secondary">
+              La instancia se ha creado, pero estos mods no se pueden descargar automáticamente (lo decide su autor).
+              Descárgalos a mano y ponlos en la carpeta indicada:
+            </p>
+          </div>
           <ul class="blocked">
             {#each blocked.files as f (f.file_name)}
               <li>
@@ -328,124 +340,138 @@
               </li>
             {/each}
           </ul>
-          <div><button type="button" onclick={() => api.openFolder(blocked!.instanceId)}><Icon name="folder" />Abrir carpeta de la instancia</button></div>
-        {:else if pane === "custom"}
-          <div class="toolbar">
-            <label class="search">
-              <Icon name="search" />
-              <span class="sr-only">Buscar versión</span>
-              <input bind:value={versionQuery} placeholder="Buscar versión…" />
-            </label>
-            <label class="chk"><input type="checkbox" bind:checked={showRelease} />Lanzamientos</label>
-            <label class="chk"><input type="checkbox" bind:checked={showSnapshot} />Snapshots</label>
-            <label class="chk"><input type="checkbox" bind:checked={showOld} />Betas y alfas</label>
-            <button type="button" class="icon" aria-label="Actualizar lista" title="Actualizar" onclick={() => loadVersions(true)} disabled={versions === null}>
-              <Icon name={versions === null ? "spinner" : "refresh"} />
-            </button>
-          </div>
-
-          <div class="table">
-            <div class="thead" aria-hidden="true"><span>Versión</span><span>Publicada</span><span>Tipo</span></div>
-            <div class="tbody" role="listbox" aria-label="Versiones de Minecraft">
-              {#if versions === null}
-                <p class="muted pad"><Icon name="spinner" /> Cargando versiones…</p>
-              {:else if shownVersions.length === 0}
-                <p class="muted pad">Ninguna versión coincide con los filtros.</p>
-              {/if}
-              {#each shownVersions as v (v.id)}
-                <button type="button" role="option" aria-selected={version === v.id} class="tr" class:on={version === v.id} onclick={() => (version = v.id)}>
-                  <span class="mono">{v.id}{#if v.id === latestRelease}<span class="latest">última</span>{/if}</span>
-                  <span class="mono date">{fmtDate(v.releaseTime)}</span>
-                  <span class={`type ${v.type}`}>{TYPE_LABEL[v.type]}</span>
-                </button>
-              {/each}
-            </div>
-          </div>
-
-          <div class="loader">
-            <div class="lhead">
-              <span class="field">Mod loader</span>
-              <div class="segmented">
-                {#each LOADERS as l (l.id)}
-                  <button type="button" class:on={loader === l.id} aria-pressed={loader === l.id} onclick={() => (loader = l.id)}>{l.label}</button>
-                {/each}
-              </div>
-            </div>
-            {#if loader}
-              <div class="field lver">
-                <label for="nv-loader">Versión del loader</label>
-                {#if loaderVersions === null}
-                  <span class="muted inline"><Icon name="spinner" /> Buscando versiones para {version}…</span>
-                {:else if loaderVersions.length === 0}
-                  <span class="error inline">No hay versiones de {LOADERS.find((l) => l.id === loader)?.label} para {version}.</span>
-                {:else}
-                  <select id="nv-loader" class="mono" bind:value={loaderVersion}>
-                    {#each loaderVersions as lv, i (lv.version)}
-                      <option value={lv.version}>{lv.version}{isStable(lv) ? "" : " · beta"}{i === loaderVersions.findIndex(isStable) ? " · recomendada" : ""}</option>
-                    {/each}
-                  </select>
-                {/if}
-              </div>
-            {/if}
-          </div>
-        {:else if pane === "import"}
-          <button type="button" class="drop" class:dragging class:has={!!file} onclick={browse}>
-            <Icon name={file ? "check" : "package"} size={34} stroke={1.6} />
-            {#if file}
-              <strong class="mono">{baseName(file)}</strong>
-              <span class="muted path">{file}</span>
-              <span class="muted">Pulsa para elegir otro</span>
-            {:else}
-              <strong>Arrastra aquí un archivo o pulsa para elegirlo</strong>
-              <span class="muted">.mrpack de Modrinth, .zip de CurseForge o .zip exportado de Prism / MultiMC</span>
-            {/if}
-          </button>
+          <div><button type="button" onclick={() => api.openFolder(blocked!.instanceId)}><Icon name="folder-open" />Abrir carpeta de la instancia</button></div>
         {:else}
-          <form class="search big" onsubmit={search}>
-            <Icon name="search" size={18} />
-            <span class="sr-only">Buscar modpacks</span>
-            <input bind:value={query} placeholder={`Buscar en ${pane === "modrinth" ? "Modrinth" : "CurseForge"}…`} />
-            {#if searching}<Icon name="spinner" />{/if}
-          </form>
-          <div class="packs">
-            <ul class="hits">
-              {#each hits as hit (hit.id)}
-                <li>
-                  <button type="button" class="hit" class:on={openHit?.id === hit.id} onclick={() => chooseHit(hit)}>
-                    {#if hit.icon}<img src={hit.icon} alt="" width="40" height="40" />{:else}<PixelIcon seed={hit.id} size={40} radius={0} />{/if}
-                    <span class="hinfo">
-                      <strong>{hit.title}</strong>
-                      <small>{hit.author ? `de ${hit.author} · ` : ""}{compact(hit.downloads)} descargas</small>
-                    </span>
-                  </button>
-                </li>
-              {:else}
-                {#if !searching}<li class="muted pad">Sin resultados.</li>{/if}
-              {/each}
-            </ul>
-            <div class="pvers">
-              {#if !openHit}
-                <p class="muted pad">Elige un modpack para ver sus versiones.</p>
-              {:else}
-                <p class="desc">{openHit.description}</p>
-                <span class="label">Versión</span>
-                {#if packVersions === null}
-                  <p class="muted"><Icon name="spinner" /> Cargando versiones…</p>
-                {:else if packVersions.length === 0}
-                  <p class="muted">No hay versiones que se puedan instalar.</p>
-                {:else}
-                  <div class="vlist">
-                    {#each packVersions as v (v.id)}
-                      <label class="ver" class:on={packVersion === v.id} class:off={!v.ok}>
-                        <input type="radio" name="nv-pack" value={v.id} bind:group={packVersion} disabled={!v.ok} />
-                        <span><span class="mono">{v.title}</span><small>{v.meta}</small></span>
-                      </label>
+          <div class="heading">
+            <h2>{PANES.find((p) => p.id === pane)?.label}</h2>
+            <p class="secondary">{PANES.find((p) => p.id === pane)?.hint}</p>
+          </div>
+
+          {#if pane === "custom"}
+            <div class="version-area">
+              <div class="version-list">
+                <div class="version-table">
+                  <div class="version-header" aria-hidden="true"><span>Versión</span><span>Fecha</span><span>Tipo</span></div>
+                  <div class="tbody" role="listbox" aria-label="Versiones de Minecraft">
+                    {#if versions === null}
+                      <p class="empty"><Icon name="spinner" /> Cargando versiones…</p>
+                    {:else if shownVersions.length === 0}
+                      <p class="empty">No hay versiones que coincidan.</p>
+                    {/if}
+                    {#each shownVersions as v (v.id)}
+                      <button type="button" role="option" aria-selected={version === v.id} class="version-row" class:on={version === v.id} onclick={() => (version = v.id)}>
+                        <span class="version-name">{#if v.id === latestRelease}<span class="star" title="Última versión"><Icon name="star" size={13} /></span>{/if}<span>{v.id}</span></span>
+                        <span class="col">{fmtDate(v.releaseTime) || "—"}</span>
+                        <span class="col">{TYPE_LABEL[v.type]}</span>
+                      </button>
                     {/each}
                   </div>
-                {/if}
+                </div>
+                <div class="table-foot"><span>{shownVersions.length} versiones</span></div>
+                <label class="search">
+                  <Icon name="search" />
+                  <span class="sr-only">Buscar versión</span>
+                  <input bind:value={versionQuery} placeholder="Buscar versión…" />
+                </label>
+              </div>
+              <aside class="filters">
+                <h3>Filtrar versiones</h3>
+                <div class="filter-list">
+                  <label class="check"><input type="checkbox" bind:checked={showRelease} />Lanzamientos</label>
+                  <label class="check"><input type="checkbox" bind:checked={showSnapshot} />Snapshots</label>
+                  <label class="check"><input type="checkbox" bind:checked={showBeta} />Betas</label>
+                  <label class="check"><input type="checkbox" bind:checked={showAlpha} />Alfas</label>
+                </div>
+                <button type="button" onclick={() => loadVersions(true)} disabled={versions === null}>
+                  <Icon name={versions === null ? "spinner" : "refresh"} />Actualizar
+                </button>
+              </aside>
+            </div>
+
+            <div class="loader-box">
+              <div class="loader-heading"><h3>Cargador de mods</h3><span class="tiny">Opcional</span></div>
+              <div class="loaders" role="radiogroup" aria-label="Cargador de mods">
+                {#each LOADERS as l (l.id)}
+                  <label class="radio" class:on={loader === l.id}><input type="radio" name="nv-loader-kind" value={l.id} bind:group={loader} />{l.label}</label>
+                {/each}
+              </div>
+              {#if loader}
+                <div class="loader-version">
+                  <label for="nv-loader">Versión</label>
+                  {#if loaderVersions === null}
+                    <span class="secondary"><Icon name="spinner" /> Buscando versiones para {version}…</span>
+                  {:else if loaderVersions.length === 0}
+                    <span class="error">No hay versiones de {LOADERS.find((l) => l.id === loader)?.label} para {version}.</span>
+                  {:else}
+                    <select id="nv-loader" bind:value={loaderVersion}>
+                      {#each loaderVersions as lv, i (lv.version)}
+                        <option value={lv.version}>{lv.version}{isStable(lv) ? "" : " · beta"}{i === loaderVersions.findIndex(isStable) ? " · recomendada" : ""}</option>
+                      {/each}
+                    </select>
+                  {/if}
+                </div>
               {/if}
             </div>
-          </div>
+          {:else if pane === "import"}
+            <button type="button" class="drop" class:dragging class:has={!!file} onclick={browse}>
+              <Icon name={file ? "check-circle" : "folder-open"} size={26} />
+              {#if file}
+                <strong>{baseName(file)}</strong>
+                <span class="secondary path">{file}</span>
+                <span class="tiny">Pulsa para elegir otro</span>
+              {:else}
+                <strong>Arrastra aquí un archivo o pulsa para elegirlo</strong>
+                <span class="secondary">.mrpack de Modrinth, .zip de CurseForge o .zip exportado de Prism / MultiMC</span>
+              {/if}
+            </button>
+          {:else}
+            <form class="search" onsubmit={search}>
+              <Icon name="search" />
+              <span class="sr-only">Buscar modpacks</span>
+              <input bind:value={query} placeholder="Buscar modpack…" />
+              {#if searching}<Icon name="spinner" />{/if}
+            </form>
+            <div class="packs">
+              <ul class="catalog">
+                {#each hits as hit (hit.id)}
+                  <li>
+                    <button type="button" class="catalog-row" class:on={openHit?.id === hit.id} aria-pressed={openHit?.id === hit.id} onclick={() => chooseHit(hit)}>
+                      <span class="thumb cat">{#if hit.icon}<img src={hit.icon} alt="" />{:else}<PixelIcon seed={hit.id} size={43} radius={5} />{/if}</span>
+                      <span class="desc">
+                        <strong>{hit.title}</strong>
+                        <span class="tiny">{hit.author ? `${hit.author} · ` : ""}{compact(hit.downloads)} descargas</span>
+                      </span>
+                      {#if openHit?.id === hit.id}<span class="selected-icon"><Icon name="check-circle" /></span>{/if}
+                    </button>
+                  </li>
+                {:else}
+                  {#if !searching}<li class="empty">No hay modpacks que coincidan.</li>{/if}
+                {/each}
+              </ul>
+              <div class="pvers">
+                {#if !openHit}
+                  <p class="empty">Elige un modpack para ver sus versiones.</p>
+                {:else}
+                  <p class="secondary">{openHit.description}</p>
+                  <h3>Versión</h3>
+                  {#if packVersions === null}
+                    <p class="secondary"><Icon name="spinner" /> Cargando versiones…</p>
+                  {:else if packVersions.length === 0}
+                    <p class="secondary">No hay versiones que se puedan instalar.</p>
+                  {:else}
+                    <div class="vlist">
+                      {#each packVersions as v (v.id)}
+                        <label class="radio ver" class:on={packVersion === v.id} class:off={!v.ok}>
+                          <input type="radio" name="nv-pack" value={v.id} bind:group={packVersion} disabled={!v.ok} />
+                          <span><span>{v.title}</span><small class="tiny">{v.meta}</small></span>
+                        </label>
+                      {/each}
+                    </div>
+                  {/if}
+                {/if}
+              </div>
+            </div>
+          {/if}
         {/if}
       </section>
     </div>
@@ -453,114 +479,117 @@
     <footer>
       <div class="status">
         {#if error}
-          <span class="error" title={error}>{error}</span>
+          <span class="message error" title={error}><Icon name="alert" />{error}</span>
         {:else if busy && pane !== "custom"}
-          <span class="muted">{progress ? `Descargando ${progress.done}/${progress.total} archivos` : "Preparando…"}</span>
+          <span class="secondary">{progress ? `Descargando ${progress.done}/${progress.total} archivos` : "Preparando…"}</span>
           <span class="bar"><div style:width={progress?.total ? `${(progress.done / progress.total) * 100}%` : "4%"}></div></span>
         {/if}
       </div>
       {#if blocked}
-        <button type="button" class="primary" onclick={onclose}>Hecho</button>
+        <button type="button" class="primary act" onclick={onclose}><Icon name="check" />Hecho</button>
       {:else}
-        <button type="button" onclick={onclose} disabled={busy}>Cancelar</button>
-        <button type="button" class="primary" onclick={() => submit()} disabled={!canSubmit}>{#if busy}<Icon name="spinner" />{/if}{submitLabel}</button>
+        <button type="button" onclick={onclose} disabled={busy}><Icon name="close" />Cancelar</button>
+        <button type="button" class="primary act" onclick={() => submit()} disabled={!canSubmit}>{#if busy}<Icon name="spinner" />{:else}<Icon name="check" />{/if}{submitLabel}</button>
       {/if}
     </footer>
   </div>
 </div>
 
 <style>
-  .wide { width: 940px; height: min(680px, 100%); }
-  .top { gap: 16px !important; }
-  .fields { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-  .row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
-  .row input { height: 36px; }
-  .close { align-self: flex-start; }
-  .hic { width: 64px; height: 64px; flex: none; display: grid; place-items: center; }
+  .wide { width: min(920px, 100%); height: min(700px, 100%); }
 
-  .split { flex: 1; min-height: 0; display: flex; }
-  /* Pestañas laterales, como las del inventario creativo */
-  nav { flex: 0 0 180px; display: flex; flex-direction: column; gap: 6px; padding: 14px 0 14px 12px; border-right: 2px solid #000; background: #1c1c1e; }
-  .src { justify-content: flex-start; gap: 10px; height: 42px; margin-right: 10px; background: #252527; color: var(--muted); font-weight: 600; box-shadow: none; }
-  .src:hover:not(:disabled) { background: #2e2e30; color: var(--text); }
-  .src.on, .src.on:hover:not(:disabled) {
-    margin-right: -2px; background: #2e2e30; color: #fff; border-right-color: #2e2e30; box-shadow: inset 2px 2px 0 #5b5b5b; position: relative; z-index: 1;
+  .identity { display: flex; align-items: flex-start; gap: 17px; padding: 15px 17px; background: var(--surface); border-bottom: 1px solid var(--line); flex: none; }
+  .pick { display: grid; place-items: center; width: 78px; height: 78px; flex: none; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
+  .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
+
+  .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 177px minmax(0, 1fr); }
+  .sources { display: flex; flex-direction: column; gap: 3px; padding: 12px 8px; background: var(--side); border-right: 1px solid var(--line); min-width: 0; }
+  .source-heading { color: var(--muted); font-size: 11px; font-weight: 550; padding: 8px 8px 4px; margin-top: 3px; }
+  .source { justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 8px 7px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
+  .source:hover:not(:disabled) { background: var(--control); color: var(--text); }
+  .source.on, .source.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 600; }
+  .source-icon {
+    display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 4px;
+    color: var(--source-color); background: color-mix(in srgb, var(--source-color) 13%, transparent);
   }
-  .src.on :global(svg) { color: var(--accent-text); }
-  .dot { width: 8px; height: 8px; margin: 0 4px; }
-  .dot.modrinth { background: #1bd96a; }
-  .dot.curseforge { background: #f16436; }
+  .source-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; overflow: hidden; }
-  .pane h3 { font-size: 16px; }
-  .pane > p { margin: 0; }
-  .pad { padding: 12px; margin: 0; }
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 13px; padding: 16px 17px; overflow: hidden; }
+  .heading { display: flex; flex-direction: column; gap: 4px; }
 
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .search { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; background: var(--field); border: 2px solid #000; color: var(--faint); box-shadow: var(--sunken); }
-  .search:focus-within { box-shadow: var(--sunken), 0 0 0 2px var(--select); }
-  .search input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: transparent; box-shadow: none; }
-  .search input:focus { box-shadow: none; }
-  .search.big { flex: none; height: 42px; }
-  .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
-
-  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 2px solid #000; overflow: hidden; background: #1a1a1b; box-shadow: var(--sunken); padding: 2px; }
-  .thead, .tr { display: grid; grid-template-columns: 1fr 120px 90px; gap: 12px; padding: 0 14px; align-items: center; }
-  .thead { height: 32px; flex: none; font-family: var(--font-pixel); font-size: 13px; color: var(--faint); }
+  .version-area { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 155px; gap: 12px; align-items: start; }
+  .version-list { min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .version-table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   .tbody { flex: 1; overflow-y: auto; }
-  .tr { width: 100%; height: 32px; border: 0; background: transparent; text-align: left; font-size: 14px; font-weight: 400; box-shadow: none; }
-  .tr .mono { font-weight: 600; }
-  .tr:active:not(:disabled) { box-shadow: none; }
-  .tr:hover:not(:disabled) { background: #26262a; }
-  .tr.on, .tr.on:hover:not(:disabled) { background: #3c4a2c; outline: 2px solid var(--select); outline-offset: -2px; color: var(--select); }
-  .tr.on .date, .tr.on .type { color: var(--text); }
-  .latest { margin-left: 8px; font-family: var(--font-pixel); font-size: 12px; color: var(--accent-text); }
-  .date { color: var(--muted); font-size: 13px; }
-  .type { font-size: 13px; color: var(--muted); }
-  .type.snapshot { color: var(--info); }
-  .type.old_beta, .type.old_alpha { color: #d8c27a; }
+  .version-header, .version-row {
+    display: grid; grid-template-columns: minmax(78px, 1.1fr) minmax(70px, 0.8fr) minmax(55px, 0.65fr);
+    align-items: center; gap: 7px; width: 100%; padding: 7px 9px; white-space: nowrap; text-align: left;
+  }
+  .version-header { background: var(--surface); border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  .version-row { min-height: 31px; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; }
+  .version-row:hover:not(:disabled) { background: var(--surface); }
+  .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
+  .version-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; overflow: hidden; }
+  .star { display: grid; color: var(--accent); }
+  .star :global(svg) { fill: currentColor; }
+  .col { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .version-row.on .col { color: var(--text); }
+  .table-foot { color: var(--muted); font-size: 11px; }
+  .pane .search { background: var(--surface); flex: none; }
 
-  .loader { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
-  .lhead { display: flex; align-items: center; gap: 14px; }
-  .lhead .segmented { flex: 1; }
-  .lver { flex-direction: row; align-items: center; gap: 12px; }
-  .lver select { flex: 1; max-width: 360px; height: 36px; }
-  .inline { font-weight: 400; display: inline-flex; align-items: center; gap: 6px; }
+  .filters { display: flex; flex-direction: column; gap: 12px; padding: 11px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+  .filter-list { display: flex; flex-direction: column; gap: 10px; }
+  .check { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; line-height: 1.3; }
+  .check:has(input:checked) { color: var(--text); }
+
+  .loader-box { flex: none; display: flex; flex-direction: column; gap: 9px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .loader-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .loaders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .radio {
+    display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px 7px; line-height: 1.2; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 12px;
+  }
+  .radio.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
+  .loader-version { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+  .loader-version select { max-width: 240px; }
 
   .drop {
-    flex: 1; height: auto; flex-direction: column; gap: 10px; padding: 24px; text-align: center;
-    background: var(--slot); border: 2px dashed #5b5b5b; color: var(--text-2); box-shadow: none; font-weight: 400;
+    flex: 1; flex-direction: column; gap: 10px; padding: 24px; text-align: center; white-space: normal; font-weight: 400;
+    background: var(--surface); border: 1px dashed var(--line); color: var(--text);
   }
-  .drop :global(svg) { color: var(--ok); }
-  .drop:hover:not(:disabled), .drop.dragging { background: #1e2a16; border-color: var(--ok); }
-  .drop.has { border-style: solid; border-color: var(--ok); }
-  .drop span { font-size: 13px; }
-  .drop .path { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+  .drop :global(svg) { color: var(--accent); }
+  .drop:hover:not(:disabled), .drop.dragging { background: var(--selected); border-color: var(--focus); }
+  .drop.has { border-style: solid; border-color: var(--focus); }
+  .path { font-family: var(--font-mono); overflow-wrap: anywhere; }
 
   .packs { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-  .hits { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-  .hit { width: 100%; height: auto; justify-content: flex-start; gap: 10px; padding: 6px 8px; text-align: left; font-weight: 400; background: var(--surface); box-shadow: none; }
-  .hit:hover:not(:disabled) { background: #2a2a2c; }
-  .hit.on, .hit.on:hover:not(:disabled) { background: #34342f; border-color: var(--select); }
-  .hit img { flex: none; object-fit: cover; background: var(--slot); box-shadow: var(--sunken); image-rendering: pixelated; }
-  .hinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .hinfo strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hinfo small { font-size: 12px; }
-  .pvers { display: flex; flex-direction: column; gap: 8px; min-height: 0; border-left: 2px solid #1a1a1a; padding-left: 12px; }
-  .desc { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
-  .vlist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-  .ver { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 2px solid transparent; cursor: pointer; }
-  .ver > span { display: flex; flex-direction: column; min-width: 0; }
-  .ver .mono { font-size: 13px; overflow-wrap: anywhere; }
-  .ver small { font-size: 12px; overflow-wrap: anywhere; }
-  .ver:hover { background: var(--surface); }
-  .ver.on { background: #34342f; border-color: var(--select); }
-  .ver.off { opacity: 0.55; cursor: default; }
+  .catalog { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+  .catalog-row {
+    justify-content: flex-start; gap: 11px; width: 100%; padding: 8px; text-align: left; white-space: normal; font-weight: 400;
+    background: var(--surface);
+  }
+  .catalog-row.on, .catalog-row.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
+  .thumb.cat { width: 43px; height: 43px; }
+  .desc { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .desc strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .selected-icon { color: var(--accent); display: grid; }
+  .pvers { min-height: 0; display: flex; flex-direction: column; gap: 9px; padding-left: 12px; border-left: 1px solid var(--line); }
+  .vlist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+  .ver > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .ver.off { opacity: 0.5; cursor: default; }
 
   .blocked { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
   .blocked li { display: flex; flex-direction: column; }
 
-  .status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 13px; }
-  .status .error { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  footer { flex: none; }
+  .status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 12px; }
   .status .bar { flex: 1; max-width: 240px; }
+  .message { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .act { min-width: 120px; }
+
+  @media (max-width: 850px) {
+    .content { grid-template-columns: 145px minmax(0, 1fr); }
+    .version-area { grid-template-columns: minmax(0, 1fr) 132px; }
+    .loaders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
 </style>

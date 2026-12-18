@@ -1,152 +1,264 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { getVersion } from "@tauri-apps/api/app";
   import Accounts from "$lib/Accounts.svelte";
-  import Instances, { type Activity } from "$lib/Instances.svelte";
+  import Instances from "$lib/Instances.svelte";
   import Modpacks from "$lib/Modpacks.svelte";
+  import Console from "$lib/Console.svelte";
+  import Settings from "$lib/Settings.svelte";
+  import NewInstance from "$lib/NewInstance.svelte";
+  import InstanceEditor from "$lib/InstanceEditor.svelte";
   import Icon from "$lib/Icon.svelte";
   import Avatar from "$lib/Avatar.svelte";
-  import type { AccountsView } from "$lib/api";
-  import { getVersion } from "@tauri-apps/api/app";
-  import { onMount } from "svelte";
+  import type { AccountsView, Instance } from "$lib/api";
+  import { lib, ALL, FAVORITES } from "$lib/library.svelte";
+  import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  type Tab = "instances" | "modpacks" | "accounts";
-  let tab = $state<Tab>("instances");
-  let refreshKey = $state(0);
+  type Page = "library" | "modpacks" | "console" | "settings" | "accounts";
+  let page = $state<Page>("library");
   let accounts = $state<AccountsView | null>(null);
-  let activity = $state<Activity | null>(null);
-  let instanceCount = $state(0);
   let version = $state("");
-  onMount(() => {
-    getVersion().then((v) => (version = v)).catch(() => {});
-  });
-  // Pide a Instancias que abra el log de una instancia (cambia en cada clic)
-  let logRequest = $state<{ id: string; n: number } | null>(null);
-  const active = $derived(accounts?.accounts.find((a) => a.active));
+  let creating = $state(false);
+  let editing = $state<Instance | null>(null);
+  let theme = $state<ThemeId>(savedTheme());
+  let paletteOpen = $state(false);
+  let searchBox = $state<HTMLInputElement>();
 
-  const NAV: { id: Tab; label: string; icon: "grid" | "package" | "user" }[] = [
-    { id: "instances", label: "Instancias", icon: "grid" },
-    { id: "modpacks", label: "Modpacks", icon: "package" },
-    { id: "accounts", label: "Cuentas", icon: "user" },
+  const active = $derived(accounts?.accounts.find((a) => a.active));
+  const current = $derived(lib.selected);
+  const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
+  const act = $derived(lib.activity);
+
+  const NAV: [Page, string][] = [
+    ["library", "Biblioteca"],
+    ["modpacks", "Modpacks"],
+    ["console", "Consola"],
+    ["settings", "Ajustes"],
   ];
 
-  function openActivity() {
-    if (!activity) return;
-    tab = "instances";
-    logRequest = { id: activity.id, n: (logRequest?.n ?? 0) + 1 };
+  $effect(() => applyTheme(theme));
+
+  onMount(() => {
+    getVersion().then((v) => (version = v)).catch(() => {});
+    lib.refresh();
+    return lib.listen();
+  });
+
+  // Al lanzar, la consola pasa al frente
+  $effect(() => {
+    if (lib.launches) page = "console";
+  });
+
+  function goGroup(g: string) {
+    lib.group = g;
+    page = "library";
+  }
+
+  function onkey(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      page = "library";
+      searchBox?.focus();
+    } else if (e.key === "Escape" && paletteOpen) {
+      paletteOpen = false;
+    }
   }
 </script>
 
-<div class="app">
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="mark" aria-hidden="true"></span>
-      <span class="word">Rust Launcher</span>
-    </div>
+<svelte:window onkeydown={onkey} onclick={() => (paletteOpen = false)} />
 
-    <nav aria-label="Secciones">
-      {#each NAV as item (item.id)}
-        <button class="nav" class:on={tab === item.id} aria-current={tab === item.id ? "page" : undefined} onclick={() => (tab = item.id)}>
-          <Icon name={item.icon} size={18} />
-          {item.label}
-          {#if item.id === "instances" && instanceCount}<span class="count">{instanceCount}</span>{/if}
+<div class="app">
+  <header class="titlebar">
+    <div class="brand"><span class="brand-mark"><Icon name="blocks" size={18} stroke={2.2} /></span>Nexus</div>
+    <span class="sep"></span>
+    <nav class="mainnav" aria-label="Navegación principal">
+      {#each NAV as [id, label] (id)}
+        <button class:on={page === id} aria-current={page === id ? "page" : undefined} onclick={() => (page = id)}>
+          {label}
+          {#if id === "console" && act}<span class="pulse" title={act.label}></span>{/if}
         </button>
       {/each}
     </nav>
+    <span class="grow"></span>
+    <div class="color-control">
+      <button
+        class="ghost"
+        aria-expanded={paletteOpen}
+        aria-haspopup="menu"
+        aria-label="Cambiar color de acento"
+        onclick={(e) => { e.stopPropagation(); paletteOpen = !paletteOpen; }}
+      >
+        <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
+      </button>
+      {#if paletteOpen}
+        <div class="palette-menu" role="menu" aria-label="Color de acento">
+          {#each THEMES as t (t.id)}
+            <button role="menuitemradio" aria-checked={t.id === theme} class:on={t.id === theme} onclick={() => { theme = t.id; paletteOpen = false; }}>
+              <span class="swatch" style:background={t.color}></span>{t.name}<span class="grow"></span>{#if t.id === theme}<Icon name="check" size={14} />{/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+    <span class="sep"></span>
+    <button class="ghost profile" class:on={page === "accounts"} onclick={() => (page = "accounts")}>
+      {#if active}
+        <Avatar uuid={active.uuid} size={24} />
+        <span class="profile-label">{active.username}</span>
+      {:else}
+        <span class="avatar"><Icon name="user" size={14} /></span>
+        <span class="profile-label">Añadir cuenta</span>
+      {/if}
+    </button>
+  </header>
 
-    {#if activity}
-      <div class="activity">
-        <div class="label">Actividad</div>
-        <button class="act" onclick={openActivity}>
-          <span class="row"><span>{activity.label}</span>{#if activity.pct !== null}<span class="pct">{activity.pct}%</span>{/if}</span>
-          {#if activity.pct !== null}<span class="bar"><div style:width={`${activity.pct}%`}></div></span>{/if}
-          <span class="sub">{activity.name}</span>
+  <div class="toolbar">
+    <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
+    <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
+    <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
+    <button onclick={() => current && lib.openFolder(current)} disabled={!current}><Icon name="folder-open" />Carpeta</button>
+    <span class="grow"></span>
+    <label class="search">
+      <Icon name="search" />
+      <span class="sr-only">Buscar instancias</span>
+      <input bind:this={searchBox} bind:value={lib.query} oninput={() => (page = "library")} placeholder="Buscar instancias" />
+      <kbd>Ctrl K</kbd>
+    </label>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="Grupos">
+      {@render groupButton(ALL, "Todas las instancias", "grid")}
+      {@render groupButton(FAVORITES, "Favoritas", "star")}
+      <div class="nav-label">Grupos</div>
+      {#each lib.sidebarGroups as g (g)}
+        {@render groupButton(g, g, "folder")}
+      {/each}
+      <div class="nav-bottom">
+        <button class="group-button" class:on={page === "settings"} onclick={() => (page = "settings")}>
+          <Icon name="settings" /><span class="label">Ajustes</span>
         </button>
       </div>
-    {/if}
+    </aside>
 
-    <div class="foot">
-      <button class="who" onclick={() => (tab = "accounts")}>
-        {#if active}
-          <Avatar uuid={active.uuid} size={34} />
-          <span class="who-text">
-            <strong>{active.username}</strong>
-            <span class="kind" class:ms={active.kind === "microsoft"}><span class="dot"></span>{active.kind === "microsoft" ? "Microsoft" : "Offline"}</span>
-          </span>
-        {:else}
-          <span class="noacc"><Icon name="plus" /></span>
-          <span class="who-text"><strong>Añadir cuenta</strong><span class="kind">Necesaria para jugar</span></span>
-        {/if}
-      </button>
-      <div class="ver mono">{version ? `v${version} · ` : ""}Rust + Tauri</div>
-    </div>
-  </aside>
+    <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
+    <main>
+      <div class="page" hidden={page !== "library"}>
+        <Instances
+          hasAccount={!!active}
+          onedit={(i) => (editing = i)}
+          oncreate={() => (creating = true)}
+          onaccounts={() => (page = "accounts")}
+        />
+      </div>
+      <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
+      <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
+      <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
+      <div class="page" hidden={page !== "accounts"}><Accounts onchange={(v) => (accounts = v)} /></div>
+    </main>
+  </div>
 
-  <!-- Todas montadas para que los eventos del juego no se pierdan al cambiar de pestaña -->
-  <main>
-    <div class="view" hidden={tab !== "instances"}>
-      <Instances
-        hasAccount={!!active}
-        {refreshKey}
-        {logRequest}
-        onactivity={(a) => (activity = a)}
-        oncount={(n) => (instanceCount = n)}
-        onaccounts={() => (tab = "accounts")}
-      />
-    </div>
-    <div class="view" hidden={tab !== "modpacks"}>
-      <Modpacks oninstalled={() => refreshKey++} />
-    </div>
-    <div class="view" hidden={tab !== "accounts"}>
-      <Accounts onchange={(v) => (accounts = v)} />
-    </div>
-  </main>
+  <footer class="statusbar">
+    <span class="status">
+      {#if act}
+        <Icon name="spinner" size={13} /><span aria-live="polite">{act.name}: {act.label}{act.pct !== null ? ` · ${act.pct}%` : ""}</span>
+      {:else}
+        <Icon name="check-circle" size={13} /><span aria-live="polite">{lib.status}</span>
+      {/if}
+    </span>
+    <span>{lib.instances.length} {lib.instances.length === 1 ? "instancia" : "instancias"}{version ? ` · v${version}` : ""}</span>
+  </footer>
 </div>
 
+{#snippet groupButton(id: string, label: string, icon: "grid" | "star" | "folder")}
+  <button class="group-button" class:on={page === "library" && lib.group === id} onclick={() => goGroup(id)}>
+    <Icon name={icon} /><span class="label">{label}</span><span class="count">{lib.count(id)}</span>
+  </button>
+{/snippet}
+
+{#if creating}
+  <NewInstance groupNames={lib.groupNames} oncreated={(l) => { lib.adopt(l); lib.status = "Instancia creada"; page = "library"; }} onclose={() => (creating = false)} />
+{/if}
+
+{#if editing}
+  {@const inst = editing}
+  <InstanceEditor
+    instance={inst}
+    groupNames={lib.groupNames}
+    onsaved={(l) => { lib.instances = l; lib.status = "Instancia actualizada"; }}
+    ondelete={() => { editing = null; lib.remove(inst); }}
+    onclose={() => (editing = null)}
+  />
+{/if}
+
 <style>
-  .app { display: flex; height: 100vh; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .grow { flex: 1; min-width: 0; }
+
+  .titlebar {
+    display: flex; align-items: center; gap: 10px; height: 48px; flex: none; padding: 0 16px;
+    background: var(--side); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: -0.55px; white-space: nowrap; }
+  .mainnav { display: flex; align-items: center; gap: 4px; }
+  .mainnav button { position: relative; min-height: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; }
+  .mainnav button:hover:not(:disabled) { background: var(--control); color: var(--text); }
+  .mainnav button.on { background: var(--control); color: var(--text); font-weight: 550; }
+  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  .color-control { position: relative; }
+  .palette-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); flex: none; }
+  .palette-menu {
+    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 170px; padding: 5px;
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+  }
+  .palette-menu button { justify-content: flex-start; gap: 8px; padding: 9px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; }
+  .palette-menu button:hover:not(:disabled), .palette-menu button.on { background: var(--selected); }
+  .swatch { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+  .profile { gap: 7px; padding: 4px 8px; font-size: 11px; font-weight: 400; }
+  .profile.on { background: var(--control); color: var(--text); }
+  .profile :global(.tile), .avatar { border-radius: 4px; }
+  .avatar { width: 24px; height: 24px; display: grid; place-items: center; background: var(--control); border: 1px solid var(--line); }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: none; padding: 10px 15px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .toolbar .search { flex: 1; max-width: 260px; }
+  kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+
+  .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); }
   .sidebar {
-    flex: 0 0 232px; display: flex; flex-direction: column; gap: 28px; padding: 20px 14px;
-    background: var(--side); border-right: 2px solid #000; overflow-y: auto;
+    min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 13px 8px; overflow-y: auto;
+    background: var(--side); border-right: 1px solid var(--line);
   }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
-  .word { font-family: var(--font-pixel); font-size: 19px; font-weight: 700; letter-spacing: 0.02em; }
-  /* Bloque de césped visto de frente */
-  .mark {
-    width: 30px; height: 30px; flex: none;
-    background: linear-gradient(#6fb043 0 34%, #7a5536 34%);
-    box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.25), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+  .nav-label { color: var(--muted); padding: 12px 9px 5px; font-size: 11px; font-weight: 550; }
+  .group-button {
+    justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 9px 8px; border: 0; border-radius: 4px;
+    background: transparent; color: var(--muted); font-weight: 400; text-align: left;
   }
+  .group-button:hover:not(:disabled) { background: var(--control); color: var(--text); }
+  .group-button.on, .group-button.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 550; }
+  .group-button.on :global(svg) { color: var(--accent); }
+  .group-button .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group-button .count { margin-left: auto; color: var(--muted); font-size: 11px; flex: none; font-variant-numeric: tabular-nums; }
+  .nav-bottom { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
 
-  nav { display: flex; flex-direction: column; gap: 6px; }
-  .nav {
-    justify-content: flex-start; gap: 12px; height: 40px; padding: 0 12px; border-color: transparent;
-    background: transparent; color: var(--muted); font-weight: 600; box-shadow: none;
+  main { min-width: 0; min-height: 0; overflow: hidden; }
+  .page { height: 100%; overflow: hidden; }
+  .page[hidden] { display: none; }
+
+  .statusbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-height: 30px; padding: 6px 13px;
+    background: var(--side); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px;
   }
-  .nav:hover:not(:disabled) { background: #222224; color: var(--text); }
-  .nav.on, .nav.on:hover:not(:disabled) { background: var(--raised); border-color: #000; color: #fff; box-shadow: var(--bevel); }
-  .nav.on :global(svg) { color: var(--accent-text); }
-  .count { margin-left: auto; font-family: var(--font-mono); font-size: 12px; color: var(--accent-text); }
+  .status { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .status :global(svg) { color: var(--accent); }
 
-  .activity { display: flex; flex-direction: column; gap: 8px; }
-  .activity .label { padding: 0 12px; }
-  .act {
-    height: auto; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px;
-    background: var(--surface); text-align: left; font-weight: 400;
+  @media (max-width: 850px) {
+    .shell { grid-template-columns: 145px minmax(0, 1fr); }
+    .toolbar .search { max-width: 200px; }
+    .color-label { display: none; }
   }
-  .act .row { display: flex; justify-content: space-between; font-size: 13px; }
-  .act .pct { color: var(--accent-text); font-family: var(--font-mono); font-size: 12px; }
-  .act .sub { font-size: 12px; color: var(--muted); }
-
-  .foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
-  .who { height: auto; justify-content: flex-start; gap: 10px; padding: 8px; text-align: left; font-weight: 400; }
-  .noacc { width: 34px; height: 34px; display: grid; place-items: center; background: var(--slot); box-shadow: var(--sunken); color: var(--accent-text); }
-  .who-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .who-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .kind { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-  .kind.ms { color: var(--ok); }
-  .dot { width: 6px; height: 6px; background: currentColor; }
-  .ver { font-size: 11px; color: var(--faint); padding: 0 12px; }
-
-  main { flex: 1; min-width: 0; overflow: hidden; background: var(--dither); }
-  .view { height: 100%; }
-  .view[hidden] { display: none; }
 </style>

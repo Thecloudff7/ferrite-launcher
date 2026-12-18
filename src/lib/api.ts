@@ -60,6 +60,7 @@ export type Instance = {
   custom?: { loader: string | null; loader_version: string | null } | null;
   created_at: number;
   last_played: number | null;
+  favorite?: boolean;
 };
 
 export type Stage = "version" | "libraries" | "natives" | "assets" | "java" | "loader";
@@ -76,8 +77,10 @@ export const instancesApi = {
   create: (name: string, version: string, loader: LoaderKind | null, group: string | null, loaderVersion: string | null = null) =>
     invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion, group }),
   remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),
-  update: (id: string, patch: { name?: string; group?: string; settings?: InstanceSettings }) =>
+  update: (id: string, patch: { name?: string; group?: string; settings?: InstanceSettings; favorite?: boolean }) =>
     invoke<Instance[]>("update_instance", { id, ...patch }),
+  getDefaults: () => invoke<InstanceSettings>("get_defaults"),
+  setDefaults: (settings: InstanceSettings) => invoke<InstanceSettings>("set_defaults", { settings }),
   renameGroup: (from: string, to: string) => invoke<Instance[]>("rename_group", { from, to }),
   copy: (id: string, name: string) => invoke<Instance[]>("copy_instance", { id, name }),
   openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
