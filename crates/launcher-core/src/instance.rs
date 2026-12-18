@@ -29,10 +29,25 @@ pub struct Instance {
     pub loader: Option<LoaderSpec>,
     #[serde(default)]
     pub settings: InstanceSettings,
+    /// Instancia importada de Prism/MultiMC con un perfil propio (`profile.json`)
+    /// en vez de versión + loader. `None` en las normales.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<CustomProfile>,
     /// Segundos UNIX.
     pub created_at: u64,
     #[serde(default)]
     pub last_played: Option<u64>,
+    /// Marcada como favorita en la biblioteca.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub favorite: bool,
+}
+
+/// Lo que se muestra de una instancia con perfil propio.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CustomProfile {
+    /// "Forge", "Fabric"... si el perfil incluye un loader conocido.
+    pub loader: Option<String>,
+    pub loader_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -86,8 +101,32 @@ impl InstanceManager {
         self.root.join(id)
     }
 
+    /// Perfil de lanzamiento de las instancias importadas de Prism/MultiMC.
+    pub fn profile_path(&self, id: &str) -> PathBuf {
+        self.dir(id).join("profile.json")
+    }
+
     pub fn game_dir(&self, id: &str) -> PathBuf {
         self.dir(id).join(".minecraft")
+    }
+
+    fn defaults_path(&self) -> PathBuf {
+        self.root.join("defaults.json")
+    }
+
+    /// Ajustes con los que nacen las instancias nuevas (los de Ajustes del launcher).
+    pub async fn defaults(&self) -> InstanceSettings {
+        match tokio::fs::read(self.defaults_path()).await {
+            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+            Err(_) => InstanceSettings::default(),
+        }
+    }
+
+    pub async fn set_defaults(&self, settings: &InstanceSettings) -> Result<()> {
+        settings.validate()?;
+        tokio::fs::create_dir_all(&self.root).await?;
+        crate::download::write_atomic(&self.defaults_path(), &serde_json::to_vec_pretty(settings)?)
+            .await
     }
 
     pub async fn list(&self) -> Result<Vec<Instance>> {
@@ -140,9 +179,11 @@ impl InstanceManager {
             group: clean_group(group),
             version: version.to_owned(),
             loader,
-            settings: InstanceSettings::default(),
+            settings: self.defaults().await,
+            custom: None,
             created_at: crate::auth::now_secs(),
             last_played: None,
+            favorite: false,
         };
         tokio::fs::create_dir_all(self.game_dir(&inst.id)).await?;
         self.save(&inst).await?;
@@ -165,6 +206,9 @@ impl InstanceManager {
         if let Some(settings) = patch.settings {
             settings.validate()?;
             inst.settings = settings;
+        }
+        if let Some(favorite) = patch.favorite {
+            inst.favorite = favorite;
         }
         self.save(&inst).await?;
         Ok(inst)
@@ -195,6 +239,7 @@ impl InstanceManager {
             name: new_name.trim().to_owned(),
             created_at: crate::auth::now_secs(),
             last_played: None,
+            favorite: false,
             ..src
         };
         self.save(&inst).await?;
@@ -230,6 +275,7 @@ pub struct InstancePatch {
     pub name: Option<String>,
     pub group: Option<Option<String>>,
     pub settings: Option<InstanceSettings>,
+    pub favorite: Option<bool>,
 }
 
 fn clean_group(group: Option<String>) -> Option<String> {
@@ -329,7 +375,15 @@ mod tests {
             ..Default::default()
         };
         let a = mgr.update(&a.id, patch).await.unwrap();
-        assert_eq!((a.name.as_str(), a.group), ("A2", None));
+        assert_eq!((a.name.as_str(), a.group.clone()), ("A2", None));
+        assert!(!a.favorite);
+
+        let fav = InstancePatch {
+            favorite: Some(true),
+            ..Default::default()
+        };
+        assert!(mgr.update(&a.id, fav).await.unwrap().favorite);
+        assert!(mgr.get(&a.id).await.unwrap().favorite);
 
         let bad = InstanceSettings {
             min_memory_mb: 8000,
@@ -345,6 +399,24 @@ mod tests {
             )
             .await
             .is_err()
+        );
+
+        let defaults = InstanceSettings {
+            max_memory_mb: 8192,
+            ..Default::default()
+        };
+        mgr.set_defaults(&defaults).await.unwrap();
+        let d = mgr
+            .create("Con defaults", "1.21.1", None, None)
+            .await
+            .unwrap();
+        assert_eq!(d.settings.max_memory_mb, 8192);
+        assert!(
+            mgr.list()
+                .await
+                .unwrap()
+                .iter()
+                .all(|i| i.id != "defaults.json")
         );
 
         let c = mgr.copy(&a.id, "Copia").await.unwrap();

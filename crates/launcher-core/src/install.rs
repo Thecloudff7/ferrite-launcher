@@ -176,12 +176,97 @@ impl Installer<'_> {
             }
         };
 
+        // Forge/NeoForge cargan su propio cliente parcheado: el jar vanilla
+        // en el classpath chocaría con él ("Modules ... export package").
+        let include_client = !loader.is_some_and(|l| l.kind.uses_installer());
+        self.finish(
+            version,
+            version_id,
+            java,
+            client_jar,
+            include_client,
+            game_dir,
+            &progress,
+        )
+        .await
+    }
+
+    /// Prepara una instancia importada de Prism/MultiMC a partir de su perfil ya combinado.
+    /// `natives_key` separa sus nativos de los de la versión vanilla (pueden ser otros, p. ej. LWJGL 3).
+    pub async fn install_profile(
+        &self,
+        profile: VersionInfo,
+        natives_key: &str,
+        game_dir: &Path,
+        java_override: Option<&Path>,
+        progress: ProgressFn<'_>,
+    ) -> Result<Prepared> {
+        let report = |stage| move |done, total| progress(Progress { stage, done, total });
+
+        report(Stage::Version)(0, 1);
+        let client = profile
+            .downloads
+            .client
+            .clone()
+            .ok_or_else(|| Error::Other("el perfil no indica el jar del juego".into()))?;
+        let client_jar = self
+            .versions_dir()
+            .join(&profile.id)
+            .join(format!("{}.jar", profile.id));
+        download::download_one(
+            self.http,
+            &Download::new(&client.url, &client_jar)
+                .sha1(&client.sha1)
+                .size(client.size),
+        )
+        .await?;
+        report(Stage::Version)(1, 1);
+
+        let java = match java_override {
+            Some(p) => p.to_path_buf(),
+            None => {
+                java::ensure_runtime(
+                    self.http,
+                    &self.java_dir(),
+                    profile.java_component(),
+                    self.env,
+                    &report(Stage::Java),
+                )
+                .await?
+            }
+        };
+        self.finish(
+            profile,
+            natives_key,
+            java,
+            client_jar,
+            true,
+            game_dir,
+            &progress,
+        )
+        .await
+    }
+
+    /// Pasos comunes: librerías, nativos y assets.
+    #[allow(clippy::too_many_arguments)]
+    async fn finish(
+        &self,
+        version: VersionInfo,
+        natives_key: &str,
+        java: PathBuf,
+        client_jar: PathBuf,
+        include_client: bool,
+        game_dir: &Path,
+        progress: &ProgressFn<'_>,
+    ) -> Result<Prepared> {
+        let report = |stage| move |done, total| progress(Progress { stage, done, total });
+
         // 4. Librerías
         let plan = self.plan_libraries(&version.libraries);
         download::download_all(self.http, plan.downloads, &report(Stage::Libraries)).await?;
 
         // 5. Nativos
-        let natives_dir = self.paths.shared_dir().join("natives").join(version_id);
+        let natives_dir = self.paths.shared_dir().join("natives").join(natives_key);
         report(Stage::Natives)(0, 1);
         let natives = plan.natives.clone();
         let target = natives_dir.clone();
@@ -196,9 +281,7 @@ impl Installer<'_> {
             .await?;
 
         let mut classpath = plan.classpath;
-        // Forge/NeoForge cargan su propio cliente parcheado: el jar vanilla
-        // en el classpath chocaría con él ("Modules ... export package").
-        if !loader.is_some_and(|l| l.kind.uses_installer()) {
+        if include_client {
             classpath.push(client_jar.clone());
         }
         Ok(Prepared {

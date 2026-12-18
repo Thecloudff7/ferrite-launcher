@@ -1,315 +1,262 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
-  import { listen } from "@tauri-apps/api/event";
-  import InstanceEditor from "$lib/InstanceEditor.svelte";
-  import {
-    instancesApi as api,
-    type GameExit,
-    type LoaderKind,
-    loaderLabel,
-    type GameLog,
-    type Instance,
-    type LaunchProgress,
-    type Stage,
-    type VersionSummary,
-  } from "$lib/api";
+  import PixelIcon from "$lib/PixelIcon.svelte";
+  import Icon from "$lib/Icon.svelte";
+  import { percent, STAGES } from "$lib/stages";
+  import { ago, gb, instLoader } from "$lib/format";
+  import { instancesApi as api, type Instance } from "$lib/api";
+  import { lib, ALL, FAVORITES, NO_GROUP } from "$lib/library.svelte";
 
-  let { hasAccount, refreshKey = 0 }: { hasAccount: boolean; refreshKey?: number } = $props();
+  let {
+    hasAccount,
+    onedit,
+    oncreate,
+    onaccounts,
+  }: {
+    hasAccount: boolean;
+    onedit: (inst: Instance) => void;
+    oncreate: () => void;
+    onaccounts: () => void;
+  } = $props();
 
-  const NO_GROUP = "Sin grupo";
-  const STAGES: Record<Stage, string> = {
-    version: "Descargando el juego",
-    libraries: "Descargando librerías",
-    natives: "Preparando nativos",
-    assets: "Descargando assets",
-    java: "Descargando Java",
-    loader: "Instalando el loader",
-  };
-  const MAX_LOG_LINES = 2000;
-
-  let instances = $state<Instance[]>([]);
-  let versions = $state<VersionSummary[]>([]);
-  let showSnapshots = $state(false);
-  let error = $state("");
-
-  // Formulario de nueva instancia
-  let creating = $state(false);
-  let newName = $state("");
-  let newVersion = $state("");
-  let newGroup = $state("");
-  let newLoader = $state<LoaderKind | "">("");
-
-  // Estado de lanzamiento por instancia
-  let progress = $state<Record<string, LaunchProgress>>({});
-  let running = $state<Record<string, boolean>>({});
-  let logs = $state<Record<string, string[]>>({});
-  let selected = $state<string | null>(null);
-  let logBox = $state<HTMLPreElement>();
-
-  const groups = $derived.by(() => {
-    const map = new Map<string, Instance[]>();
-    for (const inst of instances) {
-      const g = inst.group ?? NO_GROUP;
-      map.set(g, [...(map.get(g) ?? []), inst]);
-    }
-    // Grupos con nombre primero, en orden alfabético; "Sin grupo" al final
-    return [...map.entries()].sort(([a], [b]) =>
-      a === NO_GROUP ? 1 : b === NO_GROUP ? -1 : a.localeCompare(b),
-    );
-  });
-  // Edición y grupos
-  let editing = $state<string | null>(null);
-  let renaming = $state<string | null>(null);
+  type SortKey = "name" | "version" | "loader" | "group";
+  let sort = $state<SortKey | null>(null);
+  let descending = $state(false);
+  let renaming = $state(false);
   let renameTo = $state("");
-  let collapsed = $state<Record<string, boolean>>(
-    JSON.parse(localStorage.getItem("collapsedGroups") ?? "{}"),
-  );
-  $effect(() => localStorage.setItem("collapsedGroups", JSON.stringify(collapsed)));
 
-  async function saveGroupName(from: string) {
-    await guard(async () => {
-      instances = await api.renameGroup(from, renameTo);
-      renaming = null;
-    });
-  }
+  const title = $derived(lib.group === ALL ? "Mi biblioteca" : lib.group === FAVORITES ? "Favoritas" : lib.group);
+  const isRealGroup = $derived(lib.group !== ALL && lib.group !== FAVORITES && lib.group !== NO_GROUP);
 
-  const groupNames = $derived(groups.map(([g]) => g).filter((g) => g !== NO_GROUP));
+  const sections = $derived.by(() => {
+    const list = lib.visible;
+    if (lib.group !== ALL) return [[title, list] as const];
+    return lib.sidebarGroups
+      .map((g) => [g, list.filter((i) => (i.group ?? NO_GROUP) === g)] as const)
+      .filter(([, items]) => items.length);
+  });
 
-  async function guard(task: () => Promise<void>) {
-    error = "";
-    try {
-      await task();
-    } catch (e) {
-      error = String(e);
+  const sortValue = (i: Instance, k: SortKey) =>
+    k === "name" ? i.name : k === "version" ? i.version : k === "loader" ? instLoader(i).name : (i.group ?? NO_GROUP);
+  const rows = $derived.by(() => {
+    const list = [...lib.visible];
+    if (sort) {
+      const k = sort;
+      list.sort((a, b) => sortValue(a, k).localeCompare(sortValue(b, k), "es", { numeric: true }) * (descending ? -1 : 1));
     }
+    return list;
+  });
+
+  function sortBy(k: SortKey) {
+    descending = sort === k ? !descending : false;
+    sort = k;
   }
 
-  async function loadVersions() {
-    await guard(async () => {
-      versions = await api.listVersions(showSnapshots);
-      if (!versions.some((v) => v.id === newVersion)) newVersion = versions[0]?.id ?? "";
-    });
-  }
-
-  async function create(ev: SubmitEvent) {
+  async function saveGroupName(ev: SubmitEvent) {
     ev.preventDefault();
-    await guard(async () => {
-      instances = await api.create(newName, newVersion, newLoader || null, newGroup || null);
-      newName = "";
-      creating = false;
+    const from = lib.group;
+    await lib.guard(async () => {
+      lib.instances = await api.renameGroup(from, renameTo);
+      lib.group = renameTo.trim() || ALL;
+      renaming = false;
     });
   }
 
-  // Borrado en dos clics (los diálogos nativos no van igual en todos los sistemas)
-  let confirmDelete = $state<string | null>(null);
-
-  async function remove(inst: Instance) {
-    if (confirmDelete !== inst.id) {
-      confirmDelete = inst.id;
-      setTimeout(() => confirmDelete === inst.id && (confirmDelete = null), 4000);
-      return;
-    }
-    confirmDelete = null;
-    await guard(async () => {
-      instances = await api.remove(inst.id);
-      if (selected === inst.id) selected = null;
-    });
-  }
-
-  async function play(inst: Instance) {
-    selected = inst.id;
-    logs[inst.id] = [];
-    running[inst.id] = true;
-    await guard(async () => {
-      try {
-        await api.launch(inst.id);
-      } catch (e) {
-        running[inst.id] = false;
-        throw e;
-      } finally {
-        delete progress[inst.id];
-      }
-    });
-  }
-
-  function pushLog(id: string, line: string) {
-    const list = logs[id] ?? (logs[id] = []);
-    list.push(line);
-    if (list.length > MAX_LOG_LINES) list.splice(0, list.length - MAX_LOG_LINES);
-    if (id === selected) tick().then(() => logBox?.scrollTo(0, logBox.scrollHeight));
-  }
-
-  // Recargar cuando otra pestaña (Modpacks) crea una instancia
-  $effect(() => {
-    refreshKey;
-    guard(async () => {
-      instances = await api.list();
-    });
-  });
-
-  onMount(() => {
-    loadVersions();
-
-    const unlisten = [
-      listen<LaunchProgress>("launch-progress", (e) => {
-        progress[e.payload.instance_id] = e.payload;
-      }),
-      listen<GameLog>("game-log", (e) => pushLog(e.payload.instance_id, e.payload.line)),
-      listen<GameExit>("game-exit", (e) => {
-        const { instance_id, code } = e.payload;
-        running[instance_id] = false;
-        pushLog(instance_id, `[launcher] El juego se cerró (código ${code ?? "?"})`);
-        api.list().then((l) => (instances = l));
-      }),
-    ];
-    return () => unlisten.forEach((p) => p.then((f) => f()));
-  });
-
-  function percent(p: LaunchProgress) {
-    return p.total ? Math.round((p.done / p.total) * 100) : 0;
-  }
+  const current = $derived(lib.selected);
+  const p = $derived(current ? lib.progress[current.id] : undefined);
+  const isRunning = $derived(current ? !!lib.running[current.id] : false);
 </script>
 
-<section class="card">
-  <div class="top">
-    <h2>Instancias</h2>
-    <button class="primary" onclick={() => (creating = !creating)}>
-      {creating ? "Cancelar" : "Nueva instancia"}
-    </button>
-  </div>
-
-  {#if creating}
-    <form class="new" onsubmit={create}>
-      <input placeholder="Nombre" bind:value={newName} required />
-      <select bind:value={newVersion} required>
-        {#each versions as v (v.id)}
-          <option value={v.id}>{v.id}{v.type === "snapshot" ? " (snapshot)" : ""}</option>
-        {/each}
-      </select>
-      <select bind:value={newLoader} title="Loader de mods">
-        <option value="">Vanilla</option>
-        <option value="fabric">Fabric</option>
-        <option value="quilt">Quilt</option>
-        <option value="forge">Forge</option>
-        <option value="neoforge">NeoForge</option>
-      </select>
-      <input placeholder="Grupo (opcional)" bind:value={newGroup} list="groups" />
-      <datalist id="groups">
-        {#each groupNames as g (g)}<option value={g}></option>{/each}
-      </datalist>
-      <label class="muted">
-        <input type="checkbox" bind:checked={showSnapshots} onchange={loadVersions} /> Snapshots
-      </label>
-      <button type="submit" class="primary" disabled={!newName.trim() || !newVersion}>Crear</button>
-    </form>
-  {/if}
-
-  {#if instances.length === 0 && !creating}
-    <p class="muted">No hay instancias. Crea una para empezar.</p>
-  {/if}
-
-  {#each groups as [group, list] (group)}
-    <div class="group">
-      {#if renaming === group}
-        <form class="rename" onsubmit={(e) => { e.preventDefault(); saveGroupName(group); }}>
-          <input bind:value={renameTo} placeholder="Vacío = desagrupar" />
-          <button type="submit" class="primary">OK</button>
-          <button type="button" onclick={() => (renaming = null)}>Cancelar</button>
+<div class="view">
+  <section class="library" aria-label="Biblioteca">
+    <div class="library-top">
+      {#if renaming}
+        <form class="rename" onsubmit={saveGroupName}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input bind:value={renameTo} placeholder="Vacío = desagrupar" aria-label="Nuevo nombre del grupo" autofocus />
+          <button type="submit" class="primary">Guardar</button>
+          <button type="button" onclick={() => (renaming = false)}>Cancelar</button>
         </form>
       {:else}
-        <button class="toggle" onclick={() => (collapsed[group] = !collapsed[group])}>
-          <span class="arrow">{collapsed[group] ? "▸" : "▾"}</span>
-          <h3>{group}</h3>
-          <small>{list.length}</small>
-        </button>
-        {#if group !== NO_GROUP}
-          <button class="small" onclick={() => { renaming = group; renameTo = group; }}>Renombrar</button>
-          <button class="small" onclick={() => guard(async () => { instances = await api.renameGroup(group, ""); })}>Desagrupar</button>
+        <h1>{title}</h1>
+        {#if isRealGroup}
+          <button class="ghost icon" aria-label="Renombrar grupo" title="Renombrar grupo" onclick={() => { renaming = true; renameTo = lib.group; }}><Icon name="edit" /></button>
         {/if}
       {/if}
+      <span class="grow"></span>
+      <div class="viewtools" role="group" aria-label="Vista">
+        <button class="ghost icon" class:on={lib.layout === "grid"} aria-pressed={lib.layout === "grid"} aria-label="Cuadrícula" onclick={() => lib.setLayout("grid")}><Icon name="grid" /></button>
+        <button class="ghost icon" class:on={lib.layout === "list"} aria-pressed={lib.layout === "list"} aria-label="Lista" onclick={() => lib.setLayout("list")}><Icon name="list" /></button>
+      </div>
     </div>
-    {#if !collapsed[group]}
-    <ul>
-      {#each list as inst (inst.id)}
-        {@const p = progress[inst.id]}
-        <li class:selected={selected === inst.id}>
-          <button class="info" onclick={() => (selected = inst.id)}>
-            <strong>{inst.name}</strong>
-            <small>Minecraft {inst.version} · {loaderLabel(inst.loader)}</small>
-          </button>
 
-          {#if p}
-            <div class="progress" title={`${p.done}/${p.total}`}>
-              <span>{STAGES[p.stage]} {percent(p)}%</span>
-              <div class="bar"><div style:width={`${percent(p)}%`}></div></div>
-            </div>
-          {/if}
+    {#if lib.error}<p class="message error" role="alert"><Icon name="alert" />{lib.error}</p>{/if}
 
-          <button
-            class="primary"
-            onclick={() => play(inst)}
-            disabled={running[inst.id] || !hasAccount}
-            title={hasAccount ? "" : "Añade una cuenta primero"}
-          >
-            {running[inst.id] ? (p ? "Preparando…" : "Jugando") : "Jugar"}
-          </button>
-          <button onclick={() => (editing = editing === inst.id ? null : inst.id)}>Editar</button>
-          <button onclick={() => guard(() => api.openFolder(inst.id))}>Carpeta</button>
-          <button class="danger" class:armed={confirmDelete === inst.id} onclick={() => remove(inst)} disabled={running[inst.id]}>
-            {confirmDelete === inst.id ? "¿Seguro?" : "Borrar"}
-          </button>
-        </li>
-        {#if editing === inst.id}
-          <InstanceEditor
-            instance={inst}
-            {groupNames}
-            onsaved={(l) => (instances = l)}
-            onclose={() => (editing = null)}
-          />
-        {/if}
+    {#if lib.instances.length === 0}
+      <div class="empty">
+        <p>Aún no hay instancias.</p>
+        <p>Crea una desde cero o importa un modpack.</p>
+        <button class="primary" onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
+      </div>
+    {:else if lib.visible.length === 0}
+      <p class="empty">No hay instancias que coincidan.</p>
+    {:else if lib.layout === "grid"}
+      {#each sections as [name, items] (name)}
+        <section class="collection">
+          <h2 class="collection-header">{name} <span>{items.length} {items.length === 1 ? "instancia" : "instancias"}</span></h2>
+          <div class="tiles">
+            {#each items as inst (inst.id)}
+              {@const busy = lib.progress[inst.id]}
+              <button
+                class="tile"
+                class:on={current?.id === inst.id}
+                aria-pressed={current?.id === inst.id}
+                title={inst.name}
+                onclick={() => (lib.selectedId = inst.id)}
+                ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
+              >
+                {#if inst.favorite}<span class="fav" aria-label="Favorita"><Icon name="star" size={12} /></span>{/if}
+                {#if lib.running[inst.id] && !busy}<span class="live" title="En juego"></span>{/if}
+                <PixelIcon seed={inst.id} size={54} radius={5} />
+                <span class="tile-name">{inst.name}</span>
+                {#if busy}
+                  <span class="bar mini"><div style:width={`${percent(busy)}%`}></div></span>
+                {:else}
+                  <span class="version">{inst.version}</span>
+                {/if}
+              </button>
+            {/each}
+          </div>
+        </section>
       {/each}
-    </ul>
+    {:else}
+      <div class="list-table">
+        <div class="list-header">
+          {#each [["name", "Instancia"], ["version", "Versión"], ["loader", "Loader"], ["group", "Grupo"]] as [k, label] (k)}
+            <button aria-label={`Ordenar por ${label.toLowerCase()}`} onclick={() => sortBy(k as SortKey)}>
+              {label}{#if sort === k}<Icon name={descending ? "chevron-down" : "chevron-up"} size={12} />{/if}
+            </button>
+          {/each}
+        </div>
+        {#each rows as inst (inst.id)}
+          <button
+            class="list-row"
+            class:on={current?.id === inst.id}
+            aria-pressed={current?.id === inst.id}
+            onclick={() => (lib.selectedId = inst.id)}
+            ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
+          >
+            <span class="row-name">
+              <PixelIcon seed={inst.id} size={29} radius={3} />
+              <span>{inst.name}</span>
+              {#if inst.favorite}<span class="fav-inline"><Icon name="star" size={12} /></span>{/if}
+            </span>
+            <span class="col">{inst.version}</span>
+            <span class="col">{instLoader(inst).name}</span>
+            <span class="col">{inst.group ?? NO_GROUP}</span>
+          </button>
+        {/each}
+      </div>
     {/if}
-  {/each}
-
-  {#if error}
-    <p class="error">{error}</p>
-  {/if}
-</section>
-
-{#if selected && logs[selected]?.length}
-  <section class="card log">
-    <h2>Log de {instances.find((i) => i.id === selected)?.name}</h2>
-    <pre bind:this={logBox}>{logs[selected].join("\n")}</pre>
   </section>
-{/if}
+
+  {#if current}
+    <div class="launchstrip">
+      <PixelIcon seed={current.id} size={46} radius={5} />
+      <div class="selected-info">
+        <h2>{current.name}</h2>
+        {#if p}
+          <span class="secondary">{STAGES[p.stage]} · {percent(p)}%</span>
+          <span class="bar"><div style:width={`${percent(p)}%`}></div></span>
+        {:else}
+          <span class="secondary">
+            Minecraft {current.version} · {instLoader(current).full} · {gb(current.settings.max_memory_mb)} · {isRunning ? "En juego" : `Jugada: ${ago(current.last_played).toLowerCase()}`}
+          </span>
+        {/if}
+      </div>
+      {#if !hasAccount}
+        <button class="ghost" onclick={onaccounts}><Icon name="user" />Añadir cuenta</button>
+      {/if}
+      <button
+        class="icon"
+        class:active={current.favorite}
+        aria-pressed={!!current.favorite}
+        aria-label={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
+        title={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
+        onclick={() => lib.toggleFavorite(current)}
+      ><Icon name="star" /></button>
+      <button onclick={() => onedit(current)}><Icon name="edit" />Editar</button>
+      <button
+        class="primary play"
+        onclick={() => lib.play(current)}
+        disabled={isRunning || !hasAccount}
+        title={hasAccount ? "" : "Añade una cuenta primero"}
+      >
+        {#if isRunning}<Icon name="spinner" />{p ? "Preparando…" : "En juego"}{:else}<Icon name="play" />Jugar{/if}
+      </button>
+    </div>
+  {/if}
+</div>
 
 <style>
-  .top { display: flex; justify-content: space-between; align-items: center; }
-  .top h2 { margin: 0; }
-  .new { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; }
-  ul { list-style: none; padding: 0; margin: 0; }
-  li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; }
-  li.selected { background: #252a34; }
-  .info {
-    flex: 1; display: flex; flex-direction: column; align-items: flex-start;
-    background: transparent; padding: 4px 0; text-align: left;
+  .view { height: 100%; display: flex; flex-direction: column; min-width: 0; }
+  .library { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 19px 21px 16px; }
+  .library-top { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; }
+  .grow { flex: 1; }
+  .viewtools { display: flex; gap: 4px; }
+  .viewtools .on { background: var(--control); border-color: var(--line); color: var(--text); }
+  .rename { display: flex; gap: 7px; flex: 1; max-width: 460px; }
+  .rename input { flex: 1; }
+
+  .collection { padding: 11px 0 16px; border-top: 1px solid var(--line); min-width: 0; }
+  .collection:first-of-type { border-top: 0; padding-top: 5px; }
+  .collection-header { display: flex; align-items: baseline; gap: 9px; padding: 0 4px 11px; font-size: 13px; font-weight: 550; letter-spacing: 0; }
+  .collection-header span { color: var(--muted); font-size: 11px; font-weight: 400; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 7px; align-items: stretch; }
+  .tile {
+    position: relative; flex-direction: column; justify-content: flex-start; gap: 6px; min-width: 0; min-height: 108px;
+    padding: 11px 7px 9px; background: transparent; border-color: transparent; text-align: center; white-space: normal; font-weight: 400;
   }
-  .info:hover:not(:disabled) { background: transparent; }
-  .progress { width: 220px; font-size: 0.8rem; color: #8a8f99; }
-  .bar { height: 6px; background: #12141a; border-radius: 3px; overflow: hidden; margin-top: 4px; }
-  .bar div { height: 100%; background: #3c8d3c; transition: width 0.2s; }
-  .armed { background: #8d3c3c; }
-  .group { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
-  .toggle { display: flex; align-items: center; gap: 8px; background: transparent; padding: 4px 0; flex: 1; text-align: left; }
-  .toggle:hover:not(:disabled) { background: transparent; }
-  .toggle h3 { margin: 0; }
-  .arrow { width: 12px; color: #8a8f99; }
-  .small { font-size: 0.75rem; padding: 4px 8px; background: transparent; color: #8a8f99; }
-  .rename { display: flex; gap: 8px; flex: 1; }
-  .log { margin-top: 16px; }
-  pre {
-    max-height: 300px; overflow: auto; margin: 0; padding: 12px;
-    background: #12141a; border-radius: 6px; font-size: 0.75rem; white-space: pre-wrap;
+  .tile:hover:not(:disabled) { background: var(--surface); border-color: var(--line); }
+  .tile.on, .tile.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
+  .tile-name {
+    font-size: 12px; font-weight: 500; line-height: 1.25; max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
   }
+  .version { color: var(--muted); font-size: 11px; line-height: 1.2; }
+  .fav { position: absolute; right: 7px; top: 7px; color: var(--accent); display: grid; }
+  .fav :global(svg), .fav-inline :global(svg), .active :global(svg) { fill: currentColor; }
+  .fav-inline { color: var(--accent); display: grid; }
+  .live { position: absolute; left: 8px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .bar.mini { width: 70%; height: 4px; margin-top: 4px; }
+
+  .list-table { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; min-width: 0; }
+  .list-header, .list-row {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(75px, 0.8fr) minmax(80px, 0.9fr) minmax(70px, 0.8fr);
+    align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 9px 12px; text-align: left; font-size: 12px;
+  }
+  .list-header { background: var(--surface); border-bottom: 1px solid var(--line); }
+  .list-header button {
+    justify-content: flex-start; gap: 5px; min-height: 0; padding: 0; border: 0; background: transparent;
+    color: var(--muted); font-size: 11px; font-weight: 500;
+  }
+  .list-header button:hover:not(:disabled) { background: transparent; color: var(--text); }
+  .list-row { min-height: 43px; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; }
+  .list-row:last-child { border-bottom: 0; }
+  .list-row:hover:not(:disabled) { background: var(--surface); }
+  .list-row.on, .list-row.on:hover:not(:disabled) { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
+  .row-name { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 500; }
+  .row-name > span:not(.fav-inline) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .launchstrip {
+    display: flex; align-items: center; gap: 13px; padding: 14px 19px; flex: none; min-width: 0;
+    background: var(--surface); border-top: 1px solid var(--line);
+  }
+  .selected-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .selected-info h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .selected-info .secondary { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .selected-info .bar { max-width: 320px; }
+  .play { min-width: 106px; min-height: 37px; padding: 8px 15px; }
+
+  .message { display: flex; align-items: center; gap: 8px; font-size: 12px; overflow-wrap: anywhere; }
 </style>

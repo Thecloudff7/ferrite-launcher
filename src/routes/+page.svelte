@@ -1,46 +1,264 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { getVersion } from "@tauri-apps/api/app";
   import Accounts from "$lib/Accounts.svelte";
   import Instances from "$lib/Instances.svelte";
   import Modpacks from "$lib/Modpacks.svelte";
-  import type { AccountsView } from "$lib/api";
+  import Console from "$lib/Console.svelte";
+  import Settings from "$lib/Settings.svelte";
+  import NewInstance from "$lib/NewInstance.svelte";
+  import InstanceEditor from "$lib/InstanceEditor.svelte";
+  import Icon from "$lib/Icon.svelte";
+  import Avatar from "$lib/Avatar.svelte";
+  import type { AccountsView, Instance } from "$lib/api";
+  import { lib, ALL, FAVORITES } from "$lib/library.svelte";
+  import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  let tab = $state<"instances" | "modpacks" | "accounts">("instances");
-  let refreshKey = $state(0);
+  type Page = "library" | "modpacks" | "console" | "settings" | "accounts";
+  let page = $state<Page>("library");
   let accounts = $state<AccountsView | null>(null);
+  let version = $state("");
+  let creating = $state(false);
+  let editing = $state<Instance | null>(null);
+  let theme = $state<ThemeId>(savedTheme());
+  let paletteOpen = $state(false);
+  let searchBox = $state<HTMLInputElement>();
+
   const active = $derived(accounts?.accounts.find((a) => a.active));
+  const current = $derived(lib.selected);
+  const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
+  const act = $derived(lib.activity);
+
+  const NAV: [Page, string][] = [
+    ["library", "Biblioteca"],
+    ["modpacks", "Modpacks"],
+    ["console", "Consola"],
+    ["settings", "Ajustes"],
+  ];
+
+  $effect(() => applyTheme(theme));
+
+  onMount(() => {
+    getVersion().then((v) => (version = v)).catch(() => {});
+    lib.refresh();
+    return lib.listen();
+  });
+
+  // Al lanzar, la consola pasa al frente
+  $effect(() => {
+    if (lib.launches) page = "console";
+  });
+
+  function goGroup(g: string) {
+    lib.group = g;
+    page = "library";
+  }
+
+  function onkey(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      page = "library";
+      searchBox?.focus();
+    } else if (e.key === "Escape" && paletteOpen) {
+      paletteOpen = false;
+    }
+  }
 </script>
 
-<main>
-  <header>
-    <h1>Rust Launcher</h1>
-    <nav>
-      <button class:on={tab === "instances"} onclick={() => (tab = "instances")}>Instancias</button>
-      <button class:on={tab === "modpacks"} onclick={() => (tab = "modpacks")}>Modpacks</button>
-      <button class:on={tab === "accounts"} onclick={() => (tab = "accounts")}>Cuentas</button>
+<svelte:window onkeydown={onkey} onclick={() => (paletteOpen = false)} />
+
+<div class="app">
+  <header class="titlebar">
+    <div class="brand"><span class="brand-mark"><Icon name="blocks" size={18} stroke={2.2} /></span>Nexus</div>
+    <span class="sep"></span>
+    <nav class="mainnav" aria-label="Navegación principal">
+      {#each NAV as [id, label] (id)}
+        <button class:on={page === id} aria-current={page === id ? "page" : undefined} onclick={() => (page = id)}>
+          {label}
+          {#if id === "console" && act}<span class="pulse" title={act.label}></span>{/if}
+        </button>
+      {/each}
     </nav>
-    <button class="who" onclick={() => (tab = "accounts")}>
-      {active ? `Jugando como ${active.username}` : "Añadir cuenta"}
+    <span class="grow"></span>
+    <div class="color-control">
+      <button
+        class="ghost"
+        aria-expanded={paletteOpen}
+        aria-haspopup="menu"
+        aria-label="Cambiar color de acento"
+        onclick={(e) => { e.stopPropagation(); paletteOpen = !paletteOpen; }}
+      >
+        <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
+      </button>
+      {#if paletteOpen}
+        <div class="palette-menu" role="menu" aria-label="Color de acento">
+          {#each THEMES as t (t.id)}
+            <button role="menuitemradio" aria-checked={t.id === theme} class:on={t.id === theme} onclick={() => { theme = t.id; paletteOpen = false; }}>
+              <span class="swatch" style:background={t.color}></span>{t.name}<span class="grow"></span>{#if t.id === theme}<Icon name="check" size={14} />{/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+    <span class="sep"></span>
+    <button class="ghost profile" class:on={page === "accounts"} onclick={() => (page = "accounts")}>
+      {#if active}
+        <Avatar uuid={active.uuid} size={24} />
+        <span class="profile-label">{active.username}</span>
+      {:else}
+        <span class="avatar"><Icon name="user" size={14} /></span>
+        <span class="profile-label">Añadir cuenta</span>
+      {/if}
     </button>
   </header>
 
-  <!-- Ambos montados para que los eventos del juego no se pierdan al cambiar de pestaña -->
-  <div hidden={tab !== "instances"}>
-    <Instances hasAccount={!!active} {refreshKey} />
+  <div class="toolbar">
+    <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
+    <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
+    <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
+    <button onclick={() => current && lib.openFolder(current)} disabled={!current}><Icon name="folder-open" />Carpeta</button>
+    <span class="grow"></span>
+    <label class="search">
+      <Icon name="search" />
+      <span class="sr-only">Buscar instancias</span>
+      <input bind:this={searchBox} bind:value={lib.query} oninput={() => (page = "library")} placeholder="Buscar instancias" />
+      <kbd>Ctrl K</kbd>
+    </label>
   </div>
-  <div hidden={tab !== "modpacks"}>
-    <Modpacks oninstalled={() => refreshKey++} />
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="Grupos">
+      {@render groupButton(ALL, "Todas las instancias", "grid")}
+      {@render groupButton(FAVORITES, "Favoritas", "star")}
+      <div class="nav-label">Grupos</div>
+      {#each lib.sidebarGroups as g (g)}
+        {@render groupButton(g, g, "folder")}
+      {/each}
+      <div class="nav-bottom">
+        <button class="group-button" class:on={page === "settings"} onclick={() => (page = "settings")}>
+          <Icon name="settings" /><span class="label">Ajustes</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
+    <main>
+      <div class="page" hidden={page !== "library"}>
+        <Instances
+          hasAccount={!!active}
+          onedit={(i) => (editing = i)}
+          oncreate={() => (creating = true)}
+          onaccounts={() => (page = "accounts")}
+        />
+      </div>
+      <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
+      <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
+      <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
+      <div class="page" hidden={page !== "accounts"}><Accounts onchange={(v) => (accounts = v)} /></div>
+    </main>
   </div>
-  <div hidden={tab !== "accounts"}>
-    <Accounts onchange={(v) => (accounts = v)} />
-  </div>
-</main>
+
+  <footer class="statusbar">
+    <span class="status">
+      {#if act}
+        <Icon name="spinner" size={13} /><span aria-live="polite">{act.name}: {act.label}{act.pct !== null ? ` · ${act.pct}%` : ""}</span>
+      {:else}
+        <Icon name="check-circle" size={13} /><span aria-live="polite">{lib.status}</span>
+      {/if}
+    </span>
+    <span>{lib.instances.length} {lib.instances.length === 1 ? "instancia" : "instancias"}{version ? ` · v${version}` : ""}</span>
+  </footer>
+</div>
+
+{#snippet groupButton(id: string, label: string, icon: "grid" | "star" | "folder")}
+  <button class="group-button" class:on={page === "library" && lib.group === id} onclick={() => goGroup(id)}>
+    <Icon name={icon} /><span class="label">{label}</span><span class="count">{lib.count(id)}</span>
+  </button>
+{/snippet}
+
+{#if creating}
+  <NewInstance groupNames={lib.groupNames} oncreated={(l) => { lib.adopt(l); lib.status = "Instancia creada"; page = "library"; }} onclose={() => (creating = false)} />
+{/if}
+
+{#if editing}
+  {@const inst = editing}
+  <InstanceEditor
+    instance={inst}
+    groupNames={lib.groupNames}
+    onsaved={(l) => { lib.instances = l; lib.status = "Instancia actualizada"; }}
+    ondelete={() => { editing = null; lib.remove(inst); }}
+    onclose={() => (editing = null)}
+  />
+{/if}
 
 <style>
-  main { max-width: 900px; margin: 0 auto; padding: 24px; }
-  header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-  h1 { margin: 0; font-size: 1.5rem; }
-  nav { display: flex; gap: 4px; flex: 1; }
-  nav button { background: transparent; }
-  nav button.on { background: #2b303b; }
-  .who { color: #8fd18f; background: transparent; }
+  .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .grow { flex: 1; min-width: 0; }
+
+  .titlebar {
+    display: flex; align-items: center; gap: 10px; height: 48px; flex: none; padding: 0 16px;
+    background: var(--side); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: -0.55px; white-space: nowrap; }
+  .mainnav { display: flex; align-items: center; gap: 4px; }
+  .mainnav button { position: relative; min-height: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; }
+  .mainnav button:hover:not(:disabled) { background: var(--control); color: var(--text); }
+  .mainnav button.on { background: var(--control); color: var(--text); font-weight: 550; }
+  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  .color-control { position: relative; }
+  .palette-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); flex: none; }
+  .palette-menu {
+    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 170px; padding: 5px;
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+  }
+  .palette-menu button { justify-content: flex-start; gap: 8px; padding: 9px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; }
+  .palette-menu button:hover:not(:disabled), .palette-menu button.on { background: var(--selected); }
+  .swatch { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+  .profile { gap: 7px; padding: 4px 8px; font-size: 11px; font-weight: 400; }
+  .profile.on { background: var(--control); color: var(--text); }
+  .profile :global(.tile), .avatar { border-radius: 4px; }
+  .avatar { width: 24px; height: 24px; display: grid; place-items: center; background: var(--control); border: 1px solid var(--line); }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: none; padding: 10px 15px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .toolbar .search { flex: 1; max-width: 260px; }
+  kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+
+  .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); }
+  .sidebar {
+    min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 13px 8px; overflow-y: auto;
+    background: var(--side); border-right: 1px solid var(--line);
+  }
+  .nav-label { color: var(--muted); padding: 12px 9px 5px; font-size: 11px; font-weight: 550; }
+  .group-button {
+    justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 9px 8px; border: 0; border-radius: 4px;
+    background: transparent; color: var(--muted); font-weight: 400; text-align: left;
+  }
+  .group-button:hover:not(:disabled) { background: var(--control); color: var(--text); }
+  .group-button.on, .group-button.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 550; }
+  .group-button.on :global(svg) { color: var(--accent); }
+  .group-button .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group-button .count { margin-left: auto; color: var(--muted); font-size: 11px; flex: none; font-variant-numeric: tabular-nums; }
+  .nav-bottom { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
+
+  main { min-width: 0; min-height: 0; overflow: hidden; }
+  .page { height: 100%; overflow: hidden; }
+  .page[hidden] { display: none; }
+
+  .statusbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-height: 30px; padding: 6px 13px;
+    background: var(--side); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px;
+  }
+  .status { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .status :global(svg) { color: var(--accent); }
+
+  @media (max-width: 850px) {
+    .shell { grid-template-columns: 145px minmax(0, 1fr); }
+    .toolbar .search { max-width: 200px; }
+    .color-label { display: none; }
+  }
 </style>

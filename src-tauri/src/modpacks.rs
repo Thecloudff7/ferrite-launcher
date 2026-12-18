@@ -3,7 +3,10 @@
 use launcher_core::curseforge::{self, BlockedFile, CfFile, CfMod, CurseForge};
 use launcher_core::instance::Instance;
 use launcher_core::modrinth::{self, ProjectVersion, SearchHit};
+use launcher_core::prism;
 use serde::Serialize;
+use std::io::Cursor;
+use std::path::PathBuf;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, State};
 
@@ -133,8 +136,8 @@ pub async fn curseforge_install(
     })
 }
 
-/// Importa un modpack del disco (`.mrpack` o `.zip` de CurseForge).
-/// El archivo llega como cuerpo binario de la llamada.
+/// Importa un modpack que llega como cuerpo binario de la llamada
+/// (`.mrpack`, `.zip` de CurseForge o exportación de Prism/MultiMC).
 #[tauri::command]
 pub async fn import_pack(
     app: AppHandle,
@@ -144,10 +147,63 @@ pub async fn import_pack(
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("se esperaba el archivo del modpack".into());
     };
+    import_bytes(&app, &state, bytes.clone()).await
+}
+
+/// Importa un modpack desde una ruta del disco. Los zips de Prism se leen sin
+/// cargarlos enteros en memoria (GT New Horizons pesa más de 700 MB).
+#[tauri::command]
+pub async fn import_pack_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+) -> CmdResult<PackResult> {
+    let open = || {
+        std::fs::File::open(&path).map_err(|e| format!("no se pudo abrir {}: {e}", path.display()))
+    };
+    if prism::is_prism_pack(open()?) {
+        let instance = prism::import(
+            &state.http,
+            &state.instances,
+            &state.paths,
+            open()?,
+            Some(DEFAULT_GROUP.to_owned()),
+            &progress(&app),
+        )
+        .await
+        .map_err(err)?;
+        return Ok(PackResult {
+            instance,
+            blocked: vec![],
+        });
+    }
+    let bytes = tokio::fs::read(&path)
+        .await
+        .map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?;
+    import_bytes(&app, &state, bytes).await
+}
+
+async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdResult<PackResult> {
     let group = Some(DEFAULT_GROUP.to_owned());
-    if curseforge::is_curseforge_pack(bytes) {
-        let report = cf(&state)?
-            .import(&state.instances, bytes, group, &progress(&app))
+    if prism::is_prism_pack(Cursor::new(&bytes)) {
+        let instance = prism::import(
+            &state.http,
+            &state.instances,
+            &state.paths,
+            Cursor::new(bytes),
+            group,
+            &progress(app),
+        )
+        .await
+        .map_err(err)?;
+        return Ok(PackResult {
+            instance,
+            blocked: vec![],
+        });
+    }
+    if curseforge::is_curseforge_pack(&bytes) {
+        let report = cf(state)?
+            .import(&state.instances, &bytes, group, &progress(app))
             .await
             .map_err(err)?;
         return Ok(PackResult {
@@ -155,7 +211,7 @@ pub async fn import_pack(
             blocked: report.blocked,
         });
     }
-    let instance = modrinth::import(&state.http, &state.instances, bytes, group, &progress(&app))
+    let instance = modrinth::import(&state.http, &state.instances, &bytes, group, &progress(app))
         .await
         .map_err(err)?;
     Ok(PackResult {

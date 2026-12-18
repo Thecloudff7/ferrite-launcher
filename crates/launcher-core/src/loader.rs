@@ -146,7 +146,7 @@ pub async fn profile(
 }
 
 /// Clave para detectar la misma librería en dos versiones: `grupo:artefacto[:clasificador]`.
-fn library_key(name: &str) -> String {
+pub(crate) fn library_key(name: &str) -> String {
     let parts: Vec<&str> = name.split(':').collect();
     match parts.as_slice() {
         [g, a, _v, c, ..] => format!("{g}:{a}:{c}"),
