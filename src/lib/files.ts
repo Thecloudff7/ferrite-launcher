@@ -6,6 +6,15 @@ const PACK_EXT = /\.(mrpack|zip)$/i;
 export const isPack = (path: string) => PACK_EXT.test(path);
 export const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+/** Nombre legible a partir del archivo: "GT_New_Horizons_2.9.3.zip" → "GT New Horizons 2.9.3". */
+export const packName = (path: string) =>
+  baseName(path)
+    .replace(PACK_EXT, "")
+    .replace(/[_+]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 70);
+
 /** Diálogo nativo para elegir un modpack. Devuelve la ruta o `null`. */
 export async function pickPack(): Promise<string | null> {
   const res = await open({
