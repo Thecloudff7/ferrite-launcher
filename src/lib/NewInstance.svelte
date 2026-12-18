@@ -5,7 +5,7 @@
   import PixelIcon from "$lib/PixelIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { compact } from "$lib/format";
-  import { baseName, isPack, onFileDrop, pickPack } from "$lib/files";
+  import { baseName, isPack, onFileDrop, packName, pickPack } from "$lib/files";
   import {
     instancesApi as api,
     modpacksApi as packs,
@@ -213,7 +213,7 @@
     pane === "custom"
       ? version
       : pane === "import"
-        ? ""
+        ? (file ? packName(file) : "")
         : (openHit?.title ?? ""),
   );
   const iconSeed = $derived(name || suggested || "nueva");
@@ -227,10 +227,11 @@
   );
   const submitLabel = $derived(pane === "custom" ? "Crear instancia" : pane === "import" ? "Importar" : "Instalar");
 
-  async function finishPack(task: () => Promise<PackResult>) {
+  async function finishPack(task: () => Promise<PackResult>, fallbackName?: string) {
     const res = await task();
     // El nombre y el grupo del diálogo mandan sobre los del modpack
-    const list = await api.update(res.instance.id, { name: name.trim() || res.instance.name, group: group.trim() });
+    const finalName = name.trim() || fallbackName || res.instance.name;
+    const list = await api.update(res.instance.id, { name: finalName, group: group.trim() });
     oncreated(list);
     if (res.blocked.length) blocked = { instanceId: res.instance.id, files: res.blocked };
     else onclose();
@@ -247,7 +248,8 @@
         oncreated(await api.create(name.trim() || version, version, loader || null, group.trim() || null, loader ? loaderVersion : null));
         onclose();
       } else if (pane === "import") {
-        await finishPack(() => packs.importPath(file!));
+        // Al importar, el nombre sale del archivo (el que se ve en el campo)
+        await finishPack(() => packs.importPath(file!), packName(file!));
       } else {
         await finishPack(packVersions!.find((v) => v.id === packVersion)!.install);
       }
