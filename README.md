@@ -55,3 +55,29 @@ También puedes incrustarlo al compilar exportando la misma variable antes de `p
 
 Las cuentas se guardan en `accounts.json` dentro de la carpeta de datos de la app
 (se muestra abajo en la interfaz). Mover los tokens al llavero del sistema está pendiente.
+
+## Cuenta del launcher (sincronizar instancias)
+
+En **Cuentas → Cuenta del launcher** se crea una cuenta con correo y contraseña que
+guarda la lista de instancias: nombre, grupo, versión, loader, modpack de origen
+(Modrinth o CurseForge, con id y versión) y RAM. En otro PC aparecen como
+"En la nube, no en este PC" y con **Instalar** se vuelven a descargar en la misma versión.
+No se suben mundos, mods ni tokens de Microsoft.
+
+El servidor es un proyecto gratuito de [Supabase](https://supabase.com):
+
+1. Crea un proyecto y, en **SQL Editor**, ejecuta [`supabase/schema.sql`](supabase/schema.sql).
+2. En **Project Settings → API Keys** copia la *Project URL* y la *publishable key*
+   (`sb_publishable_...`). Ninguna es secreta: la seguridad la ponen las políticas RLS.
+3. Opcional: en **Authentication → Sign In / Providers → Email** desactiva *Confirm email*
+   si no quieres que haya que pulsar un enlace del correo al crear la cuenta.
+4. Pásaselas al launcher:
+
+```sh
+MC_LAUNCHER_SUPABASE_URL=https://xxxx.supabase.co \
+MC_LAUNCHER_SUPABASE_KEY=sb_publishable_xxxx \
+pnpm tauri dev
+```
+
+Para los instaladores del CI, guárdalas como *variables* del repo (no secretos) con esos
+mismos nombres. La sesión se guarda en `cloud.json` en la carpeta de datos.

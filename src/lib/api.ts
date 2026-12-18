@@ -61,7 +61,14 @@ export type Instance = {
   created_at: number;
   last_played: number | null;
   favorite?: boolean;
+  /** Modpack del que salió. */
+  source?: PackSource | null;
+  cloud_id?: string | null;
 };
+
+export type PackSource =
+  | { platform: "modrinth"; project_id: string; version_id: string }
+  | { platform: "curseforge"; mod_id: number; file_id: number };
 
 export type Stage = "version" | "libraries" | "natives" | "assets" | "java" | "loader";
 
@@ -101,6 +108,7 @@ export type SearchHit = {
 
 export type ProjectVersion = {
   id: string;
+  project_id: string;
   name: string;
   version_number: string;
   game_versions: string[];
@@ -154,3 +162,34 @@ export function loaderLabel(l: LoaderSpec | null) {
   const names: Record<LoaderKind, string> = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };
   return `${names[l.kind]} ${l.version}`;
 }
+
+export type CloudStatus = { available: boolean; email: string | null };
+
+export type CloudItem = {
+  key: string;
+  name: string;
+  group: string | null;
+  version: string;
+  loader: LoaderSpec | null;
+  source: PackSource | null;
+  custom_loader: string | null;
+  custom_loader_version: string | null;
+  min_memory_mb: number;
+  max_memory_mb: number;
+  favorite: boolean;
+  updated_at: number;
+  /** Ya está en este PC. */
+  local: boolean;
+};
+
+export const cloudApi = {
+  status: () => invoke<CloudStatus>("cloud_status"),
+  signUp: (email: string, password: string) =>
+    invoke<{ status: CloudStatus; confirm_email: boolean }>("cloud_sign_up", { email, password }),
+  signIn: (email: string, password: string) => invoke<CloudStatus>("cloud_sign_in", { email, password }),
+  signOut: () => invoke<CloudStatus>("cloud_sign_out"),
+  list: () => invoke<CloudItem[]>("cloud_list"),
+  sync: () => invoke<CloudItem[]>("cloud_sync"),
+  forget: (key: string) => invoke<CloudItem[]>("cloud_forget", { key }),
+  restore: (key: string) => invoke<PackResult>("cloud_restore", { key }),
+};

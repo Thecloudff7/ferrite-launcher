@@ -40,6 +40,33 @@ pub struct Instance {
     /// Marcada como favorita en la biblioteca.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub favorite: bool,
+    /// Modpack del que salió, para poder reinstalarlo en otro PC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<PackSource>,
+    /// Clave en la nube si se restauró desde allí con otro id. `None` = se usa `id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud_id: Option<String>,
+}
+
+impl Instance {
+    /// Clave con la que se guarda en la nube.
+    pub fn cloud_key(&self) -> &str {
+        self.cloud_id.as_deref().unwrap_or(&self.id)
+    }
+}
+
+/// Origen de un modpack instalado desde una plataforma.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "platform", rename_all = "lowercase")]
+pub enum PackSource {
+    Modrinth {
+        project_id: String,
+        version_id: String,
+    },
+    Curseforge {
+        mod_id: u64,
+        file_id: u64,
+    },
 }
 
 /// Lo que se muestra de una instancia con perfil propio.
@@ -184,6 +211,8 @@ impl InstanceManager {
             created_at: crate::auth::now_secs(),
             last_played: None,
             favorite: false,
+            source: None,
+            cloud_id: None,
         };
         tokio::fs::create_dir_all(self.game_dir(&inst.id)).await?;
         self.save(&inst).await?;
@@ -240,6 +269,7 @@ impl InstanceManager {
             created_at: crate::auth::now_secs(),
             last_played: None,
             favorite: false,
+            cloud_id: None,
             ..src
         };
         self.save(&inst).await?;

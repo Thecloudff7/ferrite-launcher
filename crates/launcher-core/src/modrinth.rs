@@ -84,6 +84,8 @@ pub struct VersionFile {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectVersion {
     pub id: String,
+    #[serde(default)]
+    pub project_id: String,
     pub name: String,
     pub version_number: String,
     pub game_versions: Vec<String>,
@@ -112,6 +114,17 @@ impl ProjectVersion {
 pub async fn versions(http: &reqwest::Client, project: &str) -> Result<Vec<ProjectVersion>> {
     Ok(http
         .get(format!("{API}/project/{project}/version"))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?)
+}
+
+/// Una versión concreta por su id.
+pub async fn version(http: &reqwest::Client, id: &str) -> Result<ProjectVersion> {
+    Ok(http
+        .get(format!("{API}/version/{id}"))
         .send()
         .await?
         .error_for_status()?

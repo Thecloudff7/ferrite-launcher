@@ -33,6 +33,11 @@ impl LauncherPaths {
         self.root.join("accounts.json")
     }
 
+    /// Sesión de la cuenta del launcher (sincronización de instancias).
+    pub fn cloud_file(&self) -> PathBuf {
+        self.root.join("cloud.json")
+    }
+
     pub fn instances_dir(&self) -> PathBuf {
         self.root.join("instances")
     }

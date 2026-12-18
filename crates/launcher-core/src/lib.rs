@@ -4,6 +4,7 @@
 //! para poder probarlo sin Tauri y reutilizarlo con otra UI en el futuro.
 
 pub mod auth;
+pub mod cloud;
 pub mod curseforge;
 pub mod download;
 pub mod error;

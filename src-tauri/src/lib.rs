@@ -1,10 +1,12 @@
 mod accounts;
+mod cloud;
 mod instances;
 mod modpacks;
 
 use std::collections::HashSet;
 
 use launcher_core::auth::AccountStore;
+use launcher_core::cloud::{Cloud, CloudConfig, Session, SessionStore};
 use launcher_core::curseforge::CurseForge;
 use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
@@ -25,6 +27,10 @@ pub struct AppState {
     pub ms_client_id: Option<String>,
     /// `None` si el launcher se compiló sin clave de CurseForge.
     pub curseforge: Option<CurseForge>,
+    /// Cuenta del launcher en Supabase. `None` si se compiló sin proyecto.
+    pub cloud: Option<Cloud>,
+    pub cloud_store: SessionStore,
+    pub cloud_session: Mutex<Option<Session>>,
 }
 
 /// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
@@ -65,6 +71,27 @@ pub fn run() {
                 .or_else(|| option_env!("CURSEFORGE_API_KEY").map(str::to_owned));
             let curseforge = CurseForge::new(http.clone(), cf_key);
 
+            // Proyecto de Supabase: variable al ejecutar o incrustada al compilar.
+            let env = |name: &str, built: Option<&str>| {
+                std::env::var(name)
+                    .ok()
+                    .and_then(|s| non_empty(&s))
+                    .or_else(|| built.and_then(non_empty))
+            };
+            let cloud = CloudConfig::new(
+                env(
+                    "MC_LAUNCHER_SUPABASE_URL",
+                    option_env!("MC_LAUNCHER_SUPABASE_URL"),
+                ),
+                env(
+                    "MC_LAUNCHER_SUPABASE_KEY",
+                    option_env!("MC_LAUNCHER_SUPABASE_KEY"),
+                ),
+            )
+            .map(|cfg| Cloud::new(http.clone(), cfg));
+            let cloud_store = SessionStore::new(paths.cloud_file());
+            let cloud_session = tauri::async_runtime::block_on(cloud_store.load());
+
             app.manage(AppState {
                 curseforge,
                 instances: InstanceManager::new(paths.instances_dir()),
@@ -74,6 +101,9 @@ pub fn run() {
                 manifest: Mutex::new(None),
                 running: Mutex::new(HashSet::new()),
                 ms_client_id,
+                cloud,
+                cloud_store,
+                cloud_session: Mutex::new(cloud_session),
             });
             Ok(())
         })
@@ -107,6 +137,14 @@ pub fn run() {
             modpacks::curseforge_install,
             modpacks::import_pack,
             modpacks::import_pack_file,
+            cloud::cloud_status,
+            cloud::cloud_sign_up,
+            cloud::cloud_sign_in,
+            cloud::cloud_sign_out,
+            cloud::cloud_list,
+            cloud::cloud_sync,
+            cloud::cloud_forget,
+            cloud::cloud_restore,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar la aplicación");
