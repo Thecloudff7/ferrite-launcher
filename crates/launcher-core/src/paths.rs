@@ -33,6 +33,11 @@ impl LauncherPaths {
         self.root.join("accounts.json")
     }
 
+    /// Clave de la API de CurseForge que pega el usuario en Ajustes.
+    pub fn curseforge_key_file(&self) -> PathBuf {
+        self.root.join("curseforge_key")
+    }
+
     pub fn instances_dir(&self) -> PathBuf {
         self.root.join("instances")
     }

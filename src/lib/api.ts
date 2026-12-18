@@ -111,28 +111,32 @@ export type ProjectVersion = {
 
 export type ModpackProgress = { done: number; total: number };
 
-export type BlockedFile = { name: string; file_name: string; url: string; folder: string };
+export type BlockedFile = { name: string; file_name: string; url: string; download_url: string; folder: string };
 export type PackResult = { instance: Instance; blocked: BlockedFile[] };
 
+// CurseForge: el backend reenvía los objetos tal cual los da la API (camelCase),
+// y `cfInstall` los devuelve igual, así que aquí van en camelCase.
 export type CfMod = {
   id: number;
   name: string;
   slug: string;
   summary: string;
-  download_count: number;
-  logo: { thumbnail_url: string } | null;
+  downloadCount: number;
+  logo: { thumbnailUrl: string } | null;
   authors: { name: string }[];
 };
 
 export type CfFile = {
   id: number;
-  mod_id: number;
-  display_name: string;
-  file_name: string;
-  download_url: string | null;
-  game_versions: string[];
-  file_date: string;
+  modId: number;
+  displayName: string;
+  fileName: string;
+  downloadUrl: string | null;
+  gameVersions: string[];
+  fileDate: string;
 };
+
+export type CfKeyStatus = { source: "user" | "builtin" | "none"; builtin: boolean };
 
 export const modpacksApi = {
   search: (query: string, offset = 0) => invoke<SearchHit[]>("modrinth_search", { query, offset }),
@@ -141,6 +145,8 @@ export const modpacksApi = {
   importFile: (bytes: Uint8Array) => invoke<PackResult>("import_pack", bytes),
   importPath: (path: string) => invoke<PackResult>("import_pack_file", { path }),
   cfAvailable: () => invoke<boolean>("curseforge_available"),
+  cfKeyStatus: () => invoke<CfKeyStatus>("curseforge_key_status"),
+  setCfKey: (key: string | null) => invoke<CfKeyStatus>("set_curseforge_key", { key }),
   cfSearch: (query: string, offset = 0) => invoke<CfMod[]>("curseforge_search", { query, offset }),
   cfFiles: (modId: number) => invoke<CfFile[]>("curseforge_files", { modId }),
   cfInstall: (file: CfFile) => invoke<PackResult>("curseforge_install", { file }),

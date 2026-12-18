@@ -6,12 +6,12 @@ mod modpacks;
 use std::collections::HashSet;
 
 use launcher_core::auth::AccountStore;
-use launcher_core::curseforge::CurseForge;
+use launcher_core::curseforge::{self, CurseForge};
 use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
 use launcher_core::paths::LauncherPaths;
 use tauri::Manager;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, RwLock};
 
 pub struct AppState {
     pub paths: LauncherPaths,
@@ -24,8 +24,10 @@ pub struct AppState {
     pub running: Mutex<HashSet<String>>,
     /// Client ID de Azure. Se lee en tiempo de ejecución o se incrusta al compilar.
     pub ms_client_id: Option<String>,
-    /// `None` si el launcher se compiló sin clave de CurseForge.
-    pub curseforge: Option<CurseForge>,
+    /// Cliente de CurseForge con la clave activa; `None` si no hay ninguna.
+    pub curseforge: RwLock<Option<CurseForge>>,
+    /// Clave incrustada al compilar o pasada por variable (no se muestra en la UI).
+    pub builtin_cf_key: Option<String>,
 }
 
 /// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
@@ -60,14 +62,21 @@ pub fn run() {
                 .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
                 .build()?;
 
-            // Clave de CurseForge: variable al ejecutar o incrustada al compilar (secreto del CI).
-            let cf_key = std::env::var("CURSEFORGE_API_KEY")
+            // Clave de CurseForge. Prioridad: la que pega el usuario en Ajustes >
+            // variable al ejecutar > incrustada al compilar (secreto del CI).
+            let builtin_cf_key = std::env::var("CURSEFORGE_API_KEY")
                 .ok()
-                .or_else(|| option_env!("CURSEFORGE_API_KEY").map(str::to_owned));
-            let curseforge = CurseForge::new(http.clone(), cf_key);
+                .and_then(|s| non_empty(&s))
+                .or_else(|| option_env!("CURSEFORGE_API_KEY").and_then(non_empty));
+            let user_cf_key = tauri::async_runtime::block_on(curseforge::load_user_key(
+                &paths.curseforge_key_file(),
+            ));
+            let curseforge =
+                CurseForge::new(http.clone(), user_cf_key.or_else(|| builtin_cf_key.clone()));
 
             app.manage(AppState {
-                curseforge,
+                curseforge: RwLock::new(curseforge),
+                builtin_cf_key,
                 instances: InstanceManager::new(paths.instances_dir()),
                 paths,
                 http,
@@ -110,6 +119,8 @@ pub fn run() {
             modpacks::modrinth_versions,
             modpacks::modrinth_install,
             modpacks::curseforge_available,
+            modpacks::curseforge_key_status,
+            modpacks::set_curseforge_key,
             modpacks::curseforge_search,
             modpacks::curseforge_files,
             modpacks::curseforge_install,

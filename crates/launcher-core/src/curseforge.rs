@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -184,10 +185,38 @@ fn folder_for(class_id: Option<u64>) -> &'static str {
 pub struct BlockedFile {
     pub name: String,
     pub file_name: String,
-    /// Página donde descargarlo a mano.
+    /// Página de ese archivo en la web de CurseForge.
     pub url: String,
+    /// Enlace que abre la web y empieza la descarga de ese archivo.
+    pub download_url: String,
     /// Carpeta de la instancia donde hay que dejarlo.
     pub folder: String,
+}
+
+fn blocked_file(m: Option<&CfMod>, f: &CfFile, folder: &str) -> BlockedFile {
+    // `websiteUrl` = https://www.curseforge.com/minecraft/mc-mods/<slug>
+    let base = m
+        .and_then(|m| m.links.as_ref()?.website_url.clone())
+        .map(|u| u.trim_end_matches('/').to_owned());
+    let (url, download_url) = match base {
+        Some(b) => (
+            format!("{b}/files/{}", f.id),
+            format!("{b}/download/{}", f.id),
+        ),
+        None => {
+            let p = format!("https://www.curseforge.com/projects/{}", f.mod_id);
+            (p.clone(), p)
+        }
+    };
+    BlockedFile {
+        name: m
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| f.display_name.clone()),
+        file_name: f.file_name.clone(),
+        url,
+        download_url,
+        folder: folder.to_owned(),
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -196,7 +225,68 @@ pub struct ImportReport {
     pub blocked: Vec<BlockedFile>,
 }
 
+fn check_key(res: &reqwest::Response) -> Result<()> {
+    use reqwest::StatusCode;
+    if matches!(
+        res.status(),
+        StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED
+    ) {
+        return Err(Error::Other("CurseForge rechazó la clave de la API".into()));
+    }
+    Ok(())
+}
+
+/// Lee la clave guardada por el usuario (`None` si no hay o está vacía).
+pub async fn load_user_key(path: &Path) -> Option<String> {
+    let key = tokio::fs::read_to_string(path).await.ok()?;
+    let key = key.trim();
+    (!key.is_empty()).then(|| key.to_owned())
+}
+
+/// Guarda la clave del usuario, o la borra con `None`. En Unix el archivo
+/// queda solo legible por el usuario (0600).
+pub async fn save_user_key(path: &Path, key: Option<&str>) -> Result<()> {
+    use tokio::io::AsyncWriteExt;
+
+    let Some(key) = key.map(str::trim).filter(|k| !k.is_empty()) else {
+        return match tokio::fs::remove_file(path).await {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        };
+    };
+    if let Some(dir) = path.parent() {
+        tokio::fs::create_dir_all(dir).await?;
+    }
+    let mut opts = tokio::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut file = opts.open(path).await?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))
+            .await?;
+    }
+    file.write_all(key.as_bytes()).await?;
+    file.flush().await?;
+    Ok(())
+}
+
 impl CurseForge {
+    /// Comprueba que la API acepta la clave.
+    pub async fn verify(&self) -> Result<()> {
+        let res = self
+            .http
+            .get(format!("{API}/games/{MINECRAFT}"))
+            .header("x-api-key", &self.key)
+            .send()
+            .await?;
+        check_key(&res)?;
+        res.error_for_status()?;
+        Ok(())
+    }
+
     /// Devuelve `None` si no hay clave configurada.
     pub fn new(http: reqwest::Client, key: Option<String>) -> Option<Self> {
         let key = key.filter(|k| !k.trim().is_empty())?;
@@ -218,9 +308,7 @@ impl CurseForge {
             .header("x-api-key", &self.key)
             .send()
             .await?;
-        if res.status() == reqwest::StatusCode::FORBIDDEN {
-            return Err(Error::Other("CurseForge rechazó la clave de la API".into()));
-        }
+        check_key(&res)?;
         Ok(res.error_for_status()?.json::<Data<T>>().await?.data)
     }
 
@@ -236,9 +324,7 @@ impl CurseForge {
             .header("x-api-key", &self.key)
             .send()
             .await?;
-        if res.status() == reqwest::StatusCode::FORBIDDEN {
-            return Err(Error::Other("CurseForge rechazó la clave de la API".into()));
-        }
+        check_key(&res)?;
         Ok(res.error_for_status()?.json::<Data<T>>().await?.data)
     }
 
@@ -349,19 +435,7 @@ impl CurseForge {
                             d.sha1 = f.sha1();
                             downloads.push(d);
                         }
-                        None => blocked.push(BlockedFile {
-                            name: m
-                                .map(|m| m.name.clone())
-                                .unwrap_or_else(|| f.display_name.clone()),
-                            file_name: f.file_name.clone(),
-                            url: m
-                                .and_then(|m| m.links.as_ref()?.website_url.clone())
-                                .map(|u| format!("{}/files/{}", u.trim_end_matches('/'), f.id))
-                                .unwrap_or_else(|| {
-                                    format!("https://www.curseforge.com/projects/{}", f.mod_id)
-                                }),
-                            folder: folder.to_owned(),
-                        }),
+                        None => blocked.push(blocked_file(m, f, folder)),
                     }
                 }
                 download::download_all(&self.http, downloads, progress).await?;
@@ -469,6 +543,67 @@ mod tests {
                 .join("config/x.toml")
                 .exists()
         );
+    }
+
+    #[test]
+    fn blocked_links_point_to_the_file() {
+        let m: CfMod = serde_json::from_str(
+            r#"{"id":7,"name":"Balloon Box","slug":"b","links":{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/balloon-box"}}"#,
+        )
+        .unwrap();
+        let f: CfFile = serde_json::from_str(
+            r#"{"id":4715994,"modId":7,"displayName":"D","fileName":"b.jar","downloadUrl":null,"fileDate":"x"}"#,
+        )
+        .unwrap();
+        let b = blocked_file(Some(&m), &f, "mods");
+        assert_eq!(
+            b.url,
+            "https://www.curseforge.com/minecraft/mc-mods/balloon-box/files/4715994"
+        );
+        assert_eq!(
+            b.download_url,
+            "https://www.curseforge.com/minecraft/mc-mods/balloon-box/download/4715994"
+        );
+        assert_eq!(
+            blocked_file(None, &f, "mods").url,
+            "https://www.curseforge.com/projects/7"
+        );
+    }
+
+    /// La UI lee y devuelve estos objetos en camelCase (ver `src/lib/api.ts`).
+    #[test]
+    fn ui_gets_camel_case() {
+        let raw = r#"{"id":1,"name":"P","slug":"p","downloadCount":42.0,
+            "logo":{"thumbnailUrl":"https://x/y.png"},"authors":[{"name":"a"}]}"#;
+        let m: CfMod = serde_json::from_str(raw).unwrap();
+        let out = serde_json::to_value(&m).unwrap();
+        assert_eq!(out["downloadCount"], 42.0);
+        assert_eq!(out["logo"]["thumbnailUrl"], "https://x/y.png");
+        let f: CfFile = serde_json::from_str(
+            r#"{"id":5,"modId":7,"displayName":"D","fileName":"f.zip","downloadUrl":"https://u","fileDate":"x"}"#,
+        )
+        .unwrap();
+        let back: CfFile = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
+        assert_eq!(back.download_url.as_deref(), Some("https://u"));
+    }
+
+    #[tokio::test]
+    async fn saves_and_removes_user_key() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("sub/curseforge_key");
+        assert_eq!(load_user_key(&path).await, None);
+        save_user_key(&path, Some("  abc  ")).await.unwrap();
+        assert_eq!(load_user_key(&path).await.as_deref(), Some("abc"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        save_user_key(&path, None).await.unwrap();
+        assert!(!path.exists());
+        save_user_key(&path, Some(" ")).await.unwrap();
+        assert_eq!(load_user_key(&path).await, None);
     }
 
     #[test]

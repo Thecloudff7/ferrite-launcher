@@ -139,7 +139,7 @@
             }))
           : (await packs.cfSearch(query)).map((m) => ({
               id: String(m.id), title: m.name, author: m.authors[0]?.name ?? "", description: m.summary,
-              icon: m.logo?.thumbnail_url ?? null, downloads: m.download_count,
+              icon: m.logo?.thumbnailUrl ?? null, downloads: m.downloadCount,
             }));
       if (pane === source) hits = list;
     } catch (e) {
@@ -162,8 +162,8 @@
               install: () => packs.install(v),
             }))
           : (await packs.cfFiles(Number(hit.id))).map((f) => ({
-              id: String(f.id), title: f.display_name,
-              meta: f.download_url ? f.game_versions.join(", ") : "No descargable desde el launcher", ok: !!f.download_url,
+              id: String(f.id), title: f.displayName,
+              meta: f.downloadUrl ? f.gameVersions.join(", ") : "No descargable desde el launcher", ok: !!f.downloadUrl,
               install: () => packs.cfInstall(f),
             }));
       if (openHit?.id !== hit.id) return;
@@ -318,7 +318,7 @@
             aria-pressed={pane === p.id}
             onclick={() => switchPane(p.id)}
             disabled={busy || !!blocked || (p.id === "curseforge" && !cfAvailable)}
-            title={p.id === "curseforge" && !cfAvailable ? "Esta versión del launcher no tiene clave de CurseForge" : ""}
+            title={p.id === "curseforge" && !cfAvailable ? "Falta la clave de CurseForge: añádela en Ajustes" : ""}
           >
             <span class="source-icon" style:--source-color={p.color}><Icon name={p.icon} size={14} /></span>
             <span class="source-name">{p.label}</span>
@@ -337,7 +337,10 @@
           <ul class="blocked">
             {#each blocked.files as f (f.file_name)}
               <li>
-                <a href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>{f.name}</a>
+                <span class="bname">
+                <a href={f.download_url} title="Abre CurseForge y empieza la descarga" onclick={(e) => { e.preventDefault(); openUrl(f.download_url); }}><Icon name="download" size={13} />{f.name}</a>
+                <a class="bpage" href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>ver página</a>
+              </span>
                 <small class="mono">{f.file_name} → {f.folder}/</small>
               </li>
             {/each}
@@ -594,4 +597,7 @@
     .version-area { grid-template-columns: minmax(0, 1fr) 132px; }
     .loaders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
+  .bname { display: flex; align-items: baseline; gap: 10px; }
+  .bname a:first-child { display: inline-flex; align-items: center; gap: 5px; }
+  .bpage { font-size: 11px; color: var(--muted); }
 </style>
