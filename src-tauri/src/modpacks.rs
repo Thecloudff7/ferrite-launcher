@@ -268,3 +268,40 @@ async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdR
         blocked: vec![],
     })
 }
+
+/// Instalaciones de Prism Launcher encontradas en el sistema.
+#[tauri::command]
+pub async fn prism_detect() -> CmdResult<Vec<prism::PrismInstall>> {
+    tokio::task::spawn_blocking(prism::detect)
+        .await
+        .map_err(err)
+}
+
+/// Instancias de Prism en una carpeta (datos de Prism, carpeta de instancias o una instancia).
+#[tauri::command]
+pub async fn prism_list(path: PathBuf) -> CmdResult<Vec<prism::PrismInstance>> {
+    tokio::task::spawn_blocking(move || prism::list_instances(&path))
+        .await
+        .map_err(err)?
+        .map_err(err)
+}
+
+/// Copia una instancia de Prism al launcher. La de Prism no se modifica.
+#[tauri::command]
+pub async fn prism_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+    group: Option<String>,
+) -> CmdResult<Instance> {
+    prism::import_dir(
+        &state.http,
+        &state.instances,
+        &state.paths,
+        &path,
+        group,
+        &progress(&app),
+    )
+    .await
+    .map_err(err)
+}

@@ -152,6 +152,24 @@ export const modpacksApi = {
   cfInstall: (file: CfFile) => invoke<PackResult>("curseforge_install", { file }),
 };
 
+export type PrismInstall = { data_dir: string; instances_dir: string; portable: boolean };
+export type PrismInstance = {
+  path: string;
+  name: string;
+  minecraft: string;
+  loader: string | null;
+  loader_version: string | null;
+  mods: number;
+  group: string | null;
+  custom: boolean;
+};
+
+export const prismApi = {
+  detect: () => invoke<PrismInstall[]>("prism_detect"),
+  list: (path: string) => invoke<PrismInstance[]>("prism_list", { path }),
+  importInstance: (path: string, group: string | null) => invoke<Instance>("prism_import", { path, group }),
+};
+
 export const SUPPORTED_LOADERS = ["fabric", "quilt", "forge", "neoforge", "minecraft"];
 export const isSupported = (v: ProjectVersion) => v.loaders.every((l) => SUPPORTED_LOADERS.includes(l));
 

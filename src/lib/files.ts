@@ -66,3 +66,9 @@ export function onFileDrop(h: {
     un?.();
   };
 }
+
+/** Diálogo nativo para elegir una carpeta. Devuelve la ruta o `null`. */
+export async function pickFolder(defaultPath?: string): Promise<string | null> {
+  const res = await open({ multiple: false, directory: true, defaultPath: defaultPath || undefined });
+  return typeof res === "string" ? res : null;
+}

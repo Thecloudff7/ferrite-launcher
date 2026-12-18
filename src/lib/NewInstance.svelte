@@ -5,10 +5,11 @@
   import PixelIcon from "$lib/PixelIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { compact } from "$lib/format";
-  import { baseName, isPack, onFileDrop, packName, pickPack } from "$lib/files";
+  import { baseName, isPack, onFileDrop, packName, pickFolder, pickPack } from "$lib/files";
   import {
     instancesApi as api,
     modpacksApi as packs,
+    prismApi as prism,
     isSupported,
     type BlockedFile,
     type Instance,
@@ -16,6 +17,8 @@
     type LoaderVersion,
     type ModpackProgress,
     type PackResult,
+    type PrismInstall,
+    type PrismInstance,
     type VersionSummary,
   } from "$lib/api";
 
@@ -25,13 +28,14 @@
     onclose,
   }: { groupNames: string[]; oncreated: (list: Instance[]) => void; onclose: () => void } = $props();
 
-  type Pane = "custom" | "import" | "modrinth" | "curseforge";
+  type Pane = "custom" | "prism" | "import" | "modrinth" | "curseforge";
   type Hit = { id: string; title: string; author: string; description: string; icon: string | null; downloads: number };
   type PackVersion = { id: string; title: string; meta: string; ok: boolean; install: () => Promise<PackResult> };
 
   // Color de cada origen, como en el prototipo de Colección
-  const PANES: { id: Pane; label: string; icon: "box" | "folder-open" | "circle-dot" | "flame"; color: string; hint: string }[] = [
+  const PANES: { id: Pane; label: string; icon: "box" | "import" | "folder-open" | "circle-dot" | "flame"; color: string; hint: string }[] = [
     { id: "custom", label: "Personalizado", icon: "box", color: "#a9be7f", hint: "Selecciona la versión de Minecraft" },
+    { id: "prism", label: "Prism Launcher", icon: "import", color: "#b59cf0", hint: "Copia tus instancias de Prism Launcher con sus mods, mundos y ajustes" },
     { id: "import", label: "Importar", icon: "folder-open", color: "#a8b8d5", hint: "Importa un modpack o una instancia existente" },
     { id: "modrinth", label: "Modrinth", icon: "circle-dot", color: "#6fc99a", hint: "Modpacks publicados en Modrinth" },
     { id: "curseforge", label: "CurseForge", icon: "flame", color: "#e78a59", hint: "Modpacks publicados en CurseForge" },
@@ -58,6 +62,9 @@
   let error = $state("");
   let blocked = $state<{ instanceId: string; files: BlockedFile[] } | null>(null);
   let cfAvailable = $state(false);
+  // Prism solo aparece si está instalado
+  let prismInstalls = $state<PrismInstall[]>([]);
+  const panes = $derived(PANES.filter((p) => p.id !== "prism" || prismInstalls.length > 0 || pane === "prism"));
 
   // --- Personalizado ---
   let versions = $state<VersionSummary[] | null>(null);
@@ -183,6 +190,109 @@
       hits = [];
       search();
     }
+    if (p === "prism" && prismList === null && !prismPath && prismInstalls[0]) {
+      prismPath = prismInstalls[0].instances_dir;
+      loadPrism();
+    }
+  }
+
+  // --- Prism Launcher ---
+  let prismPath = $state("");
+  let prismList = $state<PrismInstance[] | null>(null);
+  let prismLoading = $state(false);
+  let prismDetecting = $state(false);
+  let prismSelected = $state<string[]>([]);
+  let prismCurrent = $state<{ index: number; count: number; name: string } | null>(null);
+
+  const prismChosen = $derived((prismList ?? []).filter((i) => prismSelected.includes(i.path)));
+  const allPrismSelected = $derived(!!prismList?.length && prismChosen.length === prismList.length);
+
+  async function detectPrism() {
+    prismDetecting = true;
+    error = "";
+    try {
+      prismInstalls = await prism.detect();
+      if (prismInstalls[0]) {
+        prismPath = prismInstalls[0].instances_dir;
+        await loadPrism();
+      } else {
+        error = "No se ha encontrado Prism Launcher. Escribe a mano la ruta de su carpeta de instancias.";
+      }
+    } catch (e) {
+      error = String(e);
+    } finally {
+      prismDetecting = false;
+    }
+  }
+
+  async function loadPrism(ev?: SubmitEvent) {
+    ev?.preventDefault();
+    ev?.stopPropagation();
+    const path = prismPath.trim();
+    if (!path) return;
+    prismLoading = true;
+    error = "";
+    try {
+      const list = await prism.list(path);
+      prismList = list;
+      prismSelected = prismSelected.filter((p) => list.some((i) => i.path === p));
+      if (!list.length) error = "No hay instancias de Prism en esa carpeta.";
+    } catch (e) {
+      prismList = [];
+      error = String(e);
+    } finally {
+      prismLoading = false;
+    }
+  }
+
+  async function browsePrism() {
+    try {
+      const path = await pickFolder(prismPath.trim() || prismInstalls[0]?.data_dir);
+      if (!path) return;
+      prismPath = path;
+      await loadPrism();
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  function togglePrismAll() {
+    prismSelected = allPrismSelected ? [] : (prismList ?? []).map((i) => i.path);
+  }
+
+  const prismMeta = (i: PrismInstance) =>
+    [
+      `MC ${i.minecraft}`,
+      i.loader ? `${i.loader} ${i.loader_version ?? ""}`.trim() : "Vanilla",
+      i.mods ? `${i.mods} mods` : "",
+      i.group ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  async function importPrism() {
+    const chosen = prismChosen;
+    const failed: string[] = [];
+    const failedPaths: string[] = [];
+    for (const [k, inst] of chosen.entries()) {
+      prismCurrent = { index: k + 1, count: chosen.length, name: inst.name };
+      progress = null;
+      try {
+        // El grupo del diálogo manda; si no, el que tenía en Prism
+        const created = await prism.importInstance(inst.path, group.trim() || inst.group);
+        if (chosen.length === 1 && name.trim()) await api.update(created.id, { name: name.trim() });
+      } catch (e) {
+        failed.push(`${inst.name}: ${e}`);
+        failedPaths.push(inst.path);
+      }
+    }
+    prismCurrent = null;
+    oncreated(await api.list());
+    if (failed.length) {
+      // Quedan marcadas solo las que fallaron, para reintentar
+      prismSelected = failedPaths;
+      error = `No se pudieron importar ${failed.length} de ${chosen.length}: ${failed.join(" | ")}`;
+    } else onclose();
   }
 
   // --- Importar ---
@@ -214,7 +324,11 @@
       ? version
       : pane === "import"
         ? (file ? packName(file) : "")
-        : (openHit?.title ?? ""),
+        : pane === "prism"
+          ? prismChosen.length === 1
+            ? prismChosen[0].name
+            : ""
+          : (openHit?.title ?? ""),
   );
   const iconSeed = $derived(name || suggested || "nueva");
   const canSubmit = $derived(
@@ -223,9 +337,21 @@
         ? !!version && (!loader || !!loaderVersion)
         : pane === "import"
           ? !!file
-          : !!packVersions?.find((v) => v.id === packVersion && v.ok)),
+          : pane === "prism"
+            ? prismChosen.length > 0
+            : !!packVersions?.find((v) => v.id === packVersion && v.ok)),
   );
-  const submitLabel = $derived(pane === "custom" ? "Crear instancia" : pane === "import" ? "Importar" : "Instalar");
+  const submitLabel = $derived(
+    pane === "custom"
+      ? "Crear instancia"
+      : pane === "import"
+        ? "Importar"
+        : pane === "prism"
+          ? prismChosen.length > 1
+            ? `Importar ${prismChosen.length}`
+            : "Importar"
+          : "Instalar",
+  );
 
   async function finishPack(task: () => Promise<PackResult>, fallbackName?: string) {
     const res = await task();
@@ -250,6 +376,8 @@
       } else if (pane === "import") {
         // Al importar, el nombre sale del archivo (el que se ve en el campo)
         await finishPack(() => packs.importPath(file!), packName(file!));
+      } else if (pane === "prism") {
+        await importPrism();
       } else {
         await finishPack(packVersions!.find((v) => v.id === packVersion)!.install);
       }
@@ -264,6 +392,7 @@
   onMount(() => {
     loadVersions();
     packs.cfAvailable().then((v) => (cfAvailable = v)).catch(() => {});
+    prism.detect().then((v) => (prismInstalls = v)).catch(() => {});
     const un = listen<ModpackProgress>("modpack-progress", (e) => (progress = e.payload));
     const stopDrop = onFileDrop({
       hover: (on) => (dragging = on && !busy && !blocked),
@@ -295,7 +424,7 @@
     <div class="identity">
       <span class="pick"><PixelIcon seed={iconSeed} size={60} radius={5} /></span>
       <div class="fields">
-        <label class="field">Nombre<input bind:value={name} maxlength="70" placeholder={suggested || (pane === "custom" ? "Mi instancia" : "El del modpack")} /></label>
+        <label class="field">Nombre<input bind:value={name} maxlength="70" placeholder={suggested || (pane === "custom" ? "Mi instancia" : pane === "prism" ? "El de Prism" : "El del modpack")} /></label>
         <label class="field">
           Grupo
           <input bind:value={group} list="new-groups" placeholder="Sin grupo" />
@@ -309,7 +438,7 @@
     <div class="content">
       <nav class="sources" aria-label="Origen de la instancia">
         <div class="source-heading">Crear</div>
-        {#each PANES as p, i (p.id)}
+        {#each panes as p, i (p.id)}
           {#if i === 1}<div class="source-heading">Importar desde</div>{/if}
           <button
             type="button"
@@ -417,6 +546,58 @@
                 </div>
               {/if}
             </div>
+          {:else if pane === "prism"}
+            <form class="prism-path" onsubmit={loadPrism}>
+              <label class="search">
+                <Icon name="folder" />
+                <span class="sr-only">Carpeta de instancias de Prism</span>
+                <input bind:value={prismPath} placeholder="Ruta de la carpeta de instancias de Prism" spellcheck="false" />
+                {#if prismLoading}<Icon name="spinner" />{/if}
+              </label>
+              <button type="button" onclick={detectPrism} disabled={prismDetecting} title="Buscar Prism Launcher en el sistema">
+                <Icon name={prismDetecting ? "spinner" : "search"} />Detectar
+              </button>
+              <button type="button" onclick={browsePrism} title="Elegir la carpeta a mano"><Icon name="folder-open" />Examinar…</button>
+              <button type="submit" disabled={!prismPath.trim() || prismLoading} title="Volver a leer la carpeta"><Icon name="refresh" /></button>
+            </form>
+            {#if prismInstalls.length > 1}
+              <div class="installs" role="group" aria-label="Instalaciones de Prism encontradas">
+                {#each prismInstalls as ins (ins.instances_dir)}
+                  <button
+                    type="button"
+                    class="install"
+                    class:on={prismPath === ins.instances_dir}
+                    title={ins.instances_dir}
+                    onclick={() => { prismPath = ins.instances_dir; loadPrism(); }}
+                  >{ins.portable ? "Portable" : "Instalado"} · <span class="mono">{ins.data_dir}</span></button>
+                {/each}
+              </div>
+            {/if}
+            <div class="prism-table">
+              <div class="prism-head">
+                <label class="check"><input type="checkbox" checked={allPrismSelected} onchange={togglePrismAll} disabled={!prismList?.length} />Seleccionar todas</label>
+                <span class="tiny">{prismList ? `${prismChosen.length} de ${prismList.length} seleccionadas` : ""}</span>
+              </div>
+              <div class="tbody">
+                {#if prismList === null}
+                  <p class="empty">{prismLoading ? "Leyendo instancias…" : "Pulsa Detectar o escribe la ruta de las instancias de Prism."}</p>
+                {:else if prismList.length === 0}
+                  <p class="empty">No hay instancias en esta carpeta.</p>
+                {/if}
+                {#each prismList ?? [] as inst (inst.path)}
+                  <label class="prism-row" class:on={prismSelected.includes(inst.path)}>
+                    <input type="checkbox" value={inst.path} bind:group={prismSelected} />
+                    <PixelIcon seed={inst.name} size={32} radius={4} />
+                    <span class="desc">
+                      <strong>{inst.name}</strong>
+                      <span class="tiny">{prismMeta(inst)}</span>
+                    </span>
+                    {#if inst.custom}<span class="badge" title="Lleva componentes propios de Prism; se lanzará con su perfil">Perfil propio</span>{/if}
+                  </label>
+                {/each}
+              </div>
+            </div>
+            <p class="tiny">Se copian a este launcher con sus mods, mundos y ajustes. Las instancias de Prism no se modifican.</p>
           {:else if pane === "import"}
             <button type="button" class="drop" class:dragging class:has={!!file} onclick={browse}>
               <Icon name={file ? "check-circle" : "folder-open"} size={26} />
@@ -485,6 +666,11 @@
       <div class="status">
         {#if error}
           <span class="message error" title={error}><Icon name="alert" />{error}</span>
+        {:else if busy && pane === "prism" && prismCurrent}
+          <span class="secondary">
+            Importando {prismCurrent.name}{prismCurrent.count > 1 ? ` (${prismCurrent.index}/${prismCurrent.count})` : ""}{progress?.total ? ` · ${progress.done}/${progress.total} archivos` : "…"}
+          </span>
+          <span class="bar"><div style:width={progress?.total ? `${(progress.done / progress.total) * 100}%` : "4%"}></div></span>
         {:else if busy && pane !== "custom"}
           <span class="secondary">{progress ? `Descargando ${progress.done}/${progress.total} archivos` : "Preparando…"}</span>
           <span class="bar"><div style:width={progress?.total ? `${(progress.done / progress.total) * 100}%` : "4%"}></div></span>
@@ -582,6 +768,18 @@
   .vlist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
   .ver > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
   .ver.off { opacity: 0.5; cursor: default; }
+
+  .prism-path { display: flex; gap: 6px; flex: none; }
+  .prism-path .search { flex: 1; min-width: 0; }
+  .installs { display: flex; flex-wrap: wrap; gap: 5px; flex: none; }
+  .install { min-height: 0; padding: 4px 8px; font-size: 11px; font-weight: 400; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .install.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
+  .prism-table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .prism-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .prism-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-bottom: 1px solid var(--line); cursor: pointer; background: var(--bg); }
+  .prism-row:hover { background: var(--surface); }
+  .prism-row.on { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
+  .prism-row .desc strong { font-size: 13px; }
 
   .blocked { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
   .blocked li { display: flex; flex-direction: column; }
