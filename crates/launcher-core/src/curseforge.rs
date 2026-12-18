@@ -185,10 +185,38 @@ fn folder_for(class_id: Option<u64>) -> &'static str {
 pub struct BlockedFile {
     pub name: String,
     pub file_name: String,
-    /// Página donde descargarlo a mano.
+    /// Página de ese archivo en la web de CurseForge.
     pub url: String,
+    /// Enlace que abre la web y empieza la descarga de ese archivo.
+    pub download_url: String,
     /// Carpeta de la instancia donde hay que dejarlo.
     pub folder: String,
+}
+
+fn blocked_file(m: Option<&CfMod>, f: &CfFile, folder: &str) -> BlockedFile {
+    // `websiteUrl` = https://www.curseforge.com/minecraft/mc-mods/<slug>
+    let base = m
+        .and_then(|m| m.links.as_ref()?.website_url.clone())
+        .map(|u| u.trim_end_matches('/').to_owned());
+    let (url, download_url) = match base {
+        Some(b) => (
+            format!("{b}/files/{}", f.id),
+            format!("{b}/download/{}", f.id),
+        ),
+        None => {
+            let p = format!("https://www.curseforge.com/projects/{}", f.mod_id);
+            (p.clone(), p)
+        }
+    };
+    BlockedFile {
+        name: m
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| f.display_name.clone()),
+        file_name: f.file_name.clone(),
+        url,
+        download_url,
+        folder: folder.to_owned(),
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -407,19 +435,7 @@ impl CurseForge {
                             d.sha1 = f.sha1();
                             downloads.push(d);
                         }
-                        None => blocked.push(BlockedFile {
-                            name: m
-                                .map(|m| m.name.clone())
-                                .unwrap_or_else(|| f.display_name.clone()),
-                            file_name: f.file_name.clone(),
-                            url: m
-                                .and_then(|m| m.links.as_ref()?.website_url.clone())
-                                .map(|u| format!("{}/files/{}", u.trim_end_matches('/'), f.id))
-                                .unwrap_or_else(|| {
-                                    format!("https://www.curseforge.com/projects/{}", f.mod_id)
-                                }),
-                            folder: folder.to_owned(),
-                        }),
+                        None => blocked.push(blocked_file(m, f, folder)),
                     }
                 }
                 download::download_all(&self.http, downloads, progress).await?;
@@ -526,6 +542,31 @@ mod tests {
             mgr.game_dir(&report.instance.id)
                 .join("config/x.toml")
                 .exists()
+        );
+    }
+
+    #[test]
+    fn blocked_links_point_to_the_file() {
+        let m: CfMod = serde_json::from_str(
+            r#"{"id":7,"name":"Balloon Box","slug":"b","links":{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/balloon-box"}}"#,
+        )
+        .unwrap();
+        let f: CfFile = serde_json::from_str(
+            r#"{"id":4715994,"modId":7,"displayName":"D","fileName":"b.jar","downloadUrl":null,"fileDate":"x"}"#,
+        )
+        .unwrap();
+        let b = blocked_file(Some(&m), &f, "mods");
+        assert_eq!(
+            b.url,
+            "https://www.curseforge.com/minecraft/mc-mods/balloon-box/files/4715994"
+        );
+        assert_eq!(
+            b.download_url,
+            "https://www.curseforge.com/minecraft/mc-mods/balloon-box/download/4715994"
+        );
+        assert_eq!(
+            blocked_file(None, &f, "mods").url,
+            "https://www.curseforge.com/projects/7"
         );
     }
 

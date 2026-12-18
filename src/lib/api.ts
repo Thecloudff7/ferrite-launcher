@@ -111,7 +111,7 @@ export type ProjectVersion = {
 
 export type ModpackProgress = { done: number; total: number };
 
-export type BlockedFile = { name: string; file_name: string; url: string; folder: string };
+export type BlockedFile = { name: string; file_name: string; url: string; download_url: string; folder: string };
 export type PackResult = { instance: Instance; blocked: BlockedFile[] };
 
 // CurseForge: el backend reenvía los objetos tal cual los da la API (camelCase),

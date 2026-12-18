@@ -335,7 +335,10 @@
           <ul class="blocked">
             {#each blocked.files as f (f.file_name)}
               <li>
-                <a href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>{f.name}</a>
+                <span class="bname">
+                <a href={f.download_url} title="Abre CurseForge y empieza la descarga" onclick={(e) => { e.preventDefault(); openUrl(f.download_url); }}><Icon name="download" size={13} />{f.name}</a>
+                <a class="bpage" href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>ver página</a>
+              </span>
                 <small class="mono">{f.file_name} → {f.folder}/</small>
               </li>
             {/each}
@@ -592,4 +595,7 @@
     .version-area { grid-template-columns: minmax(0, 1fr) 132px; }
     .loaders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
+  .bname { display: flex; align-items: baseline; gap: 10px; }
+  .bname a:first-child { display: inline-flex; align-items: center; gap: 5px; }
+  .bpage { font-size: 11px; color: var(--muted); }
 </style>
