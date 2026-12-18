@@ -16,9 +16,9 @@
 
 use std::collections::HashMap;
 use std::io::{Read, Seek};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::instance::{CustomProfile, Instance, InstanceManager, InstanceSettings};
 use crate::loader::{LoaderKind, LoaderSpec, library_key};
@@ -488,6 +488,18 @@ fn count_mods<R: Read + Seek>(zip: &zip::ZipArchive<R>, root: &str) -> usize {
         .count()
 }
 
+/// Copia los archivos del juego a `game_dir` y las librerías locales a `libraries_dir`.
+/// Corre en un hilo bloqueante.
+type Extractor = Box<
+    dyn FnOnce(
+            PathBuf,
+            PathBuf,
+            Vec<(String, String)>,
+            &(dyn Fn(u64, u64) + Send + Sync),
+        ) -> Result<()>
+        + Send,
+>;
+
 /// Crea una instancia a partir de un zip de Prism/MultiMC.
 /// `progress(hechos, total)` cuenta los archivos extraídos.
 pub async fn import<R: Read + Seek + Send + 'static>(
@@ -498,7 +510,7 @@ pub async fn import<R: Read + Seek + Send + 'static>(
     group: Option<String>,
     progress: &(dyn Fn(u64, u64) + Send + Sync),
 ) -> Result<Instance> {
-    // 1. Leer metadatos (bloqueante: el zip puede pesar cientos de MB)
+    // Leer metadatos (bloqueante: el zip puede pesar cientos de MB)
     let (mut zip, contents, mods) = tokio::task::spawn_blocking(move || -> Result<_> {
         let mut zip = zip::ZipArchive::new(reader)?;
         let contents = read_contents(&mut zip)?;
@@ -507,14 +519,66 @@ pub async fn import<R: Read + Seek + Send + 'static>(
     })
     .await
     .map_err(|e| Error::Other(e.to_string()))??;
+    let root = contents.root.clone();
+    let fallback = root.trim_end_matches('/').to_owned();
+    let extractor: Extractor =
+        Box::new(move |game, libs, local, p| extract(&mut zip, &root, &game, &libs, &local, p));
+    import_contents(
+        http, instances, paths, contents, mods, &fallback, group, extractor, progress,
+    )
+    .await
+}
 
+/// Crea una instancia copiando una carpeta de instancia de Prism instalado en el sistema
+/// (`<Prism>/instances/<nombre>/`). La instancia original no se toca.
+pub async fn import_dir(
+    http: &reqwest::Client,
+    instances: &InstanceManager,
+    paths: &LauncherPaths,
+    dir: &Path,
+    group: Option<String>,
+    progress: &(dyn Fn(u64, u64) + Send + Sync),
+) -> Result<Instance> {
+    let owned = dir.to_path_buf();
+    let (contents, mods) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let contents = read_contents_dir(&owned)?;
+        let mods = game_dir_of(&owned).map_or(0, |g| count_mods_dir(&g));
+        Ok((contents, mods))
+    })
+    .await
+    .map_err(|e| Error::Other(e.to_string()))??;
+    let fallback = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let src = dir.to_path_buf();
+    let extractor: Extractor =
+        Box::new(move |game, libs, local, p| copy_instance_dir(&src, &game, &libs, &local, p));
+    import_contents(
+        http, instances, paths, contents, mods, &fallback, group, extractor, progress,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn import_contents(
+    http: &reqwest::Client,
+    instances: &InstanceManager,
+    paths: &LauncherPaths,
+    contents: PackContents,
+    mods: usize,
+    fallback_name: &str,
+    group: Option<String>,
+    extractor: Extractor,
+    progress: &(dyn Fn(u64, u64) + Send + Sync),
+) -> Result<Instance> {
     let name = contents
         .cfg
         .get("name")
         .filter(|n| !n.is_empty())
         .cloned()
-        .unwrap_or_else(|| contents.root.trim_end_matches('/').to_owned());
-    let name = if name.is_empty() {
+        .unwrap_or_else(|| fallback_name.to_owned());
+    let name = if name.trim().is_empty() {
         "Instancia importada".to_owned()
     } else {
         name
@@ -530,9 +594,8 @@ pub async fn import<R: Read + Seek + Send + 'static>(
         .iter()
         .find(|c| known_loader(&c.uid).is_some());
 
-    // 2. ¿Basta con nuestro instalador o hace falta un perfil propio?
-    let needs_profile =
-        !contents.patches.is_empty() || contents.components.iter().any(|c| !is_standard(&c.uid));
+    // ¿Basta con nuestro instalador o hace falta un perfil propio?
+    let needs_profile = needs_profile(&contents);
     let mut local = Vec::new();
     let mut profile = None;
     let mut loader = None;
@@ -583,22 +646,14 @@ pub async fn import<R: Read + Seek + Send + 'static>(
         instance.settings = settings_from_cfg(&contents.cfg, mods);
         instances.save(&instance).await?;
 
-        // 3. Extraer archivos del juego y librerías locales
-        let root = contents.root.clone();
+        // Copiar archivos del juego y librerías locales
         let libraries_dir = paths.shared_dir().join("libraries");
         let target = game_dir.clone();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let task = tokio::task::spawn_blocking(move || {
-            extract(
-                &mut zip,
-                &root,
-                &target,
-                &libraries_dir,
-                &local,
-                &move |d, t| {
-                    let _ = tx.send((d, t));
-                },
-            )
+            extractor(target, libraries_dir, local, &move |d, t| {
+                let _ = tx.send((d, t));
+            })
         });
         while let Some((d, t)) = rx.recv().await {
             progress(d, t);
@@ -613,6 +668,320 @@ pub async fn import<R: Read + Seek + Send + 'static>(
         return Err(e);
     }
     Ok(instance)
+}
+
+fn needs_profile(contents: &PackContents) -> bool {
+    !contents.patches.is_empty() || contents.components.iter().any(|c| !is_standard(&c.uid))
+}
+
+// ---------------------------------------------------------------------------
+// Prism instalado en el sistema
+// ---------------------------------------------------------------------------
+
+/// Una instalación de Prism encontrada en el disco.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct PrismInstall {
+    /// Carpeta de datos (donde está `prismlauncher.cfg`).
+    pub data_dir: PathBuf,
+    /// Carpeta de instancias (`InstanceDir` en `prismlauncher.cfg`, por defecto `instances`).
+    pub instances_dir: PathBuf,
+    /// `true` si es una instalación portable o de Scoop (datos junto al ejecutable).
+    pub portable: bool,
+}
+
+/// Resumen de una instancia de Prism para elegir cuáles importar.
+#[derive(Debug, Clone, Serialize)]
+pub struct PrismInstance {
+    pub path: PathBuf,
+    pub name: String,
+    pub minecraft: String,
+    /// "Fabric", "Forge"... `None` = vanilla.
+    pub loader: Option<String>,
+    pub loader_version: Option<String>,
+    pub mods: usize,
+    /// Grupo de la instancia en Prism (`instgroups.json`).
+    pub group: Option<String>,
+    /// Lleva componentes o parches que no son los estándar (se lanzará con su propio perfil).
+    pub custom: bool,
+}
+
+/// Carpetas donde Prism guarda sus datos según el sistema, de más a menos habitual.
+fn candidate_dirs() -> Vec<(PathBuf, bool)> {
+    let mut out = Vec::new();
+    let Some(base) = directories::BaseDirs::new() else {
+        return out;
+    };
+    let home = base.home_dir();
+    if cfg!(windows) {
+        // Instalador: %APPDATA%\PrismLauncher
+        out.push((base.data_dir().join("PrismLauncher"), false));
+        // Scoop guarda los datos aparte para que sobrevivan a las actualizaciones
+        out.push((
+            home.join("scoop").join("persist").join("prismlauncher"),
+            true,
+        ));
+        // Portable en las rutas típicas
+        out.push((
+            base.data_local_dir().join("Programs").join("PrismLauncher"),
+            true,
+        ));
+        for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+            if let Some(pf) = std::env::var_os(var) {
+                out.push((PathBuf::from(pf).join("PrismLauncher"), true));
+            }
+        }
+        for dir in ["Desktop", "Downloads", "Documents"] {
+            out.push((home.join(dir).join("PrismLauncher"), true));
+        }
+        out.push((PathBuf::from(r"C:\PrismLauncher"), true));
+    } else if cfg!(target_os = "macos") {
+        out.push((base.data_dir().join("PrismLauncher"), false));
+    } else {
+        out.push((base.data_dir().join("PrismLauncher"), false));
+        out.push((
+            home.join(".var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher"),
+            false,
+        ));
+    }
+    out
+}
+
+/// `InstanceDir` de `prismlauncher.cfg`, relativo a la carpeta de datos si no es absoluto.
+fn instances_dir_of(data_dir: &Path) -> PathBuf {
+    let custom = std::fs::read_to_string(data_dir.join("prismlauncher.cfg"))
+        .ok()
+        .and_then(|t| parse_cfg(&t).remove("InstanceDir"))
+        .filter(|d| !d.is_empty());
+    match custom {
+        Some(d) => {
+            let p = PathBuf::from(d);
+            if p.is_absolute() { p } else { data_dir.join(p) }
+        }
+        None => data_dir.join("instances"),
+    }
+}
+
+/// Si `dir` es una carpeta de datos de Prism, su instalación.
+pub fn install_at(dir: &Path, portable: bool) -> Option<PrismInstall> {
+    let has_cfg = dir.join("prismlauncher.cfg").is_file();
+    let instances_dir = instances_dir_of(dir);
+    (has_cfg || instances_dir.is_dir()).then(|| PrismInstall {
+        data_dir: dir.to_path_buf(),
+        instances_dir,
+        portable: portable || dir.join("portable.txt").is_file(),
+    })
+}
+
+/// Busca instalaciones de Prism Launcher en el sistema (normal, portable, Scoop, Flatpak).
+pub fn detect() -> Vec<PrismInstall> {
+    let mut found: Vec<PrismInstall> = Vec::new();
+    for (dir, portable) in candidate_dirs() {
+        if let Some(i) = install_at(&dir, portable)
+            && !found.iter().any(|f| f.instances_dir == i.instances_dir)
+        {
+            found.push(i);
+        }
+    }
+    found
+}
+
+/// Si `dir` es una instancia de Prism/MultiMC (tiene `mmc-pack.json`).
+pub fn is_instance_dir(dir: &Path) -> bool {
+    dir.join("mmc-pack.json").is_file()
+}
+
+/// Carpeta del juego dentro de una instancia: `.minecraft/` o `minecraft/`.
+fn game_dir_of(dir: &Path) -> Option<PathBuf> {
+    [".minecraft", "minecraft"]
+        .iter()
+        .map(|d| dir.join(d))
+        .find(|p| p.is_dir())
+}
+
+fn count_mods_dir(game: &Path) -> usize {
+    std::fs::read_dir(game.join("mods"))
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| {
+                    let n = e.file_name().to_string_lossy().to_lowercase();
+                    n.ends_with(".jar") || n.ends_with(".jar.disabled")
+                })
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+fn read_contents_dir(dir: &Path) -> Result<PackContents> {
+    let read = |rel: &str| std::fs::read_to_string(dir.join(rel)).ok();
+    let pack: MmcPack = serde_json::from_str(
+        &read("mmc-pack.json").ok_or_else(|| Error::Other("falta mmc-pack.json".into()))?,
+    )?;
+    let cfg = read("instance.cfg")
+        .map(|t| parse_cfg(&t))
+        .unwrap_or_default();
+    let mut patches = HashMap::new();
+    for c in &pack.components {
+        if let Some(text) = read(&format!("patches/{}.json", c.uid)) {
+            let patch: Patch = serde_json::from_str(&text)
+                .map_err(|e| Error::Other(format!("parche {} no válido: {e}", c.uid)))?;
+            patches.insert(c.uid.clone(), patch);
+        }
+    }
+    Ok(PackContents {
+        root: String::new(),
+        cfg,
+        components: pack.components,
+        patches,
+    })
+}
+
+/// Grupos de `instgroups.json`: carpeta de instancia -> grupo.
+fn read_groups(instances_dir: &Path) -> HashMap<String, String> {
+    #[derive(Deserialize)]
+    struct Groups {
+        #[serde(default)]
+        groups: HashMap<String, Group>,
+    }
+    #[derive(Deserialize)]
+    struct Group {
+        #[serde(default)]
+        instances: Vec<String>,
+    }
+    let Some(g) = std::fs::read(instances_dir.join("instgroups.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Groups>(&b).ok())
+    else {
+        return HashMap::new();
+    };
+    g.groups
+        .into_iter()
+        .flat_map(|(name, grp)| grp.instances.into_iter().map(move |i| (i, name.clone())))
+        .collect()
+}
+
+fn summarize(dir: &Path, groups: &HashMap<String, String>) -> Option<PrismInstance> {
+    let contents = read_contents_dir(dir).ok()?;
+    let folder = dir.file_name()?.to_string_lossy().into_owned();
+    let minecraft = contents
+        .components
+        .iter()
+        .find(|c| c.uid == "net.minecraft")
+        .and_then(|c| c.version())?
+        .to_owned();
+    let loader = contents
+        .components
+        .iter()
+        .find(|c| known_loader(&c.uid).is_some());
+    Some(PrismInstance {
+        path: dir.to_path_buf(),
+        name: contents
+            .cfg
+            .get("name")
+            .filter(|n| !n.trim().is_empty())
+            .cloned()
+            .unwrap_or_else(|| folder.clone()),
+        minecraft,
+        loader: loader.and_then(|c| loader_name(&c.uid)).map(str::to_owned),
+        loader_version: loader.and_then(|c| c.version()).map(str::to_owned),
+        mods: game_dir_of(dir).map_or(0, |g| count_mods_dir(&g)),
+        group: groups
+            .get(&folder)
+            .cloned()
+            .filter(|g| !g.trim().is_empty()),
+        custom: needs_profile(&contents),
+    })
+}
+
+/// Lista las instancias de Prism en `path`, que puede ser la carpeta de datos de Prism,
+/// la de instancias o una sola instancia.
+pub fn list_instances(path: &Path) -> Result<Vec<PrismInstance>> {
+    if !path.is_dir() {
+        return Err(Error::Other(format!(
+            "la carpeta {} no existe",
+            path.display()
+        )));
+    }
+    if is_instance_dir(path) {
+        let groups = path.parent().map(read_groups).unwrap_or_default();
+        return Ok(summarize(path, &groups).into_iter().collect());
+    }
+    let dir = match install_at(path, false) {
+        Some(i) if i.instances_dir.is_dir() => i.instances_dir,
+        _ => path.to_path_buf(),
+    };
+    let groups = read_groups(&dir);
+    let mut list: Vec<PrismInstance> = std::fs::read_dir(&dir)?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() && is_instance_dir(p))
+        .filter_map(|p| summarize(&p, &groups))
+        .collect();
+    list.sort_by_key(|i| i.name.to_lowercase());
+    Ok(list)
+}
+
+fn walk_files(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    // Límite por si hay enlaces simbólicos en bucle
+    if depth > 64 {
+        return Ok(());
+    }
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let Ok(meta) = std::fs::metadata(&path) else {
+            continue; // enlace roto
+        };
+        if meta.is_dir() {
+            walk_files(&path, depth + 1, out)?;
+        } else if meta.is_file() {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Copia `.minecraft/` de una instancia de Prism y sus librerías locales.
+fn copy_instance_dir(
+    src: &Path,
+    game_dir: &Path,
+    libraries_dir: &Path,
+    local: &[(String, String)],
+    progress: &(dyn Fn(u64, u64) + Send + Sync),
+) -> Result<()> {
+    for (rel, file) in local {
+        let from = src.join("libraries").join(file);
+        if !from.is_file() {
+            return Err(Error::Other(format!(
+                "falta la librería local {file} en la instancia"
+            )));
+        }
+        let dest = safe_join(libraries_dir, rel)
+            .ok_or_else(|| Error::Other(format!("ruta peligrosa en la instancia: {rel}")))?;
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(&from, &dest)?;
+    }
+    let Some(game_src) = game_dir_of(src) else {
+        progress(0, 0);
+        return Ok(()); // instancia sin abrir nunca: no hay nada que copiar
+    };
+    let mut files = Vec::new();
+    walk_files(&game_src, 0, &mut files)?;
+    let total = files.len() as u64;
+    for (i, from) in files.iter().enumerate() {
+        let rel = from.strip_prefix(&game_src).expect("dentro de la carpeta");
+        let dest = game_dir.join(rel);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(from, &dest)
+            .map_err(|e| Error::Other(format!("no se pudo copiar {}: {e}", from.display())))?;
+        if i % 50 == 0 {
+            progress(i as u64, total);
+        }
+    }
+    progress(total, total);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -835,5 +1204,82 @@ mod tests {
         let s = settings_from_cfg(&cfg, 10);
         assert_eq!((s.min_memory_mb, s.max_memory_mb), (2048, 8192));
         assert_eq!(settings_from_cfg(&HashMap::new(), 255).max_memory_mb, 6144);
+    }
+
+    #[test]
+    fn finds_installed_instances() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("PrismLauncher");
+        let inst = data.join("mis-instancias");
+        let write = |rel: &str, text: &str| {
+            let p = data.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        write(
+            "prismlauncher.cfg",
+            "[General]\nInstanceDir=mis-instancias\n",
+        );
+        write(
+            "mis-instancias/instgroups.json",
+            r#"{"formatVersion":"1","groups":{"Técnicos":{"hidden":false,"instances":["create"]}}}"#,
+        );
+        write(
+            "mis-instancias/create/instance.cfg",
+            "[General]\nname=Create 1.20\n",
+        );
+        write(
+            "mis-instancias/create/mmc-pack.json",
+            r#"{"components":[{"uid":"net.minecraft","version":"1.20.1"},{"uid":"net.minecraftforge","version":"47.3.0"}]}"#,
+        );
+        write("mis-instancias/create/.minecraft/mods/create.jar", "jar");
+        write(
+            "mis-instancias/create/.minecraft/mods/jei.jar.disabled",
+            "jar",
+        );
+        write(
+            "mis-instancias/create/.minecraft/saves/Mundo/level.dat",
+            "lvl",
+        );
+        write(
+            "mis-instancias/vanilla/mmc-pack.json",
+            r#"{"components":[{"uid":"org.lwjgl3","version":"3.3.3"},{"uid":"net.minecraft","version":"1.21.1"}]}"#,
+        );
+        // Carpeta temporal de Prism: no es una instancia
+        std::fs::create_dir_all(inst.join(".LAUNCHER_TEMP")).unwrap();
+
+        let install = install_at(&data, false).unwrap();
+        assert_eq!(install.instances_dir, inst);
+
+        // Vale la carpeta de datos, la de instancias o una instancia suelta
+        for path in [&data, &inst] {
+            let list = list_instances(path).unwrap();
+            assert_eq!(list.len(), 2);
+            assert_eq!(list[0].name, "Create 1.20");
+            assert_eq!(list[0].loader.as_deref(), Some("Forge"));
+            assert_eq!(list[0].mods, 2);
+            assert_eq!(list[0].group.as_deref(), Some("Técnicos"));
+            assert!(!list[0].custom);
+            assert_eq!(list[1].name, "vanilla");
+            assert_eq!(list[1].loader, None);
+        }
+        let one = list_instances(&inst.join("create")).unwrap();
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].group.as_deref(), Some("Técnicos"));
+        assert!(list_instances(&tmp.path().join("no-existe")).is_err());
+
+        let game = tmp.path().join("game");
+        copy_instance_dir(
+            &inst.join("create"),
+            &game,
+            &tmp.path().join("libs"),
+            &[],
+            &|_, _| {},
+        )
+        .unwrap();
+        assert!(game.join("mods/create.jar").exists());
+        assert!(game.join("saves/Mundo/level.dat").exists());
+        // La instancia original sigue intacta
+        assert!(inst.join("create/.minecraft/mods/create.jar").exists());
     }
 }
