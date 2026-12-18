@@ -529,6 +529,23 @@ mod tests {
         );
     }
 
+    /// La UI lee y devuelve estos objetos en camelCase (ver `src/lib/api.ts`).
+    #[test]
+    fn ui_gets_camel_case() {
+        let raw = r#"{"id":1,"name":"P","slug":"p","downloadCount":42.0,
+            "logo":{"thumbnailUrl":"https://x/y.png"},"authors":[{"name":"a"}]}"#;
+        let m: CfMod = serde_json::from_str(raw).unwrap();
+        let out = serde_json::to_value(&m).unwrap();
+        assert_eq!(out["downloadCount"], 42.0);
+        assert_eq!(out["logo"]["thumbnailUrl"], "https://x/y.png");
+        let f: CfFile = serde_json::from_str(
+            r#"{"id":5,"modId":7,"displayName":"D","fileName":"f.zip","downloadUrl":"https://u","fileDate":"x"}"#,
+        )
+        .unwrap();
+        let back: CfFile = serde_json::from_value(serde_json::to_value(&f).unwrap()).unwrap();
+        assert_eq!(back.download_url.as_deref(), Some("https://u"));
+    }
+
     #[tokio::test]
     async fn saves_and_removes_user_key() {
         let tmp = tempfile::tempdir().unwrap();

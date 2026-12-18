@@ -114,24 +114,26 @@ export type ModpackProgress = { done: number; total: number };
 export type BlockedFile = { name: string; file_name: string; url: string; folder: string };
 export type PackResult = { instance: Instance; blocked: BlockedFile[] };
 
+// CurseForge: el backend reenvía los objetos tal cual los da la API (camelCase),
+// y `cfInstall` los devuelve igual, así que aquí van en camelCase.
 export type CfMod = {
   id: number;
   name: string;
   slug: string;
   summary: string;
-  download_count: number;
-  logo: { thumbnail_url: string } | null;
+  downloadCount: number;
+  logo: { thumbnailUrl: string } | null;
   authors: { name: string }[];
 };
 
 export type CfFile = {
   id: number;
-  mod_id: number;
-  display_name: string;
-  file_name: string;
-  download_url: string | null;
-  game_versions: string[];
-  file_date: string;
+  modId: number;
+  displayName: string;
+  fileName: string;
+  downloadUrl: string | null;
+  gameVersions: string[];
+  fileDate: string;
 };
 
 export type CfKeyStatus = { source: "user" | "builtin" | "none"; builtin: boolean };

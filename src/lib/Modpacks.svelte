@@ -73,8 +73,8 @@
           title: m.name,
           author: m.authors[0]?.name ?? "",
           description: m.summary,
-          icon: m.logo?.thumbnail_url ?? null,
-          downloads: m.download_count,
+          icon: m.logo?.thumbnailUrl ?? null,
+          downloads: m.downloadCount,
         }));
       }
     });
@@ -106,9 +106,9 @@
       } else {
         list = (await api.cfFiles(Number(hit.id))).map((f) => ({
           id: String(f.id),
-          title: f.display_name,
-          meta: f.download_url ? f.game_versions.join(", ") : "No descargable desde el launcher",
-          ok: !!f.download_url,
+          title: f.displayName,
+          meta: f.downloadUrl ? f.gameVersions.join(", ") : "No descargable desde el launcher",
+          ok: !!f.downloadUrl,
           install: () => api.cfInstall(f),
         }));
       }
