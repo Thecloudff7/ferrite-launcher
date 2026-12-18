@@ -81,3 +81,41 @@ pnpm tauri dev
 ```
 
 También se pueden incrustar al compilar exportando las mismas variables. La sesión se guarda en `cloud.json` en la carpeta de datos.
+
+## Copias en Google Drive (mundos y configuración)
+
+Con el botón **Copias** de la barra se suben copias comprimidas de los mundos que elijas
+y, si quieres, de la configuración (`options.txt`, `servers.dat`, `config/`, `defaultconfigs/`)
+a una carpeta **Rust Launcher** de tu Google Drive. Desde otro PC se listan y se restauran:
+cada copia lleva la clave de la instancia en la cuenta del launcher, así que al instalar la
+instancia desde **Cuentas → Cuenta del launcher** sus copias aparecen con ella. También se
+puede restaurar la copia de una instancia en otra.
+
+- Se usa el permiso `drive.file`: el launcher solo ve los archivos que ha creado él.
+- Los tokens de Google se guardan solo en este PC (`backup_accounts.json`), nunca en Supabase.
+- Al restaurar, si el mundo ya existe en este PC se aparta como «Nombre (antes de restaurar 1)»; no se borra nada.
+- Hay que cerrar el juego antes de hacer o restaurar una copia.
+
+El código de los proveedores está en `crates/launcher-core/src/backup/`: el zip y el login
+OAuth son comunes, y OneDrive o Dropbox se añadirían como otra variante de `Provider`.
+
+### Crear el cliente OAuth de Google
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto.
+2. En **APIs y servicios → Biblioteca** activa **Google Drive API**.
+3. En **Google Auth Platform** (pantalla de consentimiento): tipo *Externo*, nombre de la app y correo.
+   En **Acceso a datos** añade el permiso `.../auth/drive.file`. En **Público**, pulsa
+   *Publicar app*: `drive.file` no es un permiso sensible, así que no hace falta verificación,
+   y en modo *Prueba* Google caduca la conexión cada 7 días.
+4. En **Clientes → Crear cliente** elige *App de escritorio* y copia el client ID y el secreto.
+5. Pásaselos al launcher (al ejecutar o al compilar):
+
+```sh
+MC_LAUNCHER_GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com \
+MC_LAUNCHER_GOOGLE_CLIENT_SECRET=GOCSPX-xxxx \
+pnpm tauri dev
+```
+
+El client ID se puede dejar en `DEFAULT_GOOGLE_CLIENT_ID` (`src-tauri/src/lib.rs`). El secreto de
+un cliente de escritorio no protege nada (va dentro de la app), pero mejor no subirlo al repo:
+en el CI se lee del secreto `MC_LAUNCHER_GOOGLE_CLIENT_SECRET`.

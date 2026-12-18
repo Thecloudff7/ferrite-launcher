@@ -50,6 +50,9 @@ jobs:
           # Variables opcionales del repo para usar otro proyecto de Supabase.
           MC_LAUNCHER_SUPABASE_URL: ${{ vars.MC_LAUNCHER_SUPABASE_URL }}
           MC_LAUNCHER_SUPABASE_KEY: ${{ vars.MC_LAUNCHER_SUPABASE_KEY }}
+          # Cliente OAuth de Google para las copias en Drive (ver README).
+          MC_LAUNCHER_GOOGLE_CLIENT_ID: ${{ vars.MC_LAUNCHER_GOOGLE_CLIENT_ID }}
+          MC_LAUNCHER_GOOGLE_CLIENT_SECRET: ${{ secrets.MC_LAUNCHER_GOOGLE_CLIENT_SECRET }}
 
       - uses: actions/upload-artifact@v4
         with:
