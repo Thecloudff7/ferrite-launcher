@@ -47,6 +47,9 @@ jobs:
           MC_LAUNCHER_MS_CLIENT_ID: ${{ vars.MC_LAUNCHER_MS_CLIENT_ID }}
           # Clave de la API de CurseForge, se incrusta en la app (como hacen otros launchers).
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          # Variables opcionales del repo para usar otro proyecto de Supabase.
+          MC_LAUNCHER_SUPABASE_URL: ${{ vars.MC_LAUNCHER_SUPABASE_URL }}
+          MC_LAUNCHER_SUPABASE_KEY: ${{ vars.MC_LAUNCHER_SUPABASE_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:

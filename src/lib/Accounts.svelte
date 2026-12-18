@@ -3,6 +3,7 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "$lib/Icon.svelte";
   import Avatar from "$lib/Avatar.svelte";
+  import Cloud from "$lib/Cloud.svelte";
   import { api, type AccountsView, type DeviceCode } from "$lib/api";
 
   let view = $state<AccountsView>({ accounts: [], microsoft_available: false });
@@ -170,6 +171,8 @@
       </div>
     </form>
   </div>
+
+  <Cloud />
 
   {#if dataDir}<footer class="muted mono">Datos en {dataDir}</footer>{/if}
 </div>

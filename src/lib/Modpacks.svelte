@@ -73,8 +73,8 @@
           title: m.name,
           author: m.authors[0]?.name ?? "",
           description: m.summary,
-          icon: m.logo?.thumbnail_url ?? null,
-          downloads: m.download_count,
+          icon: m.logo?.thumbnailUrl ?? null,
+          downloads: m.downloadCount,
         }));
       }
     });
@@ -106,9 +106,9 @@
       } else {
         list = (await api.cfFiles(Number(hit.id))).map((f) => ({
           id: String(f.id),
-          title: f.display_name,
-          meta: f.download_url ? f.game_versions.join(", ") : "No descargable desde el launcher",
-          ok: !!f.download_url,
+          title: f.displayName,
+          meta: f.downloadUrl ? f.gameVersions.join(", ") : "No descargable desde el launcher",
+          ok: !!f.downloadUrl,
           install: () => api.cfInstall(f),
         }));
       }
@@ -187,7 +187,7 @@
             aria-pressed={source === s.id}
             onclick={() => switchSource(s.id)}
             disabled={s.id === "curseforge" && !cfAvailable}
-            title={s.id === "curseforge" && !cfAvailable ? "Esta versión del launcher no tiene clave de CurseForge" : ""}
+            title={s.id === "curseforge" && !cfAvailable ? "Falta la clave de CurseForge: añádela en Ajustes" : ""}
           ><span class={`dot ${s.id}`}></span>{s.label}</button>
         {/each}
       </div>
@@ -212,7 +212,10 @@
         <ul>
           {#each blocked.files as f (f.file_name)}
             <li>
-              <a href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>{f.name}</a>
+              <span class="bname">
+                <a href={f.download_url} title="Abre CurseForge y empieza la descarga" onclick={(e) => { e.preventDefault(); openUrl(f.download_url); }}><Icon name="download" size={13} />{f.name}</a>
+                <a class="bpage" href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>ver página</a>
+              </span>
               <small class="mono">{f.file_name} → {f.folder}/</small>
             </li>
           {/each}
@@ -380,4 +383,7 @@
   @media (max-width: 1020px) {
     .details { flex-basis: 280px; }
   }
+  .bname { display: flex; align-items: baseline; gap: 10px; }
+  .bname a:first-child { display: inline-flex; align-items: center; gap: 5px; }
+  .bpage { font-size: 11px; color: var(--muted); }
 </style>

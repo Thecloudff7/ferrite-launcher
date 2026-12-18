@@ -1,7 +1,7 @@
 //! Comandos de modpacks (Modrinth y CurseForge).
 
 use launcher_core::curseforge::{self, BlockedFile, CfFile, CfMod, CurseForge};
-use launcher_core::instance::Instance;
+use launcher_core::instance::{Instance, PackSource};
 use launcher_core::modrinth::{self, ProjectVersion, SearchHit};
 use launcher_core::prism;
 use serde::Serialize;
@@ -18,7 +18,7 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-const DEFAULT_GROUP: &str = "Modpacks";
+pub(crate) const DEFAULT_GROUP: &str = "Modpacks";
 
 #[derive(Clone, Serialize)]
 struct ModpackProgress {
@@ -29,11 +29,11 @@ struct ModpackProgress {
 /// Resultado de instalar un modpack. `blocked` = mods que hay que bajar a mano (CurseForge).
 #[derive(Serialize)]
 pub struct PackResult {
-    instance: Instance,
-    blocked: Vec<BlockedFile>,
+    pub(crate) instance: Instance,
+    pub(crate) blocked: Vec<BlockedFile>,
 }
 
-fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
+pub(crate) fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
     move |done, total| {
         if total < 100 || done.is_multiple_of(10) || done == total {
             let _ = app.emit("modpack-progress", ModpackProgress { done, total });
@@ -41,11 +41,14 @@ fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
     }
 }
 
-fn cf(state: &AppState) -> CmdResult<&CurseForge> {
+/// Copia del cliente activo (barato: comparte el `reqwest::Client`).
+pub(crate) async fn cf(state: &AppState) -> CmdResult<CurseForge> {
     state
         .curseforge
-        .as_ref()
-        .ok_or_else(|| "esta versión del launcher no tiene clave de CurseForge".into())
+        .read()
+        .await
+        .clone()
+        .ok_or_else(|| "falta la clave de CurseForge: añádela en Ajustes".into())
 }
 
 #[tauri::command]
@@ -76,7 +79,7 @@ pub async fn modrinth_install(
     let bytes = modrinth::download_mrpack(&state.http, &version)
         .await
         .map_err(err)?;
-    let instance = modrinth::import(
+    let mut instance = modrinth::import(
         &state.http,
         &state.instances,
         &bytes,
@@ -85,6 +88,13 @@ pub async fn modrinth_install(
     )
     .await
     .map_err(err)?;
+    if !version.project_id.is_empty() {
+        instance.source = Some(PackSource::Modrinth {
+            project_id: version.project_id.clone(),
+            version_id: version.id.clone(),
+        });
+        state.instances.save(&instance).await.map_err(err)?;
+    }
     Ok(PackResult {
         instance,
         blocked: vec![],
@@ -92,8 +102,52 @@ pub async fn modrinth_install(
 }
 
 #[tauri::command]
-pub fn curseforge_available(state: State<'_, AppState>) -> bool {
-    state.curseforge.is_some()
+pub async fn curseforge_available(state: State<'_, AppState>) -> CmdResult<bool> {
+    Ok(state.curseforge.read().await.is_some())
+}
+
+/// De dónde sale la clave de CurseForge (nunca se devuelve la clave en sí).
+#[derive(Serialize)]
+pub struct CfKeyStatus {
+    /// `"user"` (pegada en Ajustes), `"builtin"` (incluida en la app) o `"none"`.
+    source: &'static str,
+    builtin: bool,
+}
+
+#[tauri::command]
+pub async fn curseforge_key_status(state: State<'_, AppState>) -> CmdResult<CfKeyStatus> {
+    let user = curseforge::load_user_key(&state.paths.curseforge_key_file()).await;
+    let builtin = state.builtin_cf_key.is_some();
+    let source = match (user.is_some(), builtin) {
+        (true, _) => "user",
+        (false, true) => "builtin",
+        _ => "none",
+    };
+    Ok(CfKeyStatus { source, builtin })
+}
+
+/// Guarda la clave del usuario tras comprobarla con la API, o la borra con
+/// `None` (vuelve a la clave incluida, si la hay).
+#[tauri::command]
+pub async fn set_curseforge_key(
+    state: State<'_, AppState>,
+    key: Option<String>,
+) -> CmdResult<CfKeyStatus> {
+    let key = key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty());
+    let client = match &key {
+        Some(k) => {
+            let client = CurseForge::new(state.http.clone(), Some(k.clone()))
+                .ok_or("la clave está vacía")?;
+            client.verify().await.map_err(err)?;
+            Some(client)
+        }
+        None => CurseForge::new(state.http.clone(), state.builtin_cf_key.clone()),
+    };
+    curseforge::save_user_key(&state.paths.curseforge_key_file(), key.as_deref())
+        .await
+        .map_err(err)?;
+    *state.curseforge.write().await = client;
+    curseforge_key_status(state).await
 }
 
 #[tauri::command]
@@ -102,7 +156,8 @@ pub async fn curseforge_search(
     query: String,
     offset: Option<u32>,
 ) -> CmdResult<Vec<CfMod>> {
-    cf(&state)?
+    cf(&state)
+        .await?
         .search(&query, offset.unwrap_or(0))
         .await
         .map_err(err)
@@ -110,7 +165,7 @@ pub async fn curseforge_search(
 
 #[tauri::command]
 pub async fn curseforge_files(state: State<'_, AppState>, mod_id: u64) -> CmdResult<Vec<CfFile>> {
-    cf(&state)?.files(mod_id).await.map_err(err)
+    cf(&state).await?.files(mod_id).await.map_err(err)
 }
 
 #[tauri::command]
@@ -119,7 +174,7 @@ pub async fn curseforge_install(
     state: State<'_, AppState>,
     file: CfFile,
 ) -> CmdResult<PackResult> {
-    let cf = cf(&state)?;
+    let cf = cf(&state).await?;
     let bytes = cf.download_pack(&file).await.map_err(err)?;
     let report = cf
         .import(
@@ -130,8 +185,14 @@ pub async fn curseforge_install(
         )
         .await
         .map_err(err)?;
+    let mut instance = report.instance;
+    instance.source = Some(PackSource::Curseforge {
+        mod_id: file.mod_id,
+        file_id: file.id,
+    });
+    state.instances.save(&instance).await.map_err(err)?;
     Ok(PackResult {
-        instance: report.instance,
+        instance,
         blocked: report.blocked,
     })
 }
@@ -202,7 +263,8 @@ async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdR
         });
     }
     if curseforge::is_curseforge_pack(&bytes) {
-        let report = cf(state)?
+        let report = cf(state)
+            .await?
             .import(&state.instances, &bytes, group, &progress(app))
             .await
             .map_err(err)?;
@@ -218,4 +280,41 @@ async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdR
         instance,
         blocked: vec![],
     })
+}
+
+/// Instalaciones de Prism Launcher encontradas en el sistema.
+#[tauri::command]
+pub async fn prism_detect() -> CmdResult<Vec<prism::PrismInstall>> {
+    tokio::task::spawn_blocking(prism::detect)
+        .await
+        .map_err(err)
+}
+
+/// Instancias de Prism en una carpeta (datos de Prism, carpeta de instancias o una instancia).
+#[tauri::command]
+pub async fn prism_list(path: PathBuf) -> CmdResult<Vec<prism::PrismInstance>> {
+    tokio::task::spawn_blocking(move || prism::list_instances(&path))
+        .await
+        .map_err(err)?
+        .map_err(err)
+}
+
+/// Copia una instancia de Prism al launcher. La de Prism no se modifica.
+#[tauri::command]
+pub async fn prism_import(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+    group: Option<String>,
+) -> CmdResult<Instance> {
+    prism::import_dir(
+        &state.http,
+        &state.instances,
+        &state.paths,
+        &path,
+        group,
+        &progress(&app),
+    )
+    .await
+    .map_err(err)
 }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "$lib/Icon.svelte";
-  import { instancesApi as api, type InstanceSettings } from "$lib/api";
+  import { instancesApi as api, modpacksApi, type CfKeyStatus, type InstanceSettings } from "$lib/api";
   import { THEMES, type ThemeId } from "$lib/theme";
 
   let { theme = $bindable() }: { theme: ThemeId } = $props();
@@ -11,9 +12,39 @@
   let error = $state("");
   let saved = $state(false);
 
+  const CF_CONSOLE = "https://console.curseforge.com/";
+  let cfStatus = $state<CfKeyStatus | null>(null);
+  let cfKey = $state("");
+  let cfBusy = $state(false);
+  let cfError = $state("");
+  let cfSaved = $state(false);
+
+  const cfLabel = $derived(
+    !cfStatus ? "" :
+    cfStatus.source === "user" ? "Usando tu clave" :
+    cfStatus.source === "builtin" ? "Usando la clave incluida en el launcher" :
+    "Sin clave: CurseForge está desactivado",
+  );
+
+  async function setCfKey(key: string | null) {
+    cfBusy = true;
+    cfError = "";
+    try {
+      cfStatus = await modpacksApi.setCfKey(key);
+      cfKey = "";
+      cfSaved = true;
+      setTimeout(() => (cfSaved = false), 1500);
+    } catch (e) {
+      cfError = String(e);
+    } finally {
+      cfBusy = false;
+    }
+  }
+
   const maxGb = $derived(defaults ? Math.round((defaults.max_memory_mb / 1024) * 2) / 2 : 0);
 
   onMount(async () => {
+    modpacksApi.cfKeyStatus().then((s) => (cfStatus = s)).catch((e) => (cfError = String(e)));
     try {
       defaults = await api.getDefaults();
       javaPath = defaults.java_path ?? "";
@@ -84,6 +115,42 @@
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </section>
+
+  <section class="section">
+    <h2 class="section-title">CurseForge <span class="tiny">clave de la API</span></h2>
+    <div class="row">
+      <div class="desc">
+        <h3><label for="cf-key">Clave de la API</label></h3>
+        <span class="secondary">
+          {#if cfStatus}<span class:ok={cfStatus.source !== "none"}>{cfLabel}</span>{" · "}{/if}Se consigue gratis en
+          <a href={CF_CONSOLE} onclick={(e) => { e.preventDefault(); openUrl(CF_CONSOLE); }}>console.curseforge.com</a>
+        </span>
+      </div>
+      <form class="cf" onsubmit={(e) => { e.preventDefault(); if (cfKey.trim()) setCfKey(cfKey); }}>
+        <input
+          id="cf-key"
+          class="mono cf-input"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          bind:value={cfKey}
+          placeholder={cfStatus?.source === "user" ? "••••••••  (guardada)" : "Pega tu clave"}
+          disabled={cfBusy}
+        />
+        <button type="submit" class="primary" disabled={cfBusy || !cfKey.trim()}>
+          {#if cfBusy}<Icon name="spinner" size={14} />{/if}Guardar
+        </button>
+        {#if cfStatus?.source === "user"}
+          <button type="button" class="ghost danger" disabled={cfBusy} onclick={() => setCfKey(null)}>Quitar</button>
+        {/if}
+      </form>
+    </div>
+    <p class="tiny">
+      {cfSaved ? "Guardado" : "Se comprueba con CurseForge antes de guardarla y se queda solo en este equipo."}
+      {#if cfStatus?.source === "user" && cfStatus.builtin}Si la quitas, se vuelve a usar la incluida.{/if}
+    </p>
+    {#if cfError}<p class="error" role="alert">{cfError}</p>{/if}
+  </section>
 </div>
 
 <style>
@@ -110,6 +177,8 @@
   .desc { display: flex; flex-direction: column; gap: 5px; }
   .desc h3 { font-weight: 550; }
   .java { width: 280px; }
+  .cf { display: flex; align-items: center; gap: 8px; }
+  .cf-input { width: 280px; }
 
   @media (max-width: 850px) { .samples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

@@ -61,7 +61,14 @@ export type Instance = {
   created_at: number;
   last_played: number | null;
   favorite?: boolean;
+  /** Modpack del que salió. */
+  source?: PackSource | null;
+  cloud_id?: string | null;
 };
+
+export type PackSource =
+  | { platform: "modrinth"; project_id: string; version_id: string }
+  | { platform: "curseforge"; mod_id: number; file_id: number };
 
 export type Stage = "version" | "libraries" | "natives" | "assets" | "java" | "loader";
 
@@ -101,6 +108,7 @@ export type SearchHit = {
 
 export type ProjectVersion = {
   id: string;
+  project_id: string;
   name: string;
   version_number: string;
   game_versions: string[];
@@ -111,28 +119,32 @@ export type ProjectVersion = {
 
 export type ModpackProgress = { done: number; total: number };
 
-export type BlockedFile = { name: string; file_name: string; url: string; folder: string };
+export type BlockedFile = { name: string; file_name: string; url: string; download_url: string; folder: string };
 export type PackResult = { instance: Instance; blocked: BlockedFile[] };
 
+// CurseForge: el backend reenvía los objetos tal cual los da la API (camelCase),
+// y `cfInstall` los devuelve igual, así que aquí van en camelCase.
 export type CfMod = {
   id: number;
   name: string;
   slug: string;
   summary: string;
-  download_count: number;
-  logo: { thumbnail_url: string } | null;
+  downloadCount: number;
+  logo: { thumbnailUrl: string } | null;
   authors: { name: string }[];
 };
 
 export type CfFile = {
   id: number;
-  mod_id: number;
-  display_name: string;
-  file_name: string;
-  download_url: string | null;
-  game_versions: string[];
-  file_date: string;
+  modId: number;
+  displayName: string;
+  fileName: string;
+  downloadUrl: string | null;
+  gameVersions: string[];
+  fileDate: string;
 };
+
+export type CfKeyStatus = { source: "user" | "builtin" | "none"; builtin: boolean };
 
 export const modpacksApi = {
   search: (query: string, offset = 0) => invoke<SearchHit[]>("modrinth_search", { query, offset }),
@@ -141,9 +153,29 @@ export const modpacksApi = {
   importFile: (bytes: Uint8Array) => invoke<PackResult>("import_pack", bytes),
   importPath: (path: string) => invoke<PackResult>("import_pack_file", { path }),
   cfAvailable: () => invoke<boolean>("curseforge_available"),
+  cfKeyStatus: () => invoke<CfKeyStatus>("curseforge_key_status"),
+  setCfKey: (key: string | null) => invoke<CfKeyStatus>("set_curseforge_key", { key }),
   cfSearch: (query: string, offset = 0) => invoke<CfMod[]>("curseforge_search", { query, offset }),
   cfFiles: (modId: number) => invoke<CfFile[]>("curseforge_files", { modId }),
   cfInstall: (file: CfFile) => invoke<PackResult>("curseforge_install", { file }),
+};
+
+export type PrismInstall = { data_dir: string; instances_dir: string; portable: boolean };
+export type PrismInstance = {
+  path: string;
+  name: string;
+  minecraft: string;
+  loader: string | null;
+  loader_version: string | null;
+  mods: number;
+  group: string | null;
+  custom: boolean;
+};
+
+export const prismApi = {
+  detect: () => invoke<PrismInstall[]>("prism_detect"),
+  list: (path: string) => invoke<PrismInstance[]>("prism_list", { path }),
+  importInstance: (path: string, group: string | null) => invoke<Instance>("prism_import", { path, group }),
 };
 
 export const SUPPORTED_LOADERS = ["fabric", "quilt", "forge", "neoforge", "minecraft"];
@@ -154,3 +186,81 @@ export function loaderLabel(l: LoaderSpec | null) {
   const names: Record<LoaderKind, string> = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };
   return `${names[l.kind]} ${l.version}`;
 }
+
+// ---------- Mods, resource packs y shaders de una instancia ----------
+
+export type ContentKind = "mods" | "resourcepacks" | "shaderpacks";
+
+export type ContentItem = {
+  /** Nombre real en disco (con `.disabled` si está desactivado). */
+  file_name: string;
+  enabled: boolean;
+  name: string;
+  mod_id: string | null;
+  version: string | null;
+  authors: string[];
+  description: string | null;
+  /** Icono incrustado como data URL. */
+  icon: string | null;
+  size: number;
+  modified: number;
+  is_dir: boolean;
+};
+
+export type VersionFile = ProjectVersion["files"][number];
+
+export type RemoteInfo = {
+  file_name: string;
+  project_id: string;
+  slug: string | null;
+  title: string | null;
+  icon_url: string | null;
+  current: string | null;
+  update: { version_id: string; version_number: string; date_published: string; file: VersionFile } | null;
+};
+
+export type ContentProgress = { instance_id: string; done: number; total: number };
+export type UpdateResult = { items: ContentItem[]; failed: [string, string][] };
+
+export const contentApi = {
+  list: (id: string, kind: ContentKind) => invoke<ContentItem[]>("list_content", { id, kind }),
+  setEnabled: (id: string, kind: ContentKind, files: string[], enabled: boolean) =>
+    invoke<ContentItem[]>("set_content_enabled", { id, kind, files, enabled }),
+  remove: (id: string, kind: ContentKind, files: string[]) => invoke<ContentItem[]>("remove_content", { id, kind, files }),
+  addFiles: (id: string, kind: ContentKind, paths: string[]) => invoke<ContentItem[]>("add_content_files", { id, kind, paths }),
+  openFolder: (id: string, kind: ContentKind) => invoke<void>("open_content_folder", { id, kind }),
+  checkUpdates: (id: string, kind: ContentKind) => invoke<RemoteInfo[]>("check_content_updates", { id, kind }),
+  update: (id: string, kind: ContentKind, updates: { file_name: string; file: VersionFile }[]) =>
+    invoke<UpdateResult>("update_content", { id, kind, updates }),
+};
+
+export type CloudStatus = { available: boolean; email: string | null };
+
+export type CloudItem = {
+  key: string;
+  name: string;
+  group: string | null;
+  version: string;
+  loader: LoaderSpec | null;
+  source: PackSource | null;
+  custom_loader: string | null;
+  custom_loader_version: string | null;
+  min_memory_mb: number;
+  max_memory_mb: number;
+  favorite: boolean;
+  updated_at: number;
+  /** Ya está en este PC. */
+  local: boolean;
+};
+
+export const cloudApi = {
+  status: () => invoke<CloudStatus>("cloud_status"),
+  signUp: (email: string, password: string) =>
+    invoke<{ status: CloudStatus; confirm_email: boolean }>("cloud_sign_up", { email, password }),
+  signIn: (email: string, password: string) => invoke<CloudStatus>("cloud_sign_in", { email, password }),
+  signOut: () => invoke<CloudStatus>("cloud_sign_out"),
+  list: () => invoke<CloudItem[]>("cloud_list"),
+  sync: () => invoke<CloudItem[]>("cloud_sync"),
+  forget: (key: string) => invoke<CloudItem[]>("cloud_forget", { key }),
+  restore: (key: string) => invoke<PackResult>("cloud_restore", { key }),
+};

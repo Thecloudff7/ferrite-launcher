@@ -8,13 +8,15 @@
   import Settings from "$lib/Settings.svelte";
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
+  import ContentManager from "$lib/ContentManager.svelte";
   import Icon from "$lib/Icon.svelte";
   import Avatar from "$lib/Avatar.svelte";
+  import WindowControls from "$lib/WindowControls.svelte";
   import type { AccountsView, Instance } from "$lib/api";
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
   import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  type Page = "library" | "modpacks" | "console" | "settings" | "accounts";
+  type Page = "library" | "modpacks" | "console" | "settings" | "accounts" | "content";
   let page = $state<Page>("library");
   let accounts = $state<AccountsView | null>(null);
   let version = $state("");
@@ -28,6 +30,8 @@
   const current = $derived(lib.selected);
   const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
   const act = $derived(lib.activity);
+  // macOS conserva los semáforos nativos sobre la barra; Windows y Linux usan los botones propios.
+  const isMac = /Mac/i.test(navigator.userAgent);
 
   const NAV: [Page, string][] = [
     ["library", "Biblioteca"],
@@ -68,7 +72,8 @@
 <svelte:window onkeydown={onkey} onclick={() => (paletteOpen = false)} />
 
 <div class="app">
-  <header class="titlebar">
+  <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
+  <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
     <div class="brand"><span class="brand-mark"><Icon name="blocks" size={18} stroke={2.2} /></span>Nexus</div>
     <span class="sep"></span>
     <nav class="mainnav" aria-label="Navegación principal">
@@ -91,7 +96,7 @@
         <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
       </button>
       {#if paletteOpen}
-        <div class="palette-menu" role="menu" aria-label="Color de acento">
+        <div class="palette-menu" role="menu" aria-label="Color de acento" data-tauri-drag-region="false">
           {#each THEMES as t (t.id)}
             <button role="menuitemradio" aria-checked={t.id === theme} class:on={t.id === theme} onclick={() => { theme = t.id; paletteOpen = false; }}>
               <span class="swatch" style:background={t.color}></span>{t.name}<span class="grow"></span>{#if t.id === theme}<Icon name="check" size={14} />{/if}
@@ -110,11 +115,13 @@
         <span class="profile-label">Añadir cuenta</span>
       {/if}
     </button>
+    {#if !isMac}<WindowControls />{/if}
   </header>
 
   <div class="toolbar">
     <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
     <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
+    <button class:on={page === "content"} onclick={() => (page = "content")} disabled={!current}><Icon name="box" />Mods</button>
     <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
     <button onclick={() => current && lib.openFolder(current)} disabled={!current}><Icon name="folder-open" />Carpeta</button>
     <span class="grow"></span>
@@ -147,11 +154,13 @@
         <Instances
           hasAccount={!!active}
           onedit={(i) => (editing = i)}
+          onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
           oncreate={() => (creating = true)}
           onaccounts={() => (page = "accounts")}
         />
       </div>
       <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
+      <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
       <div class="page" hidden={page !== "accounts"}><Accounts onchange={(v) => (accounts = v)} /></div>
@@ -198,7 +207,9 @@
   .titlebar {
     display: flex; align-items: center; gap: 10px; height: 48px; flex: none; padding: 0 16px;
     background: var(--side); border-bottom: 1px solid var(--line);
+    padding-right: 0; user-select: none; -webkit-user-select: none;
   }
+  .titlebar.mac { padding-left: 84px; padding-right: 16px; }
   .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: -0.55px; white-space: nowrap; }
   .mainnav { display: flex; align-items: center; gap: 4px; }
   .mainnav button { position: relative; min-height: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; }
@@ -226,6 +237,7 @@
     background: var(--bg); border-bottom: 1px solid var(--line);
   }
   .toolbar .search { flex: 1; max-width: 260px; }
+  .toolbar button.on { background: var(--selected); border-color: var(--focus); }
   kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 
   .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); }
