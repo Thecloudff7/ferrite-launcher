@@ -316,7 +316,7 @@
             aria-pressed={pane === p.id}
             onclick={() => switchPane(p.id)}
             disabled={busy || !!blocked || (p.id === "curseforge" && !cfAvailable)}
-            title={p.id === "curseforge" && !cfAvailable ? "Esta versión del launcher no tiene clave de CurseForge" : ""}
+            title={p.id === "curseforge" && !cfAvailable ? "Falta la clave de CurseForge: añádela en Ajustes" : ""}
           >
             <span class="source-icon" style:--source-color={p.color}><Icon name={p.icon} size={14} /></span>
             <span class="source-name">{p.label}</span>

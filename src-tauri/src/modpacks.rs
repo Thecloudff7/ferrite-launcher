@@ -41,11 +41,14 @@ fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
     }
 }
 
-fn cf(state: &AppState) -> CmdResult<&CurseForge> {
+/// Copia del cliente activo (barato: comparte el `reqwest::Client`).
+async fn cf(state: &AppState) -> CmdResult<CurseForge> {
     state
         .curseforge
-        .as_ref()
-        .ok_or_else(|| "esta versión del launcher no tiene clave de CurseForge".into())
+        .read()
+        .await
+        .clone()
+        .ok_or_else(|| "falta la clave de CurseForge: añádela en Ajustes".into())
 }
 
 #[tauri::command]
@@ -92,8 +95,52 @@ pub async fn modrinth_install(
 }
 
 #[tauri::command]
-pub fn curseforge_available(state: State<'_, AppState>) -> bool {
-    state.curseforge.is_some()
+pub async fn curseforge_available(state: State<'_, AppState>) -> CmdResult<bool> {
+    Ok(state.curseforge.read().await.is_some())
+}
+
+/// De dónde sale la clave de CurseForge (nunca se devuelve la clave en sí).
+#[derive(Serialize)]
+pub struct CfKeyStatus {
+    /// `"user"` (pegada en Ajustes), `"builtin"` (incluida en la app) o `"none"`.
+    source: &'static str,
+    builtin: bool,
+}
+
+#[tauri::command]
+pub async fn curseforge_key_status(state: State<'_, AppState>) -> CmdResult<CfKeyStatus> {
+    let user = curseforge::load_user_key(&state.paths.curseforge_key_file()).await;
+    let builtin = state.builtin_cf_key.is_some();
+    let source = match (user.is_some(), builtin) {
+        (true, _) => "user",
+        (false, true) => "builtin",
+        _ => "none",
+    };
+    Ok(CfKeyStatus { source, builtin })
+}
+
+/// Guarda la clave del usuario tras comprobarla con la API, o la borra con
+/// `None` (vuelve a la clave incluida, si la hay).
+#[tauri::command]
+pub async fn set_curseforge_key(
+    state: State<'_, AppState>,
+    key: Option<String>,
+) -> CmdResult<CfKeyStatus> {
+    let key = key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty());
+    let client = match &key {
+        Some(k) => {
+            let client = CurseForge::new(state.http.clone(), Some(k.clone()))
+                .ok_or("la clave está vacía")?;
+            client.verify().await.map_err(err)?;
+            Some(client)
+        }
+        None => CurseForge::new(state.http.clone(), state.builtin_cf_key.clone()),
+    };
+    curseforge::save_user_key(&state.paths.curseforge_key_file(), key.as_deref())
+        .await
+        .map_err(err)?;
+    *state.curseforge.write().await = client;
+    curseforge_key_status(state).await
 }
 
 #[tauri::command]
@@ -102,7 +149,8 @@ pub async fn curseforge_search(
     query: String,
     offset: Option<u32>,
 ) -> CmdResult<Vec<CfMod>> {
-    cf(&state)?
+    cf(&state)
+        .await?
         .search(&query, offset.unwrap_or(0))
         .await
         .map_err(err)
@@ -110,7 +158,7 @@ pub async fn curseforge_search(
 
 #[tauri::command]
 pub async fn curseforge_files(state: State<'_, AppState>, mod_id: u64) -> CmdResult<Vec<CfFile>> {
-    cf(&state)?.files(mod_id).await.map_err(err)
+    cf(&state).await?.files(mod_id).await.map_err(err)
 }
 
 #[tauri::command]
@@ -119,7 +167,7 @@ pub async fn curseforge_install(
     state: State<'_, AppState>,
     file: CfFile,
 ) -> CmdResult<PackResult> {
-    let cf = cf(&state)?;
+    let cf = cf(&state).await?;
     let bytes = cf.download_pack(&file).await.map_err(err)?;
     let report = cf
         .import(
@@ -202,7 +250,8 @@ async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdR
         });
     }
     if curseforge::is_curseforge_pack(&bytes) {
-        let report = cf(state)?
+        let report = cf(state)
+            .await?
             .import(&state.instances, &bytes, group, &progress(app))
             .await
             .map_err(err)?;

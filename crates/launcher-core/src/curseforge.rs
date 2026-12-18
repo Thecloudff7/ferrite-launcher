@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -196,7 +197,68 @@ pub struct ImportReport {
     pub blocked: Vec<BlockedFile>,
 }
 
+fn check_key(res: &reqwest::Response) -> Result<()> {
+    use reqwest::StatusCode;
+    if matches!(
+        res.status(),
+        StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED
+    ) {
+        return Err(Error::Other("CurseForge rechazó la clave de la API".into()));
+    }
+    Ok(())
+}
+
+/// Lee la clave guardada por el usuario (`None` si no hay o está vacía).
+pub async fn load_user_key(path: &Path) -> Option<String> {
+    let key = tokio::fs::read_to_string(path).await.ok()?;
+    let key = key.trim();
+    (!key.is_empty()).then(|| key.to_owned())
+}
+
+/// Guarda la clave del usuario, o la borra con `None`. En Unix el archivo
+/// queda solo legible por el usuario (0600).
+pub async fn save_user_key(path: &Path, key: Option<&str>) -> Result<()> {
+    use tokio::io::AsyncWriteExt;
+
+    let Some(key) = key.map(str::trim).filter(|k| !k.is_empty()) else {
+        return match tokio::fs::remove_file(path).await {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        };
+    };
+    if let Some(dir) = path.parent() {
+        tokio::fs::create_dir_all(dir).await?;
+    }
+    let mut opts = tokio::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let mut file = opts.open(path).await?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))
+            .await?;
+    }
+    file.write_all(key.as_bytes()).await?;
+    file.flush().await?;
+    Ok(())
+}
+
 impl CurseForge {
+    /// Comprueba que la API acepta la clave.
+    pub async fn verify(&self) -> Result<()> {
+        let res = self
+            .http
+            .get(format!("{API}/games/{MINECRAFT}"))
+            .header("x-api-key", &self.key)
+            .send()
+            .await?;
+        check_key(&res)?;
+        res.error_for_status()?;
+        Ok(())
+    }
+
     /// Devuelve `None` si no hay clave configurada.
     pub fn new(http: reqwest::Client, key: Option<String>) -> Option<Self> {
         let key = key.filter(|k| !k.trim().is_empty())?;
@@ -218,9 +280,7 @@ impl CurseForge {
             .header("x-api-key", &self.key)
             .send()
             .await?;
-        if res.status() == reqwest::StatusCode::FORBIDDEN {
-            return Err(Error::Other("CurseForge rechazó la clave de la API".into()));
-        }
+        check_key(&res)?;
         Ok(res.error_for_status()?.json::<Data<T>>().await?.data)
     }
 
@@ -236,9 +296,7 @@ impl CurseForge {
             .header("x-api-key", &self.key)
             .send()
             .await?;
-        if res.status() == reqwest::StatusCode::FORBIDDEN {
-            return Err(Error::Other("CurseForge rechazó la clave de la API".into()));
-        }
+        check_key(&res)?;
         Ok(res.error_for_status()?.json::<Data<T>>().await?.data)
     }
 
@@ -469,6 +527,25 @@ mod tests {
                 .join("config/x.toml")
                 .exists()
         );
+    }
+
+    #[tokio::test]
+    async fn saves_and_removes_user_key() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("sub/curseforge_key");
+        assert_eq!(load_user_key(&path).await, None);
+        save_user_key(&path, Some("  abc  ")).await.unwrap();
+        assert_eq!(load_user_key(&path).await.as_deref(), Some("abc"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        save_user_key(&path, None).await.unwrap();
+        assert!(!path.exists());
+        save_user_key(&path, Some(" ")).await.unwrap();
+        assert_eq!(load_user_key(&path).await, None);
     }
 
     #[test]

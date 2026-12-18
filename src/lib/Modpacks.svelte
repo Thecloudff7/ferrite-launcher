@@ -187,7 +187,7 @@
             aria-pressed={source === s.id}
             onclick={() => switchSource(s.id)}
             disabled={s.id === "curseforge" && !cfAvailable}
-            title={s.id === "curseforge" && !cfAvailable ? "Esta versión del launcher no tiene clave de CurseForge" : ""}
+            title={s.id === "curseforge" && !cfAvailable ? "Falta la clave de CurseForge: añádela en Ajustes" : ""}
           ><span class={`dot ${s.id}`}></span>{s.label}</button>
         {/each}
       </div>
