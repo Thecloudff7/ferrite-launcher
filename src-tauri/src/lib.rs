@@ -77,21 +77,24 @@ pub fn run() {
                 .or_else(|| option_env!("CURSEFORGE_API_KEY").map(str::to_owned));
             let curseforge = CurseForge::new(http.clone(), cf_key);
 
-            // Proyecto de Supabase: variable al ejecutar o incrustada al compilar.
-            let env = |name: &str, built: Option<&str>| {
+            // Proyecto de Supabase: variable al ejecutar > al compilar > el del proyecto.
+            let env = |name: &str, built: Option<&str>, default: &str| {
                 std::env::var(name)
                     .ok()
                     .and_then(|s| non_empty(&s))
                     .or_else(|| built.and_then(non_empty))
+                    .or_else(|| non_empty(default))
             };
             let cloud = CloudConfig::new(
                 env(
                     "MC_LAUNCHER_SUPABASE_URL",
                     option_env!("MC_LAUNCHER_SUPABASE_URL"),
+                    DEFAULT_SUPABASE_URL,
                 ),
                 env(
                     "MC_LAUNCHER_SUPABASE_KEY",
                     option_env!("MC_LAUNCHER_SUPABASE_KEY"),
+                    DEFAULT_SUPABASE_KEY,
                 ),
             )
             .map(|cfg| Cloud::new(http.clone(), cfg));
