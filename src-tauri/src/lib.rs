@@ -1,4 +1,5 @@
 mod accounts;
+mod cloud;
 mod content;
 mod instances;
 mod modpacks;
@@ -6,6 +7,7 @@ mod modpacks;
 use std::collections::HashSet;
 
 use launcher_core::auth::AccountStore;
+use launcher_core::cloud::{Cloud, CloudConfig, Session, SessionStore};
 use launcher_core::curseforge::{self, CurseForge};
 use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
@@ -28,11 +30,21 @@ pub struct AppState {
     pub curseforge: RwLock<Option<CurseForge>>,
     /// Clave incrustada al compilar o pasada por variable (no se muestra en la UI).
     pub builtin_cf_key: Option<String>,
+    /// Cuenta del launcher en Supabase. `None` si se compiló sin proyecto.
+    pub cloud: Option<Cloud>,
+    pub cloud_store: SessionStore,
+    pub cloud_session: Mutex<Option<Session>>,
 }
 
 /// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
 /// Se puede cambiar con la variable `MC_LAUNCHER_MS_CLIENT_ID`.
 const DEFAULT_MS_CLIENT_ID: &str = "1493a1ad-76e7-4b54-a896-e890f510ee42";
+
+/// Proyecto de Supabase de la cuenta del launcher. Tampoco es secreto: la clave
+/// publicable solo deja hacer lo que permiten las políticas RLS de `supabase/schema.sql`.
+/// Se puede cambiar con `MC_LAUNCHER_SUPABASE_URL` y `MC_LAUNCHER_SUPABASE_KEY`.
+const DEFAULT_SUPABASE_URL: &str = "https://bdqpgjhtkejhzzugxnrc.supabase.co";
+const DEFAULT_SUPABASE_KEY: &str = "sb_publishable_SMFGZOXU8-vTh6YRQIvkjA_1LNLSFK1";
 
 pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now()
@@ -74,6 +86,30 @@ pub fn run() {
             let curseforge =
                 CurseForge::new(http.clone(), user_cf_key.or_else(|| builtin_cf_key.clone()));
 
+            // Proyecto de Supabase: variable al ejecutar > al compilar > el del proyecto.
+            let env = |name: &str, built: Option<&str>, default: &str| {
+                std::env::var(name)
+                    .ok()
+                    .and_then(|s| non_empty(&s))
+                    .or_else(|| built.and_then(non_empty))
+                    .or_else(|| non_empty(default))
+            };
+            let cloud = CloudConfig::new(
+                env(
+                    "MC_LAUNCHER_SUPABASE_URL",
+                    option_env!("MC_LAUNCHER_SUPABASE_URL"),
+                    DEFAULT_SUPABASE_URL,
+                ),
+                env(
+                    "MC_LAUNCHER_SUPABASE_KEY",
+                    option_env!("MC_LAUNCHER_SUPABASE_KEY"),
+                    DEFAULT_SUPABASE_KEY,
+                ),
+            )
+            .map(|cfg| Cloud::new(http.clone(), cfg));
+            let cloud_store = SessionStore::new(paths.cloud_file());
+            let cloud_session = tauri::async_runtime::block_on(cloud_store.load());
+
             app.manage(AppState {
                 curseforge: RwLock::new(curseforge),
                 builtin_cf_key,
@@ -84,6 +120,9 @@ pub fn run() {
                 manifest: Mutex::new(None),
                 running: Mutex::new(HashSet::new()),
                 ms_client_id,
+                cloud,
+                cloud_store,
+                cloud_session: Mutex::new(cloud_session),
             });
             Ok(())
         })
@@ -129,6 +168,14 @@ pub fn run() {
             modpacks::prism_detect,
             modpacks::prism_list,
             modpacks::prism_import,
+            cloud::cloud_status,
+            cloud::cloud_sign_up,
+            cloud::cloud_sign_in,
+            cloud::cloud_sign_out,
+            cloud::cloud_list,
+            cloud::cloud_sync,
+            cloud::cloud_forget,
+            cloud::cloud_restore,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar la aplicación");

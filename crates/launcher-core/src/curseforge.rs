@@ -328,6 +328,12 @@ impl CurseForge {
         Ok(res.error_for_status()?.json::<Data<T>>().await?.data)
     }
 
+    /// Un archivo concreto de un modpack.
+    pub async fn file(&self, mod_id: u64, file_id: u64) -> Result<CfFile> {
+        self.get(&format!("/mods/{mod_id}/files/{file_id}"), &[])
+            .await
+    }
+
     /// Busca modpacks; con `query` vacía devuelve los más populares.
     pub async fn search(&self, query: &str, offset: u32) -> Result<Vec<CfMod>> {
         let offset = offset.to_string();

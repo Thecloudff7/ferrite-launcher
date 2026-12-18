@@ -1,7 +1,7 @@
 //! Comandos de modpacks (Modrinth y CurseForge).
 
 use launcher_core::curseforge::{self, BlockedFile, CfFile, CfMod, CurseForge};
-use launcher_core::instance::Instance;
+use launcher_core::instance::{Instance, PackSource};
 use launcher_core::modrinth::{self, ProjectVersion, SearchHit};
 use launcher_core::prism;
 use serde::Serialize;
@@ -18,7 +18,7 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-const DEFAULT_GROUP: &str = "Modpacks";
+pub(crate) const DEFAULT_GROUP: &str = "Modpacks";
 
 #[derive(Clone, Serialize)]
 struct ModpackProgress {
@@ -29,11 +29,11 @@ struct ModpackProgress {
 /// Resultado de instalar un modpack. `blocked` = mods que hay que bajar a mano (CurseForge).
 #[derive(Serialize)]
 pub struct PackResult {
-    instance: Instance,
-    blocked: Vec<BlockedFile>,
+    pub(crate) instance: Instance,
+    pub(crate) blocked: Vec<BlockedFile>,
 }
 
-fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
+pub(crate) fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
     move |done, total| {
         if total < 100 || done.is_multiple_of(10) || done == total {
             let _ = app.emit("modpack-progress", ModpackProgress { done, total });
@@ -42,7 +42,7 @@ fn progress(app: &AppHandle) -> impl Fn(u64, u64) + Send + Sync + '_ {
 }
 
 /// Copia del cliente activo (barato: comparte el `reqwest::Client`).
-async fn cf(state: &AppState) -> CmdResult<CurseForge> {
+pub(crate) async fn cf(state: &AppState) -> CmdResult<CurseForge> {
     state
         .curseforge
         .read()
@@ -79,7 +79,7 @@ pub async fn modrinth_install(
     let bytes = modrinth::download_mrpack(&state.http, &version)
         .await
         .map_err(err)?;
-    let instance = modrinth::import(
+    let mut instance = modrinth::import(
         &state.http,
         &state.instances,
         &bytes,
@@ -88,6 +88,13 @@ pub async fn modrinth_install(
     )
     .await
     .map_err(err)?;
+    if !version.project_id.is_empty() {
+        instance.source = Some(PackSource::Modrinth {
+            project_id: version.project_id.clone(),
+            version_id: version.id.clone(),
+        });
+        state.instances.save(&instance).await.map_err(err)?;
+    }
     Ok(PackResult {
         instance,
         blocked: vec![],
@@ -178,8 +185,14 @@ pub async fn curseforge_install(
         )
         .await
         .map_err(err)?;
+    let mut instance = report.instance;
+    instance.source = Some(PackSource::Curseforge {
+        mod_id: file.mod_id,
+        file_id: file.id,
+    });
+    state.instances.save(&instance).await.map_err(err)?;
     Ok(PackResult {
-        instance: report.instance,
+        instance,
         blocked: report.blocked,
     })
 }

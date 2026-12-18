@@ -121,6 +121,17 @@ pub async fn versions(http: &reqwest::Client, project: &str) -> Result<Vec<Proje
         .await?)
 }
 
+/// Una versión concreta por su id.
+pub async fn version(http: &reqwest::Client, id: &str) -> Result<ProjectVersion> {
+    Ok(http
+        .get(format!("{API}/version/{id}"))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?)
+}
+
 /// Descarga el `.mrpack` de una versión y lo devuelve en memoria.
 pub async fn download_mrpack(http: &reqwest::Client, version: &ProjectVersion) -> Result<Vec<u8>> {
     let file = version
