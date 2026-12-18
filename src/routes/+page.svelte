@@ -10,6 +10,7 @@
   import InstanceEditor from "$lib/InstanceEditor.svelte";
   import Icon from "$lib/Icon.svelte";
   import Avatar from "$lib/Avatar.svelte";
+  import WindowControls from "$lib/WindowControls.svelte";
   import type { AccountsView, Instance } from "$lib/api";
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
   import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
@@ -28,6 +29,8 @@
   const current = $derived(lib.selected);
   const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
   const act = $derived(lib.activity);
+  // macOS conserva los semáforos nativos sobre la barra; Windows y Linux usan los botones propios.
+  const isMac = /Mac/i.test(navigator.userAgent);
 
   const NAV: [Page, string][] = [
     ["library", "Biblioteca"],
@@ -68,7 +71,8 @@
 <svelte:window onkeydown={onkey} onclick={() => (paletteOpen = false)} />
 
 <div class="app">
-  <header class="titlebar">
+  <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
+  <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
     <div class="brand"><span class="brand-mark"><Icon name="blocks" size={18} stroke={2.2} /></span>Nexus</div>
     <span class="sep"></span>
     <nav class="mainnav" aria-label="Navegación principal">
@@ -91,7 +95,7 @@
         <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
       </button>
       {#if paletteOpen}
-        <div class="palette-menu" role="menu" aria-label="Color de acento">
+        <div class="palette-menu" role="menu" aria-label="Color de acento" data-tauri-drag-region="false">
           {#each THEMES as t (t.id)}
             <button role="menuitemradio" aria-checked={t.id === theme} class:on={t.id === theme} onclick={() => { theme = t.id; paletteOpen = false; }}>
               <span class="swatch" style:background={t.color}></span>{t.name}<span class="grow"></span>{#if t.id === theme}<Icon name="check" size={14} />{/if}
@@ -110,6 +114,7 @@
         <span class="profile-label">Añadir cuenta</span>
       {/if}
     </button>
+    {#if !isMac}<WindowControls />{/if}
   </header>
 
   <div class="toolbar">
@@ -198,7 +203,9 @@
   .titlebar {
     display: flex; align-items: center; gap: 10px; height: 48px; flex: none; padding: 0 16px;
     background: var(--side); border-bottom: 1px solid var(--line);
+    padding-right: 0; user-select: none; -webkit-user-select: none;
   }
+  .titlebar.mac { padding-left: 84px; padding-right: 16px; }
   .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: -0.55px; white-space: nowrap; }
   .mainnav { display: flex; align-items: center; gap: 4px; }
   .mainnav button { position: relative; min-height: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; }
