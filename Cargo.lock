@@ -1897,6 +1897,7 @@ dependencies = [
 name = "launcher-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "directories",
  "futures",
  "hex",
@@ -1908,6 +1909,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "toml",
  "uuid",
  "zip",
 ]

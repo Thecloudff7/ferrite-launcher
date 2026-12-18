@@ -9,11 +9,13 @@
   let {
     hasAccount,
     onedit,
+    onmods,
     oncreate,
     onaccounts,
   }: {
     hasAccount: boolean;
     onedit: (inst: Instance) => void;
+    onmods: (inst: Instance) => void;
     oncreate: () => void;
     onaccounts: () => void;
   } = $props();
@@ -184,6 +186,7 @@
         title={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
         onclick={() => lib.toggleFavorite(current)}
       ><Icon name="star" /></button>
+      <button onclick={() => onmods(current)}><Icon name="box" />Mods</button>
       <button onclick={() => onedit(current)}><Icon name="edit" />Editar</button>
       <button
         class="primary play"
