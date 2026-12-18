@@ -37,6 +37,12 @@ pub struct AppState {
 /// Se puede cambiar con la variable `MC_LAUNCHER_MS_CLIENT_ID`.
 const DEFAULT_MS_CLIENT_ID: &str = "1493a1ad-76e7-4b54-a896-e890f510ee42";
 
+/// Proyecto de Supabase de la cuenta del launcher. Tampoco es secreto: la clave
+/// publicable solo deja hacer lo que permiten las políticas RLS de `supabase/schema.sql`.
+/// Se puede cambiar con `MC_LAUNCHER_SUPABASE_URL` y `MC_LAUNCHER_SUPABASE_KEY`.
+const DEFAULT_SUPABASE_URL: &str = "https://bdqpgjhtkejhzzugxnrc.supabase.co";
+const DEFAULT_SUPABASE_KEY: &str = "sb_publishable_SMFGZOXU8-vTh6YRQIvkjA_1LNLSFK1";
+
 pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

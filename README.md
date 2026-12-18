@@ -64,7 +64,8 @@ guarda la lista de instancias: nombre, grupo, versión, loader, modpack de orige
 "En la nube, no en este PC" y con **Instalar** se vuelven a descargar en la misma versión.
 No se suben mundos, mods ni tokens de Microsoft.
 
-El servidor es un proyecto gratuito de [Supabase](https://supabase.com):
+El servidor es un proyecto gratuito de [Supabase](https://supabase.com). El launcher ya
+trae el del proyecto (`bdqpgjhtkejhzzugxnrc`, en `src-tauri/src/lib.rs`). Para usar uno propio:
 
 1. Crea un proyecto y, en **SQL Editor**, ejecuta [`supabase/schema.sql`](supabase/schema.sql).
 2. En **Project Settings → API Keys** copia la *Project URL* y la *publishable key*
@@ -79,5 +80,4 @@ MC_LAUNCHER_SUPABASE_KEY=sb_publishable_xxxx \
 pnpm tauri dev
 ```
 
-Para los instaladores del CI, guárdalas como *variables* del repo (no secretos) con esos
-mismos nombres. La sesión se guarda en `cloud.json` en la carpeta de datos.
+También se pueden incrustar al compilar exportando las mismas variables. La sesión se guarda en `cloud.json` en la carpeta de datos.
