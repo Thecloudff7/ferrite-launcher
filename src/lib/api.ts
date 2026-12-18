@@ -154,3 +154,50 @@ export function loaderLabel(l: LoaderSpec | null) {
   const names: Record<LoaderKind, string> = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge" };
   return `${names[l.kind]} ${l.version}`;
 }
+
+// ---------- Mods, resource packs y shaders de una instancia ----------
+
+export type ContentKind = "mods" | "resourcepacks" | "shaderpacks";
+
+export type ContentItem = {
+  /** Nombre real en disco (con `.disabled` si está desactivado). */
+  file_name: string;
+  enabled: boolean;
+  name: string;
+  mod_id: string | null;
+  version: string | null;
+  authors: string[];
+  description: string | null;
+  /** Icono incrustado como data URL. */
+  icon: string | null;
+  size: number;
+  modified: number;
+  is_dir: boolean;
+};
+
+export type VersionFile = ProjectVersion["files"][number];
+
+export type RemoteInfo = {
+  file_name: string;
+  project_id: string;
+  slug: string | null;
+  title: string | null;
+  icon_url: string | null;
+  current: string | null;
+  update: { version_id: string; version_number: string; date_published: string; file: VersionFile } | null;
+};
+
+export type ContentProgress = { instance_id: string; done: number; total: number };
+export type UpdateResult = { items: ContentItem[]; failed: [string, string][] };
+
+export const contentApi = {
+  list: (id: string, kind: ContentKind) => invoke<ContentItem[]>("list_content", { id, kind }),
+  setEnabled: (id: string, kind: ContentKind, files: string[], enabled: boolean) =>
+    invoke<ContentItem[]>("set_content_enabled", { id, kind, files, enabled }),
+  remove: (id: string, kind: ContentKind, files: string[]) => invoke<ContentItem[]>("remove_content", { id, kind, files }),
+  addFiles: (id: string, kind: ContentKind, paths: string[]) => invoke<ContentItem[]>("add_content_files", { id, kind, paths }),
+  openFolder: (id: string, kind: ContentKind) => invoke<void>("open_content_folder", { id, kind }),
+  checkUpdates: (id: string, kind: ContentKind) => invoke<RemoteInfo[]>("check_content_updates", { id, kind }),
+  update: (id: string, kind: ContentKind, updates: { file_name: string; file: VersionFile }[]) =>
+    invoke<UpdateResult>("update_content", { id, kind, updates }),
+};

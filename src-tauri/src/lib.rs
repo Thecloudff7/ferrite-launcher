@@ -1,4 +1,5 @@
 mod accounts;
+mod content;
 mod instances;
 mod modpacks;
 
@@ -98,6 +99,13 @@ pub fn run() {
             instances::copy_instance,
             instances::open_instance_folder,
             instances::launch_instance,
+            content::list_content,
+            content::set_content_enabled,
+            content::remove_content,
+            content::add_content_files,
+            content::open_content_folder,
+            content::check_content_updates,
+            content::update_content,
             modpacks::modrinth_search,
             modpacks::modrinth_versions,
             modpacks::modrinth_install,

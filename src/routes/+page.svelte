@@ -8,13 +8,14 @@
   import Settings from "$lib/Settings.svelte";
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
+  import ContentManager from "$lib/ContentManager.svelte";
   import Icon from "$lib/Icon.svelte";
   import Avatar from "$lib/Avatar.svelte";
   import type { AccountsView, Instance } from "$lib/api";
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
   import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  type Page = "library" | "modpacks" | "console" | "settings" | "accounts";
+  type Page = "library" | "modpacks" | "console" | "settings" | "accounts" | "content";
   let page = $state<Page>("library");
   let accounts = $state<AccountsView | null>(null);
   let version = $state("");
@@ -115,6 +116,7 @@
   <div class="toolbar">
     <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
     <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
+    <button class:on={page === "content"} onclick={() => (page = "content")} disabled={!current}><Icon name="box" />Mods</button>
     <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
     <button onclick={() => current && lib.openFolder(current)} disabled={!current}><Icon name="folder-open" />Carpeta</button>
     <span class="grow"></span>
@@ -147,11 +149,13 @@
         <Instances
           hasAccount={!!active}
           onedit={(i) => (editing = i)}
+          onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
           oncreate={() => (creating = true)}
           onaccounts={() => (page = "accounts")}
         />
       </div>
       <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
+      <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
       <div class="page" hidden={page !== "accounts"}><Accounts onchange={(v) => (accounts = v)} /></div>
@@ -226,6 +230,7 @@
     background: var(--bg); border-bottom: 1px solid var(--line);
   }
   .toolbar .search { flex: 1; max-width: 260px; }
+  .toolbar button.on { background: var(--selected); border-color: var(--focus); }
   kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 
   .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); }
