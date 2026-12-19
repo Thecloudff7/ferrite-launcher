@@ -1,7 +1,8 @@
 name: Instaladores
 
-# Compila instaladores para probar. Se lanza a mano desde la pestaña Actions
-# o al subir una etiqueta v* (por ejemplo v0.1.0).
+# Compila instaladores. Se lanza a mano desde la pestaña Actions para probar,
+# o al subir una etiqueta v* (por ejemplo v0.1.0), que además publica una Release
+# con los instaladores y las notas de .github/release-notes/<etiqueta>.md.
 on:
   workflow_dispatch:
   push:
@@ -22,6 +23,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Comprobar secretos para publicar
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GOOGLE_SECRET: ${{ secrets.MC_LAUNCHER_GOOGLE_CLIENT_SECRET }}
+          CF_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+        run: |
+          [ -n "$GOOGLE_SECRET" ] || { echo "::error::Falta el secreto MC_LAUNCHER_GOOGLE_CLIENT_SECRET (copias en Drive)"; exit 1; }
+          [ -n "$CF_KEY" ] || { echo "::error::Falta el secreto CURSEFORGE_API_KEY"; exit 1; }
 
       - name: Dependencias de Linux
         if: runner.os == 'Linux'
@@ -64,3 +75,24 @@ jobs:
             target/release/bundle/dmg/*.dmg
             target/release/bundle/deb/*.deb
             target/release/bundle/appimage/*.AppImage
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publicar la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes=".github/release-notes/$TAG.md"
+          [ -f "$notes" ] || notes=/dev/null
+          gh release create "$TAG" dist/* --title "Rust Launcher $TAG" --notes-file "$notes" --verify-tag
