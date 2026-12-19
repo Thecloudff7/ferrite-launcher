@@ -65,7 +65,7 @@ const DEFAULT_SUPABASE_KEY: &str = "sb_publishable_SMFGZOXU8-vTh6YRQIvkjA_1LNLSF
 /// `MC_LAUNCHER_GOOGLE_CLIENT_SECRET` al ejecutar o al compilar, o en `.env.local` (ver `build.rs`).
 /// Sin secreto no se ofrece Google Drive, porque Google lo exige para canjear el código.
 const DEFAULT_GOOGLE_CLIENT_ID: &str =
-    "408417700412-4bk2l9cd2ridjivsi6u8n072giiqoijg.apps.googleusercontent.com";
+    "15778560687-8213ecr3207gfvaedvasakm0pvb1kni2.apps.googleusercontent.com";
 
 pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now()
