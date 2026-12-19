@@ -4,3 +4,4 @@ h1{font-size:32px;letter-spacing:-.5px;margin:0 0 8px}h2{font-size:19px;margin:3
 p,li{color:#c4c4c8}a{color:#f0b35a}.lead{font-size:18px;color:#e8e8ea}
 .tag{display:inline-block;font-size:12px;padding:3px 8px;border:1px solid #333;border-radius:4px;color:#999;margin-bottom:18px}
 footer{margin-top:48px;font-size:13px;color:#888;border-top:1px solid #2a2a2e;padding-top:16px}
+.logo{display:block;max-width:100%;height:auto}

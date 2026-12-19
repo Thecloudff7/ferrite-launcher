@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/logo.png" alt="Ferrite Launcher" width="420"></p>
+
 # Rust Launcher
 
 Launcher de Minecraft: Java Edition hecho en Rust, en la línea de Prism Launcher.
