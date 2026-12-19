@@ -29,6 +29,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Comprobar la clave de firma
+        shell: bash
+        env:
+          SIGN_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          [ -n "$SIGN_KEY" ] || { echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY (firma de las actualizaciones automáticas, ver README)"; exit 1; }
+
       - name: Comprobar secretos para publicar
         if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         shell: bash
@@ -59,6 +66,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri build
         env:
+          # Firma de las actualizaciones automáticas: con createUpdaterArtifacts, Tauri
+          # firma los instaladores y genera los .sig que luego van en latest.json.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Variable opcional del repo para usar otro client ID de Azure.
           MC_LAUNCHER_MS_CLIENT_ID: ${{ vars.MC_LAUNCHER_MS_CLIENT_ID }}
           # Clave de la API de CurseForge, se incrusta en la app (como hacen otros launchers).
@@ -80,6 +91,8 @@ jobs:
             target/release/bundle/dmg/*.dmg
             target/release/bundle/deb/*.deb
             target/release/bundle/appimage/*.AppImage
+            target/release/bundle/macos/*.app.tar.gz
+            target/release/bundle/**/*.sig
 
   release:
     needs: build
@@ -93,13 +106,38 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Preparar archivos y latest.json
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # GitHub cambia los espacios de los nombres por puntos; se quitan antes para que
+          # las URL de latest.json coincidan con los archivos subidos.
+          find dist -type f -name '* *' -print0 | while IFS= read -r -d '' f; do
+            mv "$f" "$(dirname "$f")/$(basename "$f" | tr ' ' '_')"
+          done
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          version="${TAG#v}"
+          entry() { # plataforma, archivo del instalador
+            local f
+            f=$(find dist -type f -name "$2" | head -n1)
+            [ -n "$f" ] && [ -f "$f.sig" ] || { echo "::error::Falta $2 o su .sig"; exit 1; }
+            jq -n --arg k "$1" --arg url "$base/$(basename "$f")" --rawfile sig "$f.sig" \
+              '{($k): {signature: ($sig | rtrimstr("\n")), url: $url}}'
+          }
+          platforms=$( { entry windows-x86_64 '*-setup.exe'; entry darwin-aarch64 '*.app.tar.gz'; entry linux-x86_64 '*.AppImage'; } | jq -s add)
+          jq -n --arg v "$version" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson p "$platforms" \
+            '{version: $v, pub_date: $date, platforms: $p}' > dist/latest.json
+          cat dist/latest.json
+          # Actualizar desde un Mac Intel no está soportado (no se compila para él).
+
       - name: Publicar la Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           # upload-artifact guarda subcarpetas (nsis/, msi/, dmg/…): se suben solo los archivos.
-          mapfile -t files < <(find dist -type f)
+          # Los .sig no se publican: su contenido ya va dentro de latest.json.
+          mapfile -t files < <(find dist -type f ! -name '*.sig')
           printf '%s\n' "${files[@]}"
           notes=".github/release-notes/$TAG.md"
           [ -f "$notes" ] || notes=/dev/null
