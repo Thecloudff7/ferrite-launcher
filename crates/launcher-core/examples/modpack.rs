@@ -22,7 +22,7 @@ async fn main() -> launcher_core::Result<()> {
 
     let paths = LauncherPaths::new(std::path::absolute(&root)?);
     let http = reqwest::Client::builder()
-        .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("ferrite-launcher/", env!("CARGO_PKG_VERSION")))
         .build()?;
     let instances = InstanceManager::new(paths.instances_dir());
 

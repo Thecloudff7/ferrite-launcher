@@ -19,7 +19,7 @@ async fn main() -> Result<()> {
     let root = args.next().unwrap_or_else(|| "./datos-prueba".into());
 
     let http = reqwest::Client::builder()
-        .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("ferrite-launcher/", env!("CARGO_PKG_VERSION")))
         .build()?;
     let cf = CurseForge::new(http.clone(), std::env::var("CURSEFORGE_API_KEY").ok())
         .ok_or_else(|| Error::Other("falta CURSEFORGE_API_KEY".into()))?;

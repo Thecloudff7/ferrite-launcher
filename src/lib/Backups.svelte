@@ -236,7 +236,7 @@
         <div class="grow">
           <h3>Guarda tus mundos en tu Google Drive</h3>
           <p class="secondary">
-            Las copias van a una carpeta «Rust Launcher» de tu Drive. El launcher solo puede ver los archivos que crea él,
+            Las copias van a una carpeta «Ferrite Launcher» de tu Drive. El launcher solo puede ver los archivos que crea él,
             no el resto de tu Drive. La conexión se guarda solo en este PC.
           </p>
           {#if connecting}
