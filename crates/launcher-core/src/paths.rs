@@ -43,6 +43,16 @@ impl LauncherPaths {
         self.root.join("cloud.json")
     }
 
+    /// Tokens de Google Drive y demás proveedores de copias. Solo en este PC.
+    pub fn backup_accounts_file(&self) -> PathBuf {
+        self.root.join("backup_accounts.json")
+    }
+
+    /// Zips temporales de las copias mientras se suben o se descargan.
+    pub fn backup_temp_dir(&self) -> PathBuf {
+        self.root.join("tmp").join("backups")
+    }
+
     pub fn instances_dir(&self) -> PathBuf {
         self.root.join("instances")
     }

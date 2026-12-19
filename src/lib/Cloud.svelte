@@ -143,7 +143,7 @@
   {:else if !status.email}
     <p class="muted">
       Guarda la lista de tus instancias y modpacks para reinstalarlas en otro PC. Solo se guardan nombres, versiones
-      y de qué modpack salen: ni mundos, ni mods, ni tu cuenta de Microsoft.
+      y de qué modpack salen: ni mods ni tu cuenta de Microsoft. Los mundos se guardan aparte, en «Copias», con tu Google Drive.
     </p>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected={mode === "in"} class:on={mode === "in"} onclick={() => (mode = "in")}>Entrar</button>

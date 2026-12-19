@@ -1,19 +1,23 @@
 mod accounts;
+mod backups;
 mod cloud;
 mod content;
 mod instances;
 mod modpacks;
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use launcher_core::auth::AccountStore;
+use launcher_core::backup::google::{GoogleConfig, GoogleDrive};
+use launcher_core::backup::{Provider, ProviderStore, Sessions};
 use launcher_core::cloud::{Cloud, CloudConfig, Session, SessionStore};
 use launcher_core::curseforge::{self, CurseForge};
 use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
 use launcher_core::paths::LauncherPaths;
 use tauri::Manager;
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::{Mutex, Notify, RwLock};
 
 pub struct AppState {
     pub paths: LauncherPaths,
@@ -34,6 +38,15 @@ pub struct AppState {
     pub cloud: Option<Cloud>,
     pub cloud_store: SessionStore,
     pub cloud_session: Mutex<Option<Session>>,
+    /// Servicios de copias con cliente OAuth configurado (Google Drive...).
+    pub backup_providers: Vec<Provider>,
+    /// Tokens de esos servicios, solo en este PC.
+    pub backup_store: ProviderStore,
+    pub backup_sessions: Mutex<Sessions>,
+    /// Login en el navegador en curso, para poder cancelarlo.
+    pub backup_login: Mutex<Option<Arc<Notify>>>,
+    /// Instancias con una copia o restauración en marcha.
+    pub backup_busy: std::sync::Mutex<HashSet<String>>,
 }
 
 /// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
@@ -45,6 +58,14 @@ const DEFAULT_MS_CLIENT_ID: &str = "1493a1ad-76e7-4b54-a896-e890f510ee42";
 /// Se puede cambiar con `MC_LAUNCHER_SUPABASE_URL` y `MC_LAUNCHER_SUPABASE_KEY`.
 const DEFAULT_SUPABASE_URL: &str = "https://bdqpgjhtkejhzzugxnrc.supabase.co";
 const DEFAULT_SUPABASE_KEY: &str = "sb_publishable_SMFGZOXU8-vTh6YRQIvkjA_1LNLSFK1";
+
+/// Cliente OAuth de Google (tipo «App de escritorio») para las copias en Drive.
+/// El client ID no es secreto. El «secreto» de un cliente de escritorio tampoco lo es
+/// de verdad (va dentro de la app), pero no se deja en el repo: se pasa con
+/// `MC_LAUNCHER_GOOGLE_CLIENT_SECRET` al ejecutar o al compilar, o en `.env.local` (ver `build.rs`).
+/// Sin secreto no se ofrece Google Drive, porque Google lo exige para canjear el código.
+const DEFAULT_GOOGLE_CLIENT_ID: &str =
+    "408417700412-4bk2l9cd2ridjivsi6u8n072giiqoijg.apps.googleusercontent.com";
 
 pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now()
@@ -108,6 +129,35 @@ pub fn run() {
             )
             .map(|cfg| Cloud::new(http.clone(), cfg));
             let cloud_store = SessionStore::new(paths.cloud_file());
+
+            // Copias en la nube del usuario. Cliente propio sin redirecciones: la subida
+            // reanudable de Drive responde 308 sin `Location`.
+            let backup_http = reqwest::Client::builder()
+                .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
+                .redirect(reqwest::redirect::Policy::none())
+                .build()?;
+            let mut backup_providers = vec![];
+            let google_id = env(
+                "MC_LAUNCHER_GOOGLE_CLIENT_ID",
+                option_env!("MC_LAUNCHER_GOOGLE_CLIENT_ID"),
+                DEFAULT_GOOGLE_CLIENT_ID,
+            );
+            let google_secret = env(
+                "MC_LAUNCHER_GOOGLE_CLIENT_SECRET",
+                option_env!("MC_LAUNCHER_GOOGLE_CLIENT_SECRET"),
+                "",
+            );
+            if let (Some(client_id), Some(secret)) = (google_id, google_secret) {
+                backup_providers.push(Provider::GoogleDrive(GoogleDrive::new(
+                    backup_http.clone(),
+                    GoogleConfig {
+                        client_id,
+                        client_secret: Some(secret),
+                    },
+                )));
+            }
+            let backup_store = ProviderStore::new(paths.backup_accounts_file());
+            let backup_sessions = tauri::async_runtime::block_on(backup_store.load());
             let cloud_session = tauri::async_runtime::block_on(cloud_store.load());
 
             app.manage(AppState {
@@ -123,6 +173,11 @@ pub fn run() {
                 cloud,
                 cloud_store,
                 cloud_session: Mutex::new(cloud_session),
+                backup_providers,
+                backup_store,
+                backup_sessions: Mutex::new(backup_sessions),
+                backup_login: Mutex::new(None),
+                backup_busy: std::sync::Mutex::new(HashSet::new()),
             });
             Ok(())
         })
@@ -176,6 +231,15 @@ pub fn run() {
             cloud::cloud_sync,
             cloud::cloud_forget,
             cloud::cloud_restore,
+            backups::backup_providers,
+            backups::backup_connect,
+            backups::backup_cancel_connect,
+            backups::backup_disconnect,
+            backups::list_worlds,
+            backups::backup_list,
+            backups::backup_create,
+            backups::backup_restore,
+            backups::backup_delete,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar la aplicación");

@@ -9,6 +9,7 @@
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
   import ContentManager from "$lib/ContentManager.svelte";
+  import Backups from "$lib/Backups.svelte";
   import Icon from "$lib/Icon.svelte";
   import Avatar from "$lib/Avatar.svelte";
   import WindowControls from "$lib/WindowControls.svelte";
@@ -16,7 +17,7 @@
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
   import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  type Page = "library" | "modpacks" | "console" | "settings" | "accounts" | "content";
+  type Page = "library" | "modpacks" | "console" | "settings" | "accounts" | "content" | "backups";
   let page = $state<Page>("library");
   let accounts = $state<AccountsView | null>(null);
   let version = $state("");
@@ -122,6 +123,7 @@
     <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
     <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
     <button class:on={page === "content"} onclick={() => (page = "content")} disabled={!current}><Icon name="box" />Mods</button>
+    <button class:on={page === "backups"} onclick={() => (page = "backups")} disabled={!current}><Icon name="cloud" />Copias</button>
     <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
     <button onclick={() => current && lib.openFolder(current)} disabled={!current}><Icon name="folder-open" />Carpeta</button>
     <span class="grow"></span>
@@ -161,6 +163,7 @@
       </div>
       <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
       <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
+      <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
       <div class="page" hidden={page !== "accounts"}><Accounts onchange={(v) => (accounts = v)} /></div>

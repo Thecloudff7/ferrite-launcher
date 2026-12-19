@@ -264,3 +264,50 @@ export const cloudApi = {
   forget: (key: string) => invoke<CloudItem[]>("cloud_forget", { key }),
   restore: (key: string) => invoke<PackResult>("cloud_restore", { key }),
 };
+
+export type ProviderKind = "google_drive";
+
+export type ProviderStatus = {
+  kind: ProviderKind;
+  label: string;
+  /** Esta versión tiene cliente OAuth para el proveedor. */
+  available: boolean;
+  connected: boolean;
+  email: string | null;
+};
+
+export type WorldInfo = { folder: string; size: number; modified: number };
+
+export type RemoteBackup = {
+  id: string;
+  name: string;
+  /** Tamaño comprimido. */
+  size: number;
+  instance_key: string;
+  instance_name: string;
+  version: string;
+  loader: string | null;
+  worlds: string[];
+  configs: boolean;
+  created_at: number;
+  raw_size: number;
+};
+
+export type RestoreReport = { worlds: string[]; configs: boolean; kept_local: [string, string][] };
+
+export type BackupStage = "compressing" | "uploading" | "downloading" | "extracting";
+export type BackupProgress = { instance_id: string; stage: BackupStage; done: number; total: number };
+
+export const backupApi = {
+  providers: () => invoke<ProviderStatus[]>("backup_providers"),
+  connect: (kind: ProviderKind) => invoke<ProviderStatus[]>("backup_connect", { kind }),
+  cancelConnect: () => invoke<void>("backup_cancel_connect"),
+  disconnect: (kind: ProviderKind) => invoke<ProviderStatus[]>("backup_disconnect", { kind }),
+  worlds: (id: string) => invoke<WorldInfo[]>("list_worlds", { id }),
+  list: (kind: ProviderKind) => invoke<RemoteBackup[]>("backup_list", { kind }),
+  create: (kind: ProviderKind, id: string, worlds: string[], configs: boolean, stamp: string) =>
+    invoke<RemoteBackup>("backup_create", { kind, id, worlds, configs, stamp }),
+  restore: (kind: ProviderKind, backupId: string, id: string) =>
+    invoke<RestoreReport>("backup_restore", { kind, backupId, id }),
+  remove: (kind: ProviderKind, backupId: string) => invoke<void>("backup_delete", { kind, backupId }),
+};
