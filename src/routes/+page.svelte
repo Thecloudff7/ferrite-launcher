@@ -97,7 +97,7 @@
 <div class="app">
   <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
   <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
-    <div class="brand"><span class="brand-mark"><Icon name="blocks" size={18} stroke={2.2} /></span>Nexus</div>
+    <div class="brand"><img class="brand-logo" src="/brand/ferrite-logo.png" alt="Ferrite Launcher" draggable="false" /></div>
     <span class="sep"></span>
     <nav class="mainnav" aria-label="Navegación principal">
       {#each NAV as [id, label] (id)}
@@ -273,6 +273,7 @@
     padding-right: 0; user-select: none; -webkit-user-select: none;
   }
   .titlebar.mac { padding-left: 84px; padding-right: 16px; }
+  .brand-logo { height: 24px; width: auto; display: block; }
   .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: -0.55px; white-space: nowrap; }
   .mainnav { display: flex; align-items: center; gap: 4px; }
   .mainnav button { position: relative; min-height: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; }
