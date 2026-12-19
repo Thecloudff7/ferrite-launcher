@@ -1,6 +1,6 @@
 [package]
 name = "launcher"
-description = "Launcher de Minecraft hecho en Rust"
+description = "Ferrite Launcher, un launcher de Minecraft hecho en Rust"
 authors = ["Thecloudff7"]
 version.workspace = true
 edition.workspace = true

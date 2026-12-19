@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/img/logo.png" alt="Ferrite Launcher" width="420"></p>
 
-# Rust Launcher
+# Ferrite Launcher
 
 Launcher de Minecraft: Java Edition hecho en Rust, en la línea de Prism Launcher.
 La lógica vive en Rust y la interfaz usa [Tauri 2](https://tauri.app) con Svelte.
@@ -95,7 +95,7 @@ También se pueden incrustar al compilar exportando las mismas variables. La ses
 
 Con el botón **Copias** de la barra se suben copias comprimidas de los mundos que elijas
 y, si quieres, de la configuración (`options.txt`, `servers.dat`, `config/`, `defaultconfigs/`)
-a una carpeta **Rust Launcher** de tu Google Drive. Desde otro PC se listan y se restauran:
+a una carpeta **Ferrite Launcher** de tu Google Drive. Desde otro PC se listan y se restauran:
 cada copia lleva la clave de la instancia en la cuenta del launcher, así que al instalar la
 instancia desde **Cuentas → Cuenta del launcher** sus copias aparecen con ella. También se
 puede restaurar la copia de una instancia en otra.

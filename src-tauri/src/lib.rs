@@ -65,7 +65,7 @@ const DEFAULT_SUPABASE_KEY: &str = "sb_publishable_SMFGZOXU8-vTh6YRQIvkjA_1LNLSF
 /// `MC_LAUNCHER_GOOGLE_CLIENT_SECRET` al ejecutar o al compilar, o en `.env.local` (ver `build.rs`).
 /// Sin secreto no se ofrece Google Drive, porque Google lo exige para canjear el código.
 const DEFAULT_GOOGLE_CLIENT_ID: &str =
-    "408417700412-4bk2l9cd2ridjivsi6u8n072giiqoijg.apps.googleusercontent.com";
+    "15778560687-8213ecr3207gfvaedvasakm0pvb1kni2.apps.googleusercontent.com";
 
 pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now()
@@ -92,7 +92,7 @@ pub fn run() {
                 .or_else(|| option_env!("MC_LAUNCHER_MS_CLIENT_ID").and_then(non_empty))
                 .or_else(|| non_empty(DEFAULT_MS_CLIENT_ID));
             let http = reqwest::Client::builder()
-                .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("ferrite-launcher/", env!("CARGO_PKG_VERSION")))
                 .build()?;
 
             // Clave de CurseForge. Prioridad: la que pega el usuario en Ajustes >
@@ -133,7 +133,7 @@ pub fn run() {
             // Copias en la nube del usuario. Cliente propio sin redirecciones: la subida
             // reanudable de Drive responde 308 sin `Location`.
             let backup_http = reqwest::Client::builder()
-                .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("ferrite-launcher/", env!("CARGO_PKG_VERSION")))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?;
             let mut backup_providers = vec![];
