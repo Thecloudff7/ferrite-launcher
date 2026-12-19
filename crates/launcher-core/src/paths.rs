@@ -6,18 +6,39 @@ use crate::{Error, Result};
 
 /// Carpetas donde el launcher guarda sus datos.
 ///
-/// Windows: `%APPDATA%\RustLauncher\data`
-/// macOS:   `~/Library/Application Support/dev.thecloud.RustLauncher`
-/// Linux:   `~/.local/share/rustlauncher`
+/// Windows: `%APPDATA%\thecloud\FerriteLauncher\data`
+/// macOS:   `~/Library/Application Support/dev.thecloud.FerriteLauncher`
+/// Linux:   `~/.local/share/ferritelauncher`
 #[derive(Debug, Clone)]
 pub struct LauncherPaths {
     root: PathBuf,
 }
 
+/// Mueve la carpeta de datos de `old` a `new`. Devuelve si lo ha conseguido.
+fn migrate(old: &Path, new: &Path) -> bool {
+    if let Some(parent) = new.parent()
+        && std::fs::create_dir_all(parent).is_err()
+    {
+        return false;
+    }
+    std::fs::rename(old, new).is_ok()
+}
+
 impl LauncherPaths {
     pub fn from_system() -> Result<Self> {
-        let dirs = ProjectDirs::from("dev", "thecloud", "RustLauncher").ok_or(Error::NoDataDir)?;
-        Ok(Self::new(dirs.data_dir()))
+        let dirs =
+            ProjectDirs::from("dev", "thecloud", "FerriteLauncher").ok_or(Error::NoDataDir)?;
+        let root = dirs.data_dir().to_path_buf();
+        // El launcher se llamaba «Rust Launcher»: si solo existe la carpeta vieja, se
+        // mueve a la nueva. Si no se puede mover, se sigue usando la vieja.
+        if !root.exists()
+            && let Some(old) = ProjectDirs::from("dev", "thecloud", "RustLauncher")
+            && old.data_dir().exists()
+            && !migrate(old.data_dir(), &root)
+        {
+            return Ok(Self::new(old.data_dir()));
+        }
+        Ok(Self::new(root))
     }
 
     /// Útil para tests o para un modo "portable".
@@ -60,5 +81,26 @@ impl LauncherPaths {
     pub fn shared_dir(&self) -> PathBuf {
         // librerías, assets y versiones compartidas entre instancias
         self.root.join("meta")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrate_moves_old_data_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let old = tmp.path().join("RustLauncher").join("data");
+        std::fs::create_dir_all(old.join("instances")).unwrap();
+        std::fs::write(old.join("accounts.json"), "{}").unwrap();
+        let new = tmp.path().join("FerriteLauncher").join("data");
+        assert!(migrate(&old, &new));
+        assert!(!old.exists());
+        assert_eq!(
+            std::fs::read_to_string(new.join("accounts.json")).unwrap(),
+            "{}"
+        );
+        assert!(new.join("instances").is_dir());
     }
 }

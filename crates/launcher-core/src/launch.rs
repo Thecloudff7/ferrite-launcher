@@ -11,7 +11,7 @@ use crate::instance::InstanceSettings;
 use crate::meta::version::resolve_args;
 use crate::os::{Env, OsName};
 
-pub const LAUNCHER_NAME: &str = "rust-mc-launcher";
+pub const LAUNCHER_NAME: &str = "ferrite-launcher";
 
 #[derive(Debug, Clone)]
 pub struct LaunchCommand {

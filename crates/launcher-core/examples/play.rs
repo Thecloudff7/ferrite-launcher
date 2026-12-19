@@ -25,7 +25,7 @@ async fn main() -> launcher_core::Result<()> {
 
     let paths = LauncherPaths::new(std::path::absolute(&root)?);
     let http = reqwest::Client::builder()
-        .user_agent("rust-mc-launcher-example")
+        .user_agent("ferrite-launcher-example")
         .build()?;
     let env = Env::current();
     let loader = match loader_kind.as_deref() {

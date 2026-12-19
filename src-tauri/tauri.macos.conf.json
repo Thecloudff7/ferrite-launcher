@@ -3,7 +3,7 @@
   "app": {
     "windows": [
       {
-        "title": "Rust Launcher",
+        "title": "Ferrite Launcher",
         "width": 1280,
         "height": 800,
         "minWidth": 960,

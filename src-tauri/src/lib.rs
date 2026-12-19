@@ -92,7 +92,7 @@ pub fn run() {
                 .or_else(|| option_env!("MC_LAUNCHER_MS_CLIENT_ID").and_then(non_empty))
                 .or_else(|| non_empty(DEFAULT_MS_CLIENT_ID));
             let http = reqwest::Client::builder()
-                .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("ferrite-launcher/", env!("CARGO_PKG_VERSION")))
                 .build()?;
 
             // Clave de CurseForge. Prioridad: la que pega el usuario en Ajustes >
@@ -133,7 +133,7 @@ pub fn run() {
             // Copias en la nube del usuario. Cliente propio sin redirecciones: la subida
             // reanudable de Drive responde 308 sin `Location`.
             let backup_http = reqwest::Client::builder()
-                .user_agent(concat!("rust-mc-launcher/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("ferrite-launcher/", env!("CARGO_PKG_VERSION")))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?;
             let mut backup_providers = vec![];

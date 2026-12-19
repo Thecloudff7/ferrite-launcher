@@ -1,4 +1,4 @@
-//! Google Drive. Las copias van a una carpeta visible «Rust Launcher» del Drive del
+//! Google Drive. Las copias van a una carpeta visible «Ferrite Launcher» del Drive del
 //! usuario, con el permiso `drive.file`: el launcher solo ve los archivos que ha
 //! creado él, nunca el resto del Drive.
 //!
@@ -18,7 +18,9 @@ use super::{Progress, RemoteBackup};
 use crate::{Error, Result};
 
 const SCOPE: &str = "https://www.googleapis.com/auth/drive.file";
-const FOLDER_NAME: &str = "Rust Launcher";
+const FOLDER_NAME: &str = "Ferrite Launcher";
+/// Nombre de la carpeta cuando el launcher se llamaba «Rust Launcher».
+const OLD_FOLDER_NAME: &str = "Rust Launcher";
 const FOLDER_MIME: &str = "application/vnd.google-apps.folder";
 /// Propiedad que marca los archivos del launcher, para encontrarlos.
 const TAG_KEY: &str = "rmcl";
@@ -197,10 +199,9 @@ impl GoogleDrive {
             .await;
     }
 
-    /// Carpeta de las copias; se crea la primera vez.
-    async fn folder(&self, token: &str) -> Result<String> {
-        let q =
-            format!("name = '{FOLDER_NAME}' and mimeType = '{FOLDER_MIME}' and trashed = false");
+    /// Id de la carpeta del launcher con ese nombre, si existe.
+    async fn find_folder(&self, token: &str, name: &str) -> Result<Option<String>> {
+        let q = format!("name = '{name}' and mimeType = '{FOLDER_MIME}' and trashed = false");
         let res = self
             .http
             .get(format!("{}/files", self.ep.api))
@@ -213,8 +214,27 @@ impl GoogleDrive {
             .send()
             .await?;
         let list: FileList = check(res).await?.json().await?;
-        if let Some(f) = list.files.into_iter().next() {
-            return Ok(f.id);
+        Ok(list.files.into_iter().next().map(|f| f.id))
+    }
+
+    /// Carpeta de las copias; se crea la primera vez.
+    async fn folder(&self, token: &str) -> Result<String> {
+        if let Some(id) = self.find_folder(token, FOLDER_NAME).await? {
+            return Ok(id);
+        }
+        // La carpeta de antes del cambio de nombre se renombra y se sigue usando.
+        if let Some(id) = self.find_folder(token, OLD_FOLDER_NAME).await? {
+            let res = self
+                .http
+                .patch(format!("{}/files/{id}", self.ep.api))
+                .query(&[("fields", "id")])
+                .bearer_auth(token)
+                .json(&json!({ "name": FOLDER_NAME }))
+                .send()
+                .await?;
+            // Si no se puede renombrar, las copias siguen yendo a la carpeta vieja.
+            let _ = check(res).await;
+            return Ok(id);
         }
         let res = self
             .http
