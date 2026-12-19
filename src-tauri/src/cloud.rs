@@ -144,6 +144,41 @@ pub async fn cloud_sign_in(
     Ok(status(&state).await)
 }
 
+/// Manda el correo para restablecer la contraseña.
+#[tauri::command]
+pub async fn cloud_recover(state: State<'_, AppState>, email: String) -> CmdResult<()> {
+    client(&state)?.recover(&email).await.map_err(err)
+}
+
+/// Entra con el código (o el enlace) del correo de recuperación y pone la contraseña nueva.
+#[tauri::command]
+pub async fn cloud_reset_password(
+    state: State<'_, AppState>,
+    email: String,
+    code: String,
+    password: String,
+) -> CmdResult<CloudStatus> {
+    let cloud = client(&state)?;
+    let s = cloud
+        .verify_recovery(&email, &code, crate::now_secs())
+        .await
+        .map_err(err)?;
+    cloud.set_password(&s, &password).await.map_err(err)?;
+    store_session(&state, s).await?;
+    Ok(status(&state).await)
+}
+
+/// Cambia la contraseña con la sesión iniciada.
+#[tauri::command]
+pub async fn cloud_set_password(state: State<'_, AppState>, password: String) -> CmdResult<()> {
+    let s = session(&state).await?;
+    let r = client(&state)?
+        .set_password(&s, &password)
+        .await
+        .map_err(err);
+    forget_if_expired(&state, r).await
+}
+
 #[tauri::command]
 pub async fn cloud_sign_out(state: State<'_, AppState>) -> CmdResult<CloudStatus> {
     let old = state.cloud_session.lock().await.take();

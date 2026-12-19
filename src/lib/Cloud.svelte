@@ -9,7 +9,11 @@
 
   let status = $state<CloudStatus>({ available: false, email: null });
   let items = $state<CloudItem[]>([]);
-  let mode = $state<"in" | "up">("in");
+  let mode = $state<"in" | "up" | "reset">("in");
+  /** Recuperación: ya se envió el correo y falta meter el código. */
+  let codeSent = $state(false);
+  let code = $state("");
+  let changing = $state(false);
   let email = $state("");
   let password = $state("");
   let busy = $state(false);
@@ -23,7 +27,15 @@
 
   const remoteOnly = $derived(items.filter((i) => !i.local));
   const synced = $derived(items.filter((i) => i.local));
-  const formValid = $derived(/^\S+@\S+\.\S+$/.test(email.trim()) && password.length >= 6);
+  const emailValid = $derived(/^\S+@\S+\.\S+$/.test(email.trim()));
+  const isLink = $derived(code.includes("#") && code.includes("refresh_token="));
+  const formValid = $derived(
+    mode === "reset"
+      ? codeSent
+        ? (isLink || (emailValid && /^\d{6,10}$/.test(code.replace(/\s/g, "")))) && password.length >= 6
+        : emailValid
+      : emailValid && password.length >= 6,
+  );
 
   async function guard(task: () => Promise<void>) {
     error = "";
@@ -41,7 +53,19 @@
     busy = true;
     notice = "";
     await guard(async () => {
-      if (mode === "up") {
+      if (mode === "reset") {
+        if (!codeSent) {
+          await cloudApi.recover(email.trim());
+          codeSent = true;
+          notice = "Te hemos enviado un correo. Mete aquí el código, o pega el enlace entero si solo te llega un enlace.";
+          return;
+        }
+        status = await cloudApi.resetPassword(email.trim(), code.trim(), password);
+        notice = "Contraseña cambiada";
+        code = "";
+        codeSent = false;
+        mode = "in";
+      } else if (mode === "up") {
         const r = await cloudApi.signUp(email.trim(), password);
         status = r.status;
         if (r.confirm_email) {
@@ -54,6 +78,27 @@
       }
       password = "";
       await sync();
+    });
+    busy = false;
+  }
+
+  function setMode(m: typeof mode) {
+    mode = m;
+    codeSent = false;
+    code = "";
+    notice = "";
+    error = "";
+  }
+
+  async function changePassword(ev: SubmitEvent) {
+    ev.preventDefault();
+    busy = true;
+    notice = "";
+    await guard(async () => {
+      await cloudApi.setPassword(password);
+      password = "";
+      changing = false;
+      notice = "Contraseña cambiada";
     });
     busy = false;
   }
@@ -134,6 +179,7 @@
     {#if status.email}
       <span class="grow"></span>
       <span class="who mono">{status.email}</span>
+      <button class="icon" title="Cambiar contraseña" aria-label="Cambiar contraseña" aria-expanded={changing} onclick={() => { changing = !changing; password = ""; }}><Icon name="key" /></button>
       <button class="icon" title="Cerrar sesión" aria-label="Cerrar sesión" onclick={signOut}><Icon name="logout" /></button>
     {/if}
   </div>
@@ -146,23 +192,49 @@
       y de qué modpack salen: ni mundos, ni mods, ni tu cuenta de Microsoft.
     </p>
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected={mode === "in"} class:on={mode === "in"} onclick={() => (mode = "in")}>Entrar</button>
-      <button role="tab" aria-selected={mode === "up"} class:on={mode === "up"} onclick={() => (mode = "up")}>Crear cuenta</button>
+      <button role="tab" aria-selected={mode === "in"} class:on={mode === "in"} onclick={() => setMode("in")}>Entrar</button>
+      <button role="tab" aria-selected={mode === "up"} class:on={mode === "up"} onclick={() => setMode("up")}>Crear cuenta</button>
     </div>
     <form onsubmit={submit}>
-      <label class="field">Correo<input type="email" autocomplete="email" bind:value={email} placeholder="tu@correo.com" /></label>
-      <label class="field">
-        Contraseña
-        <input type="password" autocomplete={mode === "up" ? "new-password" : "current-password"} bind:value={password} />
-      </label>
+      {#if mode === "reset"}
+        <p class="muted small">Restablecer la contraseña</p>
+      {/if}
+      <label class="field">Correo<input type="email" autocomplete="email" bind:value={email} placeholder="tu@correo.com" disabled={mode === "reset" && codeSent} /></label>
+      {#if mode === "reset" && codeSent}
+        <label class="field">
+          Código del correo
+          <input bind:value={code} autocomplete="one-time-code" placeholder="123456 o el enlace entero" />
+        </label>
+      {/if}
+      {#if mode !== "reset" || codeSent}
+        <label class="field">
+          {mode === "reset" ? "Contraseña nueva" : "Contraseña"}
+          <input type="password" autocomplete={mode === "in" ? "current-password" : "new-password"} bind:value={password} />
+        </label>
+      {/if}
       <div class="row">
-        <span class="muted small">{mode === "up" ? "Mínimo 6 caracteres" : ""}</span>
+        {#if mode === "in"}
+          <button type="button" class="link" onclick={() => setMode("reset")}>¿Olvidaste la contraseña?</button>
+        {:else if mode === "reset"}
+          <button type="button" class="link" onclick={() => setMode("in")}>Volver</button>
+        {:else}
+          <span class="muted small">Mínimo 6 caracteres</span>
+        {/if}
         <button class="primary" type="submit" disabled={!formValid || busy}>
-          {#if busy}<Icon name="spinner" />{/if}{mode === "up" ? "Crear cuenta" : "Entrar"}
+          {#if busy}<Icon name="spinner" />{/if}{mode === "up" ? "Crear cuenta" : mode === "in" ? "Entrar" : codeSent ? "Cambiar contraseña" : "Enviar correo"}
         </button>
       </div>
     </form>
   {:else}
+    {#if changing}
+      <form onsubmit={changePassword}>
+        <label class="field">Contraseña nueva<input type="password" autocomplete="new-password" bind:value={password} /></label>
+        <div class="row">
+          <span class="muted small">Mínimo 6 caracteres</span>
+          <button class="primary" type="submit" disabled={password.length < 6 || busy}>{#if busy}<Icon name="spinner" />{/if}Cambiar contraseña</button>
+        </div>
+      </form>
+    {/if}
     <div class="row">
       <span class="muted small">
         {#if syncing}Sincronizando…{:else if lastSync}{synced.length} de este PC guardadas · {lastSync.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{:else}Los cambios se guardan solos{/if}
@@ -226,6 +298,8 @@
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
   .tabs { display: flex; gap: 4px; }
+  .link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
+  .link:hover:not(:disabled) { background: transparent; color: var(--text); }
   .tabs button { min-height: 0; padding: 6px 10px; border: 0; background: transparent; color: var(--muted); font-weight: 400; }
   .tabs button.on { background: var(--control); color: var(--text); font-weight: 550; }
   h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0; }

@@ -72,7 +72,14 @@ trae el del proyecto (`bdqpgjhtkejhzzugxnrc`, en `src-tauri/src/lib.rs`). Para u
    (`sb_publishable_...`). Ninguna es secreta: la seguridad la ponen las políticas RLS.
 3. Opcional: en **Authentication → Sign In / Providers → Email** desactiva *Confirm email*
    si no quieres que haya que pulsar un enlace del correo al crear la cuenta.
-4. Pásaselas al launcher:
+4. Para que el correo de **¿Olvidaste la contraseña?** traiga un código que se mete en
+   el launcher, en **Authentication → Emails → Reset Password** añade `{{ .Token }}` a la
+   plantilla. Sin eso también funciona: el usuario pega en el launcher el enlace entero del
+   correo (aunque el navegador no abra la página).
+5. El correo gratuito de Supabase solo envía a los miembros del equipo del proyecto. Para
+   que cualquiera pueda recuperar su contraseña, configura un SMTP propio en
+   **Authentication → Emails → SMTP Settings** (Resend, Brevo...).
+6. Pásaselas al launcher:
 
 ```sh
 MC_LAUNCHER_SUPABASE_URL=https://xxxx.supabase.co \

@@ -3,7 +3,7 @@
 //! ```sh
 //! MC_LAUNCHER_SUPABASE_URL=... MC_LAUNCHER_SUPABASE_KEY=... \
 //! CLOUD_TEST_EMAIL=prueba@... CLOUD_TEST_PASSWORD=... \
-//! cargo test -p launcher-core --test cloud_live -- --ignored
+//! cargo test -p launcher-core --test cloud_live -- --ignored --test-threads=1
 //! ```
 //!
 //! Crea la cuenta si no existe (con "Confirm email" desactivado), sube una instancia,
@@ -77,4 +77,34 @@ async fn full_flow() {
             .any(|i| i.key == "prueba-live")
     );
     cloud.sign_out(&s).await;
+}
+
+/// Cambia la contraseña y la deja como estaba; un código falso tiene que fallar.
+#[tokio::test]
+#[ignore]
+async fn password_change() {
+    let cfg = CloudConfig::new(
+        Some(env("MC_LAUNCHER_SUPABASE_URL")),
+        Some(env("MC_LAUNCHER_SUPABASE_KEY")),
+    )
+    .unwrap();
+    let cloud = Cloud::new(reqwest::Client::new(), cfg);
+    let (email, password) = (env("CLOUD_TEST_EMAIL"), env("CLOUD_TEST_PASSWORD"));
+    let temp = format!("{password}-tmp");
+
+    let s = cloud.sign_in(&email, &password, 0).await.unwrap();
+    cloud.set_password(&s, &temp).await.unwrap();
+    assert!(cloud.sign_in(&email, &password, 0).await.is_err());
+    let s = cloud.sign_in(&email, &temp, 0).await.unwrap();
+    cloud.set_password(&s, &password).await.unwrap();
+    cloud.sign_in(&email, &password, 0).await.unwrap();
+
+    let e = cloud
+        .verify_recovery(&email, "000000", 0)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "el código ha caducado o no es válido, pide otro"
+    );
 }

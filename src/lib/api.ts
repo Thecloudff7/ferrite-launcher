@@ -259,6 +259,10 @@ export const cloudApi = {
     invoke<{ status: CloudStatus; confirm_email: boolean }>("cloud_sign_up", { email, password }),
   signIn: (email: string, password: string) => invoke<CloudStatus>("cloud_sign_in", { email, password }),
   signOut: () => invoke<CloudStatus>("cloud_sign_out"),
+  recover: (email: string) => invoke<void>("cloud_recover", { email }),
+  resetPassword: (email: string, code: string, password: string) =>
+    invoke<CloudStatus>("cloud_reset_password", { email, code, password }),
+  setPassword: (password: string) => invoke<void>("cloud_set_password", { password }),
   list: () => invoke<CloudItem[]>("cloud_list"),
   sync: () => invoke<CloudItem[]>("cloud_sync"),
   forget: (key: string) => invoke<CloudItem[]>("cloud_forget", { key }),

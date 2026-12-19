@@ -226,6 +226,60 @@ impl Cloud {
             .await;
     }
 
+    /// Envía el correo de recuperación. Supabase responde igual exista o no la cuenta.
+    pub async fn recover(&self, email: &str) -> Result<()> {
+        let res = self
+            .http
+            .post(self.auth_url("recover"))
+            .header("apikey", &self.cfg.key)
+            .json(&json!({ "email": email.trim() }))
+            .send()
+            .await?;
+        check(res).await?;
+        Ok(())
+    }
+
+    /// Entra con lo que llega en el correo de recuperación: el código de 6 dígitos
+    /// o el enlace entero (aunque el navegador no abra la página, la URL lleva la sesión).
+    pub async fn verify_recovery(&self, email: &str, code: &str, now: u64) -> Result<Session> {
+        let code = code.trim();
+        if let Some(refresh_token) = recovery_refresh_token(code) {
+            return self
+                .token(
+                    "refresh_token",
+                    json!({ "refresh_token": refresh_token }),
+                    now,
+                )
+                .await;
+        }
+        let token: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+        if token.is_empty() || !token.chars().all(|c| c.is_ascii_digit()) {
+            return Err(Error::Other(
+                "pega el código del correo o el enlace entero".into(),
+            ));
+        }
+        let res = self
+            .http
+            .post(self.auth_url("verify"))
+            .header("apikey", &self.cfg.key)
+            .json(&json!({ "type": "recovery", "email": email.trim(), "token": token }))
+            .send()
+            .await?;
+        let t: TokenResponse = check(res).await?.json().await?;
+        Ok(session(t, now))
+    }
+
+    /// Cambia la contraseña de la sesión iniciada.
+    pub async fn set_password(&self, s: &Session, password: &str) -> Result<()> {
+        let res = self
+            .authed(self.http.put(self.auth_url("user")), s)
+            .json(&json!({ "password": password }))
+            .send()
+            .await?;
+        check(res).await?;
+        Ok(())
+    }
+
     pub async fn list(&self, s: &Session) -> Result<Vec<CloudInstance>> {
         let res = self
             .authed(self.http.get(self.rest_url()), s)
@@ -267,6 +321,23 @@ impl Cloud {
     }
 }
 
+/// Saca el refresh token de un enlace de recuperación de Supabase
+/// (`...#access_token=...&refresh_token=...&type=recovery`).
+fn recovery_refresh_token(link: &str) -> Option<String> {
+    let (_, fragment) = link.split_once('#')?;
+    let fragment = fragment.replace("&amp;", "&");
+    let mut refresh = None;
+    let mut recovery = false;
+    for pair in fragment.split('&') {
+        match pair.split_once('=') {
+            Some(("refresh_token", v)) if !v.is_empty() => refresh = Some(v.trim().to_owned()),
+            Some(("type", "recovery")) => recovery = true,
+            _ => {}
+        }
+    }
+    refresh.filter(|_| recovery)
+}
+
 fn session(t: TokenResponse, now: u64) -> Session {
     Session {
         access_token: t.access_token,
@@ -304,6 +375,11 @@ fn friendly(status: u16, code: &str, msg: &str) -> String {
         "invalid_credentials" => "correo o contraseña incorrectos".into(),
         "email_not_confirmed" => "confirma tu correo con el enlace que te hemos enviado".into(),
         "user_already_exists" | "email_exists" => "ya hay una cuenta con ese correo".into(),
+        "email_address_not_authorized" => {
+            "ahora mismo la nube no puede mandar correos a esa dirección".into()
+        }
+        "otp_expired" => "el código ha caducado o no es válido, pide otro".into(),
+        "same_password" => "la contraseña nueva tiene que ser distinta de la anterior".into(),
         "weak_password" => "la contraseña es demasiado débil (mínimo 6 caracteres)".into(),
         "validation_failed" | "email_address_invalid" => "el correo no es válido".into(),
         "over_email_send_rate_limit" | "over_request_rate_limit" => {
@@ -416,6 +492,19 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(c.settings(), InstanceSettings::default());
+    }
+
+    #[test]
+    fn recovery_link() {
+        let link = "http://localhost:3000/#access_token=eyJ.x.y&amp;expires_at=1&amp;refresh_token=abc123&amp;sb=&amp;token_type=bearer&amp;type=recovery";
+        assert_eq!(recovery_refresh_token(link).as_deref(), Some("abc123"));
+        let plain = "http://localhost:3000/#refresh_token=r&type=recovery";
+        assert_eq!(recovery_refresh_token(plain).as_deref(), Some("r"));
+        assert_eq!(
+            recovery_refresh_token("http://x/#refresh_token=r&type=signup"),
+            None
+        );
+        assert_eq!(recovery_refresh_token("123456"), None);
     }
 
     #[test]
@@ -583,5 +672,50 @@ mod tests {
                 .line
                 .starts_with("DELETE /rest/v1/launcher_instances?instance_key=eq.mi-pack")
         );
+    }
+
+    fn recovery(line: &str) -> (u16, &'static str) {
+        if line.starts_with("POST /auth/v1/recover") {
+            (200, "{}")
+        } else if line.starts_with("POST /auth/v1/verify")
+            || line.starts_with("POST /auth/v1/token?grant_type=refresh_token")
+        {
+            (200, TOKEN)
+        } else if line.starts_with("PUT /auth/v1/user") {
+            (200, r#"{"id":"u1"}"#)
+        } else {
+            (
+                403,
+                r#"{"code":403,"error_code":"otp_expired","msg":"Token has expired or is invalid"}"#,
+            )
+        }
+    }
+
+    #[tokio::test]
+    async fn password_recovery() {
+        let (url, log) = mock(recovery).await;
+        let cloud = Cloud::new(
+            reqwest::Client::new(),
+            CloudConfig::new(Some(url), Some("pk".into())).unwrap(),
+        );
+        cloud.recover("a@b.com").await.unwrap();
+        let s = cloud
+            .verify_recovery("a@b.com", " 123 456 ", 0)
+            .await
+            .unwrap();
+        assert_eq!(s.user_id, "u1");
+        cloud.set_password(&s, "nueva-clave").await.unwrap();
+        let link = "http://localhost:3000/#access_token=x&amp;refresh_token=rt9&amp;type=recovery";
+        cloud.verify_recovery("", link, 0).await.unwrap();
+        assert!(cloud.verify_recovery("a@b.com", "hola", 0).await.is_err());
+
+        let log = log.lock().unwrap().clone();
+        assert_eq!(log.len(), 4);
+        let verify: serde_json::Value = serde_json::from_str(&log[1].body).unwrap();
+        assert_eq!(verify["token"], "123456");
+        assert_eq!(verify["type"], "recovery");
+        assert!(log[2].headers.contains("authorization: bearer at"));
+        assert!(log[2].body.contains("nueva-clave"));
+        assert!(log[3].body.contains(r#""refresh_token":"rt9""#));
     }
 }
