@@ -95,4 +95,11 @@ jobs:
         run: |
           notes=".github/release-notes/$TAG.md"
           [ -f "$notes" ] || notes=/dev/null
-          gh release create "$TAG" dist/* --title "Rust Launcher $TAG" --notes-file "$notes" --verify-tag
+          # Si la Release ya existe (creada desde la web, que es lo que crea la etiqueta),
+          # se le suben los instaladores; si no, se crea.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            [ "$notes" = /dev/null ] || gh release edit "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" dist/* --title "Rust Launcher $TAG" --notes-file "$notes" --verify-tag
+          fi
