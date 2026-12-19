@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import Accounts from "$lib/Accounts.svelte";
   import Instances from "$lib/Instances.svelte";
@@ -9,16 +9,19 @@
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
   import ContentManager from "$lib/ContentManager.svelte";
+  import Backups from "$lib/Backups.svelte";
   import Icon from "$lib/Icon.svelte";
   import Avatar from "$lib/Avatar.svelte";
   import WindowControls from "$lib/WindowControls.svelte";
-  import type { AccountsView, Instance } from "$lib/api";
+  import { api, type AccountsView, type Instance } from "$lib/api";
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
   import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  type Page = "library" | "modpacks" | "console" | "settings" | "accounts" | "content";
+  type Page = "library" | "modpacks" | "console" | "settings" | "accounts" | "content" | "backups";
   let page = $state<Page>("library");
-  let accounts = $state<AccountsView | null>(null);
+  let accounts = $state<AccountsView>({ accounts: [], microsoft_available: false });
+  let accountMenuOpen = $state(false);
+  let accountError = $state("");
   let version = $state("");
   let creating = $state(false);
   let editing = $state<Instance | null>(null);
@@ -26,7 +29,9 @@
   let paletteOpen = $state(false);
   let searchBox = $state<HTMLInputElement>();
 
-  const active = $derived(accounts?.accounts.find((a) => a.active));
+  const active = $derived(accounts.accounts.find((a) => a.active));
+  // Microsoft primero; las offline también se pueden elegir, pero van después.
+  const switchable = $derived([...accounts.accounts].sort((a, b) => Number(b.kind === "microsoft") - Number(a.kind === "microsoft")));
   const current = $derived(lib.selected);
   const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
   const act = $derived(lib.activity);
@@ -58,18 +63,36 @@
     page = "library";
   }
 
+  async function switchAccount(uuid: string) {
+    accountMenuOpen = false;
+    accountError = "";
+    try {
+      accounts = await api.setActive(uuid);
+    } catch (e) {
+      accountError = String(e);
+    }
+  }
+
+  async function addAccount() {
+    accountMenuOpen = false;
+    page = "accounts";
+    await tick();
+    document.getElementById("add-account")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function onkey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       page = "library";
       searchBox?.focus();
-    } else if (e.key === "Escape" && paletteOpen) {
+    } else if (e.key === "Escape" && (paletteOpen || accountMenuOpen)) {
       paletteOpen = false;
+      accountMenuOpen = false;
     }
   }
 </script>
 
-<svelte:window onkeydown={onkey} onclick={() => (paletteOpen = false)} />
+<svelte:window onkeydown={onkey} onclick={() => { paletteOpen = false; accountMenuOpen = false; }} />
 
 <div class="app">
   <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
@@ -91,7 +114,7 @@
         aria-expanded={paletteOpen}
         aria-haspopup="menu"
         aria-label="Cambiar color de acento"
-        onclick={(e) => { e.stopPropagation(); paletteOpen = !paletteOpen; }}
+        onclick={(e) => { e.stopPropagation(); accountMenuOpen = false; paletteOpen = !paletteOpen; }}
       >
         <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
       </button>
@@ -106,22 +129,61 @@
       {/if}
     </div>
     <span class="sep"></span>
-    <button class="ghost profile" class:on={page === "accounts"} onclick={() => (page = "accounts")}>
-      {#if active}
-        <Avatar uuid={active.uuid} size={24} />
-        <span class="profile-label">{active.username}</span>
-      {:else}
-        <span class="avatar"><Icon name="user" size={14} /></span>
-        <span class="profile-label">Añadir cuenta</span>
+    <div class="account-control">
+      <button
+        class="ghost profile"
+        class:on={page === "accounts" || accountMenuOpen}
+        aria-expanded={active ? accountMenuOpen : undefined}
+        aria-haspopup={active ? "menu" : undefined}
+        title={accountError || undefined}
+        onclick={(e) => {
+          e.stopPropagation();
+          paletteOpen = false;
+          if (active) accountMenuOpen = !accountMenuOpen;
+          else page = "accounts";
+        }}
+      >
+        {#if active}
+          <Avatar uuid={active.uuid} size={24} />
+          <span class="profile-label">{active.username}</span>
+          <Icon name="chevron-down" size={13} />
+        {:else}
+          <span class="avatar"><Icon name="user" size={14} /></span>
+          <span class="profile-label">Añadir cuenta</span>
+        {/if}
+      </button>
+      {#if accountMenuOpen}
+        <div class="account-menu" role="menu" aria-label="Cambiar de cuenta" data-tauri-drag-region="false">
+          <div class="menu-label">Cambiar de cuenta</div>
+          {#each switchable as acc (acc.uuid)}
+            <button role="menuitemradio" aria-checked={acc.active} class:on={acc.active} onclick={() => !acc.active && switchAccount(acc.uuid)}>
+              <Avatar uuid={acc.uuid} size={22} />
+              <span class="acc-who">
+                <span class="acc-name">{acc.username}</span>
+                <span class="acc-kind" class:ms={acc.kind === "microsoft"}>{acc.kind === "microsoft" ? "Microsoft" : "Offline"}</span>
+              </span>
+              {#if acc.active}<Icon name="check" size={14} />{/if}
+            </button>
+          {/each}
+          <span class="menu-sep"></span>
+          <button role="menuitem" onclick={addAccount}>
+            <span class="add-icon"><Icon name="plus" size={14} /></span>Añadir cuenta
+          </button>
+          <button role="menuitem" onclick={() => { accountMenuOpen = false; page = "accounts"; }}>
+            <span class="add-icon"><Icon name="settings" size={14} /></span>Gestionar cuentas
+          </button>
+        </div>
       {/if}
-    </button>
+    </div>
     {#if !isMac}<WindowControls />{/if}
   </header>
 
-  <div class="toolbar">
+  <!-- En Ajustes no hay instancia sobre la que actuar: la barra de acciones sobra -->
+  <div class="toolbar" hidden={page === "settings"}>
     <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
     <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
     <button class:on={page === "content"} onclick={() => (page = "content")} disabled={!current}><Icon name="box" />Mods</button>
+    <button class:on={page === "backups"} onclick={() => (page = "backups")} disabled={!current}><Icon name="cloud" />Copias</button>
     <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
     <button onclick={() => current && lib.openFolder(current)} disabled={!current}><Icon name="folder-open" />Carpeta</button>
     <span class="grow"></span>
@@ -161,9 +223,10 @@
       </div>
       <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
       <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
+      <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
-      <div class="page" hidden={page !== "accounts"}><Accounts onchange={(v) => (accounts = v)} /></div>
+      <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>
     </main>
   </div>
 
@@ -230,12 +293,30 @@
   .profile { gap: 7px; padding: 4px 8px; font-size: 11px; font-weight: 400; }
   .profile.on { background: var(--control); color: var(--text); }
   .profile :global(.tile), .avatar { border-radius: 4px; }
+  .account-control { position: relative; }
+  .account-menu {
+    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 230px; padding: 5px;
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+  }
+  .account-menu button { justify-content: flex-start; gap: 9px; padding: 7px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; text-align: left; }
+  .account-menu button:hover:not(:disabled), .account-menu button.on { background: var(--selected); }
+  .account-menu button :global(svg) { flex: none; }
+  .account-menu button.on > :global(svg) { color: var(--accent); }
+  .menu-label { padding: 6px 8px 4px; color: var(--muted); font-size: 11px; font-weight: 550; }
+  .menu-sep { height: 1px; margin: 4px 2px; background: var(--line); }
+  .acc-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+  .acc-kind { font-size: 10px; color: var(--muted); }
+  .acc-kind.ms { color: var(--ok); }
+  .add-icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; background: var(--control); color: var(--muted); flex: none; }
   .avatar { width: 24px; height: 24px; display: grid; place-items: center; background: var(--control); border: 1px solid var(--line); }
 
   .toolbar {
     display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: none; padding: 10px 15px;
     background: var(--bg); border-bottom: 1px solid var(--line);
   }
+  .toolbar[hidden] { display: none; }
   .toolbar .search { flex: 1; max-width: 260px; }
   .toolbar button.on { background: var(--selected); border-color: var(--focus); }
   kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }

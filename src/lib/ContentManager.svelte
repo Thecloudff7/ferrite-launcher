@@ -240,14 +240,6 @@
   <div class="top">
     <h1>Mods y packs</h1>
     <span class="grow"></span>
-    {#if lib.instances.length > 1 && instance}
-      <label class="pick">
-        <span class="sr-only">Instancia</span>
-        <select value={instance.id} onchange={(e) => (lib.selectedId = e.currentTarget.value)}>
-          {#each lib.instances as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
-        </select>
-      </label>
-    {/if}
     <button onclick={onback}><Icon name="grid" />Volver a la biblioteca</button>
   </div>
 
@@ -386,7 +378,6 @@
   .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; }
   .top { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; min-width: 0; }
-  .pick select { min-width: 200px; max-width: 280px; }
 
   .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

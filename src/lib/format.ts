@@ -48,3 +48,11 @@ export function instLoader(inst: Instance): { name: string; full: string; cls: s
   const name = loaderName(inst.loader);
   return { name, full: inst.loader ? `${name} ${inst.loader.version}` : name, cls: loaderClass(inst.loader) };
 }
+
+/** "12,3 MB", "850 KB", "1,2 GB". */
+export function bytes(n: number): string {
+  const opts = { maximumFractionDigits: 1 };
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toLocaleString("es-ES", opts)} GB`;
+  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toLocaleString("es-ES", opts)} MB`;
+  return `${Math.max(1, Math.round(n / 1024))} KB`;
+}
