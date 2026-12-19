@@ -6,7 +6,6 @@
   import Cloud from "$lib/Cloud.svelte";
   import { api, type AccountsView, type DeviceCode } from "$lib/api";
 
-  let view = $state<AccountsView>({ accounts: [], microsoft_available: false });
   let offlineName = $state("");
   let pending = $state<DeviceCode | null>(null);
   let expiresAt = $state(0);
@@ -15,9 +14,8 @@
   let error = $state("");
   let dataDir = $state("");
 
-  let { onchange }: { onchange?: (v: AccountsView) => void } = $props();
-
-  $effect(() => onchange?.(view));
+  // Compartida con la barra de título: el desplegable de la cuenta cambia la activa sin pasar por aquí.
+  let { view = $bindable({ accounts: [], microsoft_available: false }) }: { view?: AccountsView } = $props();
 
   const offlineValid = $derived(/^[A-Za-z0-9_]{3,16}$/.test(offlineName.trim()));
   const remaining = $derived(Math.max(0, Math.round((expiresAt - now) / 1000)));
@@ -107,7 +105,7 @@
     </ul>
   {/if}
 
-  <div class="cards">
+  <div class="cards" id="add-account">
     <section class="panel card" aria-labelledby="ms-title">
       <div class="ch">
         <span class="ms" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
@@ -191,7 +189,7 @@
   .tag { font-size: 11px; font-weight: 600; color: var(--accent); padding: 3px 7px; border: 1px solid var(--focus); border-radius: 4px; }
   .icon.danger { background: transparent; border-color: transparent; }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; max-width: 900px; }
+  .cards { scroll-margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; max-width: 900px; }
   .card { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
   .card > p { font-size: 12px; line-height: 1.5; }
   .ch { display: flex; align-items: center; gap: 10px; color: var(--muted); }
