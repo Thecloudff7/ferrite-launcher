@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Política de privacidad · Rust Launcher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <p><a href="index.html">← Rust Launcher</a></p>
+  <h1>Política de privacidad</h1>
+  <p>Última actualización: 19 de diciembre de 2026.</p>
+  <p>Rust Launcher es una aplicación de escritorio. Casi todo lo que hace ocurre en tu ordenador.
+  Esta página explica qué datos usa, dónde se guardan y con quién se comparten.</p>
+
+  <h2>Google Drive</h2>
+  <p>Conectar Google Drive es opcional. Si lo haces, el launcher pide el permiso
+  <code>https://www.googleapis.com/auth/drive.file</code>, que solo le da acceso a los archivos que crea él mismo.
+  No puede ver, leer ni cambiar ningún otro archivo de tu Drive.</p>
+  <ul>
+    <li><strong>Qué sube:</strong> archivos .zip con los mundos y la configuración del juego que tú eliges, a una carpeta «Rust Launcher» de tu Drive. Cada copia lleva el nombre, la versión y el loader de la instancia.</li>
+    <li><strong>Qué lee:</strong> la lista de esas copias, para mostrártelas y restaurarlas, y el correo de tu cuenta de Google, para indicarte qué cuenta está conectada.</li>
+    <li><strong>Dónde se guardan los tokens:</strong> solo en tu ordenador, en la carpeta de datos del launcher. No se envían a ningún servidor del launcher.</li>
+    <li><strong>Cómo quitar el acceso:</strong> pulsa «Desconectar» en la página Copias, que revoca el permiso, o retíralo en <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Tus copias siguen en tu Drive hasta que las borres.</li>
+  </ul>
+  <p>El uso de la información recibida de las API de Google se ajusta a la
+  <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de datos de usuario de los servicios de API de Google</a>,
+  incluidos los requisitos de uso limitado. Los datos de Google Drive no se usan para publicidad, no se venden,
+  no se comparten con terceros y no se usan para entrenar modelos de inteligencia artificial.</p>
+
+  <h2>Cuenta de Microsoft (Minecraft)</h2>
+  <p>El inicio de sesión de Minecraft se hace con Microsoft. Los tokens se guardan solo en tu ordenador y se usan
+  únicamente para lanzar el juego.</p>
+
+  <h2>Cuenta del launcher (opcional)</h2>
+  <p>Si creas una cuenta del launcher, se guardan tu correo y la lista de tus instancias (nombre, grupo, versión,
+  loader, modpack de origen y memoria) en un proyecto de Supabase, para que puedas reinstalarlas en otro PC.
+  No se guardan mundos, mods, tokens de Microsoft ni tokens de Google. Puedes quitar instancias de la nube desde
+  el propio launcher.</p>
+
+  <h2>Otros servicios</h2>
+  <p>Para descargar el juego, los loaders y los mods, el launcher se conecta a Mojang, Fabric, Quilt, Forge,
+  NeoForge, Modrinth y CurseForge. Esas peticiones no incluyen datos personales más allá de los propios de una
+  conexión a internet.</p>
+
+  <h2>Contacto</h2>
+  <p>Para cualquier duda sobre privacidad, escribe al correo de asistencia que aparece en la pantalla de permisos
+  de Google o contacta con el autor en <a href="https://github.com/Thecloudff7">github.com/Thecloudff7</a>.</p>
+  <footer>Rust Launcher no está afiliado a Mojang, Microsoft ni Google.</footer>
+</main>
+</body>
+</html>

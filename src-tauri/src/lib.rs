@@ -61,9 +61,11 @@ const DEFAULT_SUPABASE_KEY: &str = "sb_publishable_SMFGZOXU8-vTh6YRQIvkjA_1LNLSF
 
 /// Cliente OAuth de Google (tipo «App de escritorio») para las copias en Drive.
 /// El client ID no es secreto. El «secreto» de un cliente de escritorio tampoco lo es
-/// de verdad (va dentro de la app), pero se pasa por variable para no dejarlo en el repo:
-/// `MC_LAUNCHER_GOOGLE_CLIENT_ID` y `MC_LAUNCHER_GOOGLE_CLIENT_SECRET`, al ejecutar o al compilar.
-const DEFAULT_GOOGLE_CLIENT_ID: &str = "";
+/// de verdad (va dentro de la app), pero no se deja en el repo: se pasa con
+/// `MC_LAUNCHER_GOOGLE_CLIENT_SECRET` al ejecutar o al compilar, o en `.env.local` (ver `build.rs`).
+/// Sin secreto no se ofrece Google Drive, porque Google lo exige para canjear el código.
+const DEFAULT_GOOGLE_CLIENT_ID: &str =
+    "408417700412-4bk2l9cd2ridjivsi6u8n072giiqoijg.apps.googleusercontent.com";
 
 pub(crate) fn now_secs() -> u64 {
     std::time::SystemTime::now()
@@ -135,21 +137,22 @@ pub fn run() {
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?;
             let mut backup_providers = vec![];
-            if let Some(client_id) = env(
+            let google_id = env(
                 "MC_LAUNCHER_GOOGLE_CLIENT_ID",
                 option_env!("MC_LAUNCHER_GOOGLE_CLIENT_ID"),
                 DEFAULT_GOOGLE_CLIENT_ID,
-            ) {
-                let client_secret = env(
-                    "MC_LAUNCHER_GOOGLE_CLIENT_SECRET",
-                    option_env!("MC_LAUNCHER_GOOGLE_CLIENT_SECRET"),
-                    "",
-                );
+            );
+            let google_secret = env(
+                "MC_LAUNCHER_GOOGLE_CLIENT_SECRET",
+                option_env!("MC_LAUNCHER_GOOGLE_CLIENT_SECRET"),
+                "",
+            );
+            if let (Some(client_id), Some(secret)) = (google_id, google_secret) {
                 backup_providers.push(Provider::GoogleDrive(GoogleDrive::new(
                     backup_http.clone(),
                     GoogleConfig {
                         client_id,
-                        client_secret,
+                        client_secret: Some(secret),
                     },
                 )));
             }

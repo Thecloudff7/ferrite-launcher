@@ -227,7 +227,7 @@
         <Icon name="cloud" size={22} />
         <div>
           <h3>Google Drive no está configurado en esta versión</h3>
-          <p class="secondary">Hace falta compilar el launcher con un cliente OAuth de Google. Los pasos están en el README, en «Copias en Google Drive».</p>
+          <p class="secondary">Falta el secreto del cliente de Google al compilar: ponlo en <code>.env.local</code> como <code>MC_LAUNCHER_GOOGLE_CLIENT_SECRET=...</code> y vuelve a lanzar. Más detalles en el README, en «Copias en Google Drive».</p>
         </div>
       </section>
     {:else if !drive.connected}

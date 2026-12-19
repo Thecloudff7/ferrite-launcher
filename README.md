@@ -108,7 +108,16 @@ OAuth son comunes, y OneDrive o Dropbox se añadirían como otra variante de `Pr
    *Publicar app*: `drive.file` no es un permiso sensible, así que no hace falta verificación,
    y en modo *Prueba* Google caduca la conexión cada 7 días.
 4. En **Clientes → Crear cliente** elige *App de escritorio* y copia el client ID y el secreto.
-5. Pásaselos al launcher (al ejecutar o al compilar):
+5. El client ID del proyecto ya está en `DEFAULT_GOOGLE_CLIENT_ID` (`src-tauri/src/lib.rs`).
+   El secreto va en un archivo `.env.local` en la raíz del repo (git lo ignora), que `build.rs`
+   incrusta al compilar:
+
+```sh
+echo 'MC_LAUNCHER_GOOGLE_CLIENT_SECRET=GOCSPX-xxxx' > .env.local
+pnpm tauri dev
+```
+
+   Para usar otro cliente, pásalos por variable (al ejecutar o al compilar):
 
 ```sh
 MC_LAUNCHER_GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com \
@@ -116,6 +125,9 @@ MC_LAUNCHER_GOOGLE_CLIENT_SECRET=GOCSPX-xxxx \
 pnpm tauri dev
 ```
 
-El client ID se puede dejar en `DEFAULT_GOOGLE_CLIENT_ID` (`src-tauri/src/lib.rs`). El secreto de
-un cliente de escritorio no protege nada (va dentro de la app), pero mejor no subirlo al repo:
-en el CI se lee del secreto `MC_LAUNCHER_GOOGLE_CLIENT_SECRET`.
+El secreto de un cliente de escritorio no protege nada (va dentro de la app), pero mejor no
+subirlo al repo: en el CI se lee del secreto del repositorio `MC_LAUNCHER_GOOGLE_CLIENT_SECRET`.
+Sin secreto, la página **Copias** dice que Drive no está configurado.
+
+Para publicar la app, Google pide una página principal y una política de privacidad:
+están en [`docs/`](docs/) listas para GitHub Pages.
