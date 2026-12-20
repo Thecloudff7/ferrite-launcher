@@ -4,6 +4,7 @@ mod cloud;
 mod content;
 mod instances;
 mod modpacks;
+mod stats;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -16,6 +17,7 @@ use launcher_core::curseforge::{self, CurseForge};
 use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
 use launcher_core::paths::LauncherPaths;
+use launcher_core::stats::StatsStore;
 use tauri::Manager;
 use tokio::sync::{Mutex, Notify, RwLock};
 
@@ -38,6 +40,8 @@ pub struct AppState {
     pub cloud: Option<Cloud>,
     pub cloud_store: SessionStore,
     pub cloud_session: Mutex<Option<Session>>,
+    /// Tiempo jugado por instancia.
+    pub stats: Mutex<StatsStore>,
     /// Servicios de copias con cliente OAuth configurado (Google Drive...).
     pub backup_providers: Vec<Provider>,
     /// Tokens de esos servicios, solo en este PC.
@@ -162,7 +166,10 @@ pub fn run() {
             let backup_sessions = tauri::async_runtime::block_on(backup_store.load());
             let cloud_session = tauri::async_runtime::block_on(cloud_store.load());
 
+            let stats = tauri::async_runtime::block_on(StatsStore::load(paths.stats_file()));
+
             app.manage(AppState {
+                stats: Mutex::new(stats),
                 curseforge: RwLock::new(curseforge),
                 builtin_cf_key,
                 instances: InstanceManager::new(paths.instances_dir()),
@@ -236,6 +243,7 @@ pub fn run() {
             cloud::cloud_sync,
             cloud::cloud_forget,
             cloud::cloud_restore,
+            stats::get_stats,
             backups::backup_providers,
             backups::backup_connect,
             backups::backup_cancel_connect,

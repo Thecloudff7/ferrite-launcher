@@ -56,3 +56,14 @@ export function bytes(n: number): string {
   if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toLocaleString("es-ES", opts)} MB`;
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 }
+
+/** "2 h 15 min", "45 min", "30 s". Segundos de entrada. */
+export function duration(secs: number): string {
+  if (secs < 60) return `${Math.round(secs)} s`;
+  const m = Math.round(secs / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h >= 100) return `${h.toLocaleString("es-ES")} h`;
+  return r ? `${h} h ${r} min` : `${h} h`;
+}
