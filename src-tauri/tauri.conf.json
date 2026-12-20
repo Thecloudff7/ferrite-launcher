@@ -34,6 +34,15 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REEMPLAZAR_CON_CLAVE_PUBLICA",
+      "endpoints": [
+        "https://github.com/thecloudff7/rust-mc-launcher/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

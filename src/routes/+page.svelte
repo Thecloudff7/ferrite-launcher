@@ -11,6 +11,8 @@
   import ContentManager from "$lib/ContentManager.svelte";
   import Backups from "$lib/Backups.svelte";
   import Icon from "$lib/Icon.svelte";
+  import UpdateBanner from "$lib/UpdateBanner.svelte";
+  import { updater } from "$lib/updater.svelte";
   import Avatar from "$lib/Avatar.svelte";
   import WindowControls from "$lib/WindowControls.svelte";
   import { api, type AccountsView, type Instance } from "$lib/api";
@@ -49,6 +51,7 @@
 
   onMount(() => {
     getVersion().then((v) => (version = v)).catch(() => {});
+    updater.check(true);
     lib.refresh();
     return lib.listen();
   });
@@ -229,6 +232,8 @@
       <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>
     </main>
   </div>
+
+  <UpdateBanner />
 
   <footer class="statusbar">
     <span class="status">

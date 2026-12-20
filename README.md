@@ -91,6 +91,27 @@ pnpm tauri dev
 
 También se pueden incrustar al compilar exportando las mismas variables. La sesión se guarda en `cloud.json` en la carpeta de datos.
 
+## Actualizaciones automáticas
+
+El launcher busca versiones nuevas al abrirse (y desde Ajustes > Acerca de), avisa y se instala
+solo con `tauri-plugin-updater`, sin descargar nada a mano. Las actualizaciones van firmadas: la app
+solo acepta las firmadas con tu clave.
+
+Configuración una sola vez:
+
+1. En tu PC, genera la clave (la privada no se sube a ningún sitio salvo a los secretos de GitHub):
+   `pnpm tauri signer generate -w ~/.tauri/ferrite.key`
+2. Copia el contenido de `~/.tauri/ferrite.key.pub` en `plugins.updater.pubkey` de
+   `src-tauri/tauri.conf.json` (la pública sí va en el repo).
+3. En GitHub, Settings > Secrets and variables > Actions, crea:
+   - `TAURI_SIGNING_PRIVATE_KEY`: el contenido de `~/.tauri/ferrite.key`.
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: la contraseña que pusiste (vacío si no pusiste ninguna).
+
+Al subir una etiqueta `v*`, el workflow firma los instaladores y publica `latest.json` en la Release;
+la app lo lee de `releases/latest/download/latest.json`. Solo se actualizan las versiones posteriores a
+la que añade esto, y la versión de `latest.json` sale de la etiqueta, así que súbela junto con
+`version` en `tauri.conf.json`, `Cargo.toml` y `package.json`.
+
 ## Copias en Google Drive (mundos y configuración)
 
 Con el botón **Copias** de la barra se suben copias comprimidas de los mundos que elijas

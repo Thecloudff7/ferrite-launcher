@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
+  import { updater } from "$lib/updater.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "$lib/Icon.svelte";
   import { api as accountsApi, instancesApi as api, modpacksApi, type CfKeyStatus, type InstanceSettings } from "$lib/api";
@@ -185,6 +186,24 @@
     <div class="row">
       <div class="desc"><h3>Versión</h3><span class="secondary">Nexus, launcher de Minecraft hecho en Rust</span></div>
       <span class="mono">{version ? `v${version}` : "—"}</span>
+    </div>
+    <div class="row">
+      <div class="desc">
+        <h3>Actualizaciones</h3>
+        <span class="secondary">
+          {#if updater.phase === "checking"}Buscando…
+          {:else if updater.phase === "available"}Hay una versión nueva: {updater.version}
+          {:else if updater.phase === "downloading"}Descargando{updater.progress !== null ? ` ${Math.round(updater.progress * 100)}%` : "…"}
+          {:else if updater.phase === "uptodate"}Ya tienes la última versión
+          {:else if updater.phase === "error"}No se pudo comprobar: {updater.error}
+          {:else}Se buscan solas al abrir el launcher{/if}
+        </span>
+      </div>
+      {#if updater.phase === "available"}
+        <button class="primary" onclick={() => updater.install()}>Actualizar y reiniciar</button>
+      {:else}
+        <button onclick={() => updater.check()} disabled={updater.phase === "checking" || updater.phase === "downloading"}>Buscar ahora</button>
+      {/if}
     </div>
     <div class="row">
       <div class="desc"><h3>Carpeta de datos</h3><span class="secondary">Instancias, cuentas, Java y descargas</span></div>
