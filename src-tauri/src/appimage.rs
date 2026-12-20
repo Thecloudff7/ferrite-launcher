@@ -18,7 +18,11 @@ mod imp {
     const DESKTOP_FILE: &str = "ferrite-launcher.desktop";
 
     fn data_home() -> Option<PathBuf> {
-        let from_env = |k: &str| std::env::var_os(k).map(PathBuf::from).filter(|p| p.is_absolute());
+        let from_env = |k: &str| {
+            std::env::var_os(k)
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+        };
         from_env("XDG_DATA_HOME").or_else(|| from_env("HOME").map(|h| h.join(".local/share")))
     }
 
@@ -39,7 +43,8 @@ mod imp {
 
     /// `true` si hay que preguntar: es un AppImage, no es ya la copia guardada y aún no se eligió.
     pub fn should_ask() -> bool {
-        let (Some(current), Some(dir), Some(choice)) = (running_appimage(), app_dir(), choice_file())
+        let (Some(current), Some(dir), Some(choice)) =
+            (running_appimage(), app_dir(), choice_file())
         else {
             return false;
         };
@@ -101,7 +106,9 @@ mod imp {
         std::fs::write(apps.join(DESKTOP_FILE), desktop).map_err(|e| e.to_string())?;
 
         // Opcionales: refrescan las cachés si las herramientas existen.
-        let _ = std::process::Command::new("update-desktop-database").arg(&apps).status();
+        let _ = std::process::Command::new("update-desktop-database")
+            .arg(&apps)
+            .status();
         let _ = std::process::Command::new("gtk-update-icon-cache")
             .args(["-q", "-t", "-f"])
             .arg(data.join("icons/hicolor"))
