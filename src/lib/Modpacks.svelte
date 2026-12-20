@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { compact } from "$lib/format";
   import { isPack, onFileDrop, pickPack } from "$lib/files";
@@ -232,7 +232,7 @@
               {#if hit.icon}
                 <img src={hit.icon} alt="" />
               {:else}
-                <PixelIcon seed={hit.id} size={46} radius={5} />
+                <DefaultIcon seed={hit.id} size={46} radius={5} />
               {/if}
             </span>
             <span class="info">
@@ -263,7 +263,7 @@
           {#if open.icon}
             <img src={open.icon} alt="" />
           {:else}
-            <PixelIcon seed={open.id} size={64} radius={5} />
+            <DefaultIcon seed={open.id} size={64} radius={5} />
           {/if}
         </span>
         <div class="pt">

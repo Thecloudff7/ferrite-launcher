@@ -197,6 +197,7 @@ pub fn run() {
             appimage::appimage_menu_answer,
             instances::list_versions,
             instances::list_instances,
+            instances::instance_icon,
             instances::list_loader_versions,
             instances::create_instance,
             instances::delete_instance,

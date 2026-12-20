@@ -121,6 +121,39 @@ pub async fn versions(http: &reqwest::Client, project: &str) -> Result<Vec<Proje
         .await?)
 }
 
+/// Descarga una imagen (icono de un modpack). `None` si falla o no es una imagen:
+/// quedarse sin icono no debe impedir instalar nada.
+pub async fn fetch_icon(http: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
+    if !url.starts_with("https://") {
+        return None;
+    }
+    let res = http.get(url).send().await.ok()?.error_for_status().ok()?;
+    if res.content_length().is_some_and(|n| n > 2 * 1024 * 1024) {
+        return None;
+    }
+    let bytes = res.bytes().await.ok()?;
+    crate::instance::image_mime(&bytes).map(|_| bytes.to_vec())
+}
+
+/// Logo del proyecto de Modrinth.
+pub async fn project_icon(http: &reqwest::Client, project: &str) -> Option<Vec<u8>> {
+    #[derive(Deserialize)]
+    struct P {
+        icon_url: Option<String>,
+    }
+    let p: P = http
+        .get(format!("{API}/project/{project}"))
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+    fetch_icon(http, &p.icon_url?).await
+}
+
 /// Una versión concreta por su id.
 pub async fn version(http: &reqwest::Client, id: &str) -> Result<ProjectVersion> {
     Ok(http

@@ -51,6 +51,12 @@ pub async fn list_instances(state: State<'_, AppState>) -> CmdResult<Vec<Instanc
     state.instances.list().await.map_err(err)
 }
 
+/// Icono (logo del modpack) de una instancia como `data:` URL; `None` si no tiene.
+#[tauri::command]
+pub async fn instance_icon(state: State<'_, AppState>, id: String) -> CmdResult<Option<String>> {
+    Ok(state.instances.icon_data_url(&id).await)
+}
+
 #[tauri::command]
 pub async fn list_loader_versions(
     state: State<'_, AppState>,

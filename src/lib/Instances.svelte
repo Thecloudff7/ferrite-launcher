@@ -1,5 +1,5 @@
 <script lang="ts">
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import InstanceIcon from "$lib/InstanceIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { percent, STAGES } from "$lib/stages";
   import { ago, gb, instLoader } from "$lib/format";
@@ -118,7 +118,7 @@
               >
                 {#if inst.favorite}<span class="fav" aria-label="Favorita"><Icon name="star" size={12} /></span>{/if}
                 {#if lib.running[inst.id] && !busy}<span class="live" title="En juego"></span>{/if}
-                <PixelIcon seed={inst.id} size={54} radius={5} />
+                <InstanceIcon id={inst.id} size={54} radius={5} />
                 <span class="tile-name">{inst.name}</span>
                 {#if busy}
                   <span class="bar mini"><div style:width={`${percent(busy)}%`}></div></span>
@@ -148,7 +148,7 @@
             ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
           >
             <span class="row-name">
-              <PixelIcon seed={inst.id} size={29} radius={3} />
+              <InstanceIcon id={inst.id} size={29} radius={3} />
               <span>{inst.name}</span>
               {#if inst.favorite}<span class="fav-inline"><Icon name="star" size={12} /></span>{/if}
             </span>
@@ -163,7 +163,7 @@
 
   {#if current}
     <div class="launchstrip">
-      <PixelIcon seed={current.id} size={46} radius={5} />
+      <InstanceIcon id={current.id} size={46} radius={5} />
       <div class="selected-info">
         <h2>{current.name}</h2>
         {#if p}

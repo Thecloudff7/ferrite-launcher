@@ -94,6 +94,9 @@ pub async fn modrinth_install(
             version_id: version.id.clone(),
         });
         state.instances.save(&instance).await.map_err(err)?;
+        if let Some(icon) = modrinth::project_icon(&state.http, &version.project_id).await {
+            let _ = state.instances.set_icon(&instance.id, &icon).await;
+        }
     }
     Ok(PackResult {
         instance,
@@ -191,6 +194,9 @@ pub async fn curseforge_install(
         file_id: file.id,
     });
     state.instances.save(&instance).await.map_err(err)?;
+    if let Some(icon) = cf.mod_icon(file.mod_id).await {
+        let _ = state.instances.set_icon(&instance.id, &icon).await;
+    }
     Ok(PackResult {
         instance,
         blocked: report.blocked,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import InstanceIcon from "$lib/InstanceIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { instLoader } from "$lib/format";
   import { instancesApi as api, type Instance } from "$lib/api";
@@ -83,7 +83,7 @@
       </header>
 
       <div class="identity">
-        <span class="pick"><PixelIcon seed={instance.id} size={60} radius={5} /></span>
+        <span class="pick"><InstanceIcon id={instance.id} size={60} radius={5} /></span>
         <div class="fields">
           <label class="field">Nombre <input bind:value={name} required maxlength="70" /></label>
           <label class="field">

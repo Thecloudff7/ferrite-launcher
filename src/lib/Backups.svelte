@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import InstanceIcon from "$lib/InstanceIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { ago, bytes, instLoader } from "$lib/format";
   import {
@@ -211,7 +211,7 @@
     <p class="empty">Crea una instancia para guardar copias de sus mundos.</p>
   {:else}
     <section class="panel head" aria-label="Instancia">
-      <PixelIcon seed={instance.id} size={40} radius={5} />
+      <InstanceIcon id={instance.id} size={40} radius={5} />
       <div class="meta">
         <h2>{instance.name}</h2>
         <span class="secondary">Minecraft {instance.version} · {instLoader(instance).full} · copias de mundos y configuración</span>

@@ -83,6 +83,8 @@ export const instancesApi = {
     invoke<VersionSummary[]>("list_versions", { includeSnapshots, includeOld, refresh }),
   loaderVersions: (kind: LoaderKind, mc: string) => invoke<LoaderVersion[]>("list_loader_versions", { kind, mc }),
   list: () => invoke<Instance[]>("list_instances"),
+  /** Logo del modpack como data URL; `null` = usa el icono por defecto. */
+  icon: (id: string) => invoke<string | null>("instance_icon", { id }),
   create: (name: string, version: string, loader: LoaderKind | null, group: string | null, loaderVersion: string | null = null) =>
     invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion, group }),
   remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),

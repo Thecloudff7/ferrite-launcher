@@ -328,6 +328,12 @@ impl CurseForge {
         Ok(res.error_for_status()?.json::<Data<T>>().await?.data)
     }
 
+    /// Logo de un modpack.
+    pub async fn mod_icon(&self, mod_id: u64) -> Option<Vec<u8>> {
+        let m: CfMod = self.get(&format!("/mods/{mod_id}"), &[]).await.ok()?;
+        crate::modrinth::fetch_icon(&self.http, &m.logo?.thumbnail_url).await
+    }
+
     /// Un archivo concreto de un modpack.
     pub async fn file(&self, mod_id: u64, file_id: u64) -> Result<CfFile> {
         self.get(&format!("/mods/{mod_id}/files/{file_id}"), &[])
