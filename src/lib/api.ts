@@ -319,3 +319,22 @@ export const backupApi = {
     invoke<RestoreReport>("backup_restore", { kind, backupId, id }),
   remove: (kind: ProviderKind, backupId: string) => invoke<void>("backup_delete", { kind, backupId }),
 };
+
+export type PlaySession = { start: number; secs: number };
+export type StatsItem = {
+  /** Clave de nube de la instancia (`cloud_id ?? id`). */
+  key: string;
+  name: string | null;
+  launches: number;
+  total_secs: number;
+  last_played: number | null;
+  /** Las más recientes al final. */
+  sessions: PlaySession[];
+  /** PCs de la cuenta que han jugado a esta instancia. */
+  devices: number;
+};
+export type StatsView = { items: StatsItem[]; email: string | null; sync_error: string | null };
+
+export const statsApi = {
+  get: () => invoke<StatsView>("get_stats"),
+};

@@ -66,6 +66,12 @@ guarda la lista de instancias: nombre, grupo, versión, loader, modpack de orige
 "En la nube, no en este PC" y con **Instalar** se vuelven a descargar en la misma versión.
 No se suben mundos, mods ni tokens de Microsoft.
 
+La pestaña **Estadísticas** muestra el tiempo jugado por instancia (total, lanzamientos,
+última vez y últimas sesiones). Se mide desde que arranca el proceso de Minecraft hasta que
+termina y se guarda en `stats.json`. Con la sesión de la cuenta iniciada, cada PC sube sus
+cifras (tabla `launcher_stats`) y la pestaña suma las de todos. Si usas tu propio Supabase,
+vuelve a ejecutar `supabase/schema.sql` para crear esa tabla.
+
 El servidor es un proyecto gratuito de [Supabase](https://supabase.com). El launcher ya
 trae el del proyecto (`bdqpgjhtkejhzzugxnrc`, en `src-tauri/src/lib.rs`). Para usar uno propio:
 

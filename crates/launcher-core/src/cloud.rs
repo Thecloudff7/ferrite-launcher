@@ -15,9 +15,11 @@ use serde_json::json;
 
 use crate::instance::{Instance, InstanceSettings, PackSource};
 use crate::loader::LoaderSpec;
+use crate::stats::InstanceStats;
 use crate::{Error, Result};
 
 const TABLE: &str = "launcher_instances";
+const STATS_TABLE: &str = "launcher_stats";
 
 /// Dirección del proyecto de Supabase y su clave publicable.
 #[derive(Debug, Clone)]
@@ -146,6 +148,14 @@ struct Row {
     data: CloudInstance,
 }
 
+/// Estadísticas de una instancia en un PC concreto.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CloudStats {
+    pub instance_key: String,
+    pub device_id: String,
+    pub data: InstanceStats,
+}
+
 #[derive(Debug, Clone)]
 pub struct Cloud {
     http: reqwest::Client,
@@ -163,6 +173,10 @@ impl Cloud {
 
     fn rest_url(&self) -> String {
         format!("{}/rest/v1/{TABLE}", self.cfg.url)
+    }
+
+    fn stats_url(&self) -> String {
+        format!("{}/rest/v1/{STATS_TABLE}", self.cfg.url)
     }
 
     fn authed(&self, req: reqwest::RequestBuilder, s: &Session) -> reqwest::RequestBuilder {
@@ -302,6 +316,43 @@ impl Cloud {
         let res = self
             .authed(self.http.post(self.rest_url()), s)
             .query(&[("on_conflict", "user_id,instance_key")])
+            .header("Prefer", "resolution=merge-duplicates,return=minimal")
+            .json(&rows)
+            .send()
+            .await?;
+        check(res).await?;
+        Ok(())
+    }
+
+    /// Estadísticas de todos los PCs de la cuenta.
+    pub async fn list_stats(&self, s: &Session) -> Result<Vec<CloudStats>> {
+        let res = self
+            .authed(self.http.get(self.stats_url()), s)
+            .query(&[("select", "instance_key,device_id,data")])
+            .send()
+            .await?;
+        Ok(check(res).await?.json().await?)
+    }
+
+    /// Sube las cifras de este PC (una fila por instancia y PC).
+    pub async fn upsert_stats(&self, s: &Session, items: &[CloudStats]) -> Result<()> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let rows: Vec<_> = items
+            .iter()
+            .map(|i| {
+                json!({
+                    "user_id": s.user_id,
+                    "instance_key": i.instance_key,
+                    "device_id": i.device_id,
+                    "data": i.data,
+                })
+            })
+            .collect();
+        let res = self
+            .authed(self.http.post(self.stats_url()), s)
+            .query(&[("on_conflict", "user_id,instance_key,device_id")])
             .header("Prefer", "resolution=merge-duplicates,return=minimal")
             .json(&rows)
             .send()
@@ -612,6 +663,11 @@ mod tests {
                 200,
                 r#"[{"data":{"key":"k","name":"Pack","version":"1.21.1","min_memory_mb":512,"max_memory_mb":4096}}]"#,
             )
+        } else if line.starts_with("GET /rest/v1/launcher_stats") {
+            (
+                200,
+                r#"[{"instance_key":"k","device_id":"d1","data":{"launches":2,"total_secs":90}}]"#,
+            )
         } else if line.starts_with("POST /rest/v1/") {
             (201, "")
         } else if line.starts_with("DELETE /rest/v1/") {
@@ -672,6 +728,32 @@ mod tests {
                 .line
                 .starts_with("DELETE /rest/v1/launcher_instances?instance_key=eq.mi-pack")
         );
+    }
+
+    #[tokio::test]
+    async fn syncs_stats() {
+        let (url, log) = mock(supabase).await;
+        let cloud = Cloud::new(
+            reqwest::Client::new(),
+            CloudConfig::new(Some(url), Some("pk".into())).unwrap(),
+        );
+        let s = cloud.sign_in("a@b.com", "secret", 0).await.unwrap();
+        let rows = cloud.list_stats(&s).await.unwrap();
+        assert_eq!(rows[0].device_id, "d1");
+        assert_eq!(rows[0].data.total_secs, 90);
+        cloud.upsert_stats(&s, &rows).await.unwrap();
+        cloud.upsert_stats(&s, &[]).await.unwrap();
+
+        let log = log.lock().unwrap().clone();
+        assert_eq!(log.len(), 3);
+        assert!(
+            log[2]
+                .line
+                .contains("on_conflict=user_id%2Cinstance_key%2Cdevice_id")
+        );
+        let body: serde_json::Value = serde_json::from_str(&log[2].body).unwrap();
+        assert_eq!(body[0]["user_id"], "u1");
+        assert_eq!(body[0]["data"]["launches"], 2);
     }
 
     fn recovery(line: &str) -> (u16, &'static str) {

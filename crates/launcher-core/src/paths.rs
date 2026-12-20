@@ -64,6 +64,11 @@ impl LauncherPaths {
         self.root.join("cloud.json")
     }
 
+    /// Tiempo jugado por instancia. Solo en este PC (la nube guarda una copia por PC).
+    pub fn stats_file(&self) -> PathBuf {
+        self.root.join("stats.json")
+    }
+
     /// Tokens de Google Drive y demás proveedores de copias. Solo en este PC.
     pub fn backup_accounts_file(&self) -> PathBuf {
         self.root.join("backup_accounts.json")

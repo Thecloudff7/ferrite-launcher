@@ -11,6 +11,7 @@
   import InstanceEditor from "$lib/InstanceEditor.svelte";
   import ContentManager from "$lib/ContentManager.svelte";
   import Backups from "$lib/Backups.svelte";
+  import Stats from "$lib/Stats.svelte";
   import Icon from "$lib/Icon.svelte";
   import UpdateBanner from "$lib/UpdateBanner.svelte";
   import { updater } from "$lib/updater.svelte";
@@ -20,7 +21,7 @@
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
   import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  type Page = "library" | "modpacks" | "console" | "settings" | "accounts" | "content" | "backups";
+  type Page = "library" | "modpacks" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
   let page = $state<Page>("library");
   let accounts = $state<AccountsView>({ accounts: [], microsoft_available: false });
   let accountMenuOpen = $state(false);
@@ -45,6 +46,7 @@
     ["library", "Biblioteca"],
     ["modpacks", "Modpacks"],
     ["console", "Consola"],
+    ["stats", "Estadísticas"],
     ["settings", "Ajustes"],
   ];
 
@@ -198,7 +200,7 @@
   </header>
 
   <!-- En Ajustes no hay instancia sobre la que actuar: la barra de acciones sobra -->
-  <div class="toolbar" hidden={page === "settings"}>
+  <div class="toolbar" hidden={page === "settings" || page === "stats"}>
     <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
     <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
     <button class:on={page === "content"} onclick={() => (page = "content")} disabled={!current}><Icon name="box" />Mods</button>
@@ -243,6 +245,7 @@
       <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
       <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
+      <div class="page" hidden={page !== "stats"}><Stats visible={page === "stats"} /></div>
       <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
       <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>

@@ -33,7 +33,7 @@ pub struct CloudItem {
     local: bool,
 }
 
-fn client(state: &AppState) -> CmdResult<&cloud::Cloud> {
+pub(crate) fn client(state: &AppState) -> CmdResult<&cloud::Cloud> {
     state
         .cloud
         .as_ref()
@@ -53,7 +53,7 @@ async fn status(state: &AppState) -> CloudStatus {
 }
 
 /// Sesión válida, renovada si hacía falta. Si ya no sirve, se borra.
-async fn session(state: &AppState) -> CmdResult<Session> {
+pub(crate) async fn session(state: &AppState) -> CmdResult<Session> {
     let cloud = client(state)?;
     let mut guard = state.cloud_session.lock().await;
     let current = guard
@@ -87,7 +87,7 @@ async fn store_session(state: &AppState, s: Session) -> CmdResult<()> {
 }
 
 /// Si la nube rechaza el token, la sesión guardada ya no sirve.
-async fn forget_if_expired<T>(state: &AppState, r: CmdResult<T>) -> CmdResult<T> {
+pub(crate) async fn forget_if_expired<T>(state: &AppState, r: CmdResult<T>) -> CmdResult<T> {
     if r.as_ref().is_err_and(|e| e == cloud::SESSION_EXPIRED) {
         *state.cloud_session.lock().await = None;
         let _ = state.cloud_store.clear().await;

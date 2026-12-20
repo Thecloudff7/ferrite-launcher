@@ -248,7 +248,11 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
         .spawn()
         .map_err(|e| format!("no se pudo arrancar Java: {e}"))?;
 
-    instance.last_played = Some(crate::now_secs());
+    let started = crate::now_secs();
+    let clock = std::time::Instant::now();
+    let stats_key = instance.cloud_key().to_owned();
+    let stats_name = instance.name.clone();
+    instance.last_played = Some(started);
     let _ = state.instances.save(&instance).await;
 
     let stdout = child.stdout.take();
@@ -277,6 +281,15 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
         let errs = pipe(stderr.map(|s| Box::new(s) as _));
         let (_, _, status) = tokio::join!(out, errs, child.wait());
         let code = status.ok().and_then(|s| s.code());
+        // Duración del proceso de Minecraft, de que arrancó a que terminó
+        crate::stats::record(
+            &app,
+            &stats_key,
+            &stats_name,
+            started,
+            clock.elapsed().as_secs(),
+        )
+        .await;
         app.state::<AppState>().running.lock().await.remove(&id);
         let _ = app.emit(
             "game-exit",
