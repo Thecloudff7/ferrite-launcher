@@ -26,7 +26,6 @@
   --selected: #3b3326;
   --focus: #bc945c;
 }
-:root[data-theme="emerald"] { --accent: #76d2a4; --accent-ink: #132a20; --selected: #283d34; --focus: #519a7a; }
 :root[data-theme="steel"] { --accent: #9ebbdc; --accent-ink: #1a293a; --selected: #303a48; --focus: #7499c1; }
 :root[data-theme="graphite"] { --accent: #dddeda; --accent-ink: #232627; --selected: #3a3b3b; --focus: #a7abaa; }
 
