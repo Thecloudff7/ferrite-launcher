@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
+  import { ask } from "@tauri-apps/plugin-dialog";
   import Accounts from "$lib/Accounts.svelte";
   import Instances from "$lib/Instances.svelte";
   import Modpacks from "$lib/Modpacks.svelte";
@@ -52,9 +53,24 @@
   onMount(() => {
     getVersion().then((v) => (version = v)).catch(() => {});
     updater.check(true);
+    offerMenuEntry();
     lib.refresh();
     return lib.listen();
   });
+
+  // Solo Linux y solo como AppImage: ofrece añadirlo al menú de aplicaciones (una vez).
+  async function offerMenuEntry() {
+    try {
+      if (!(await api.appimageMenuShouldAsk())) return;
+      const accept = await ask(
+        "¿Añadir Ferrite Launcher al menú de aplicaciones?\n\nSe guardará una copia en ~/.local/share/ferrite-launcher y aparecerá en rofi, dmenu y el menú de tu escritorio. Las actualizaciones se aplicarán a esa copia.",
+        { title: "Ferrite Launcher", okLabel: "Añadir", cancelLabel: "No, gracias" },
+      );
+      await api.appimageMenuAnswer(accept);
+    } catch (e) {
+      console.error("menú de aplicaciones:", e);
+    }
+  }
 
   // Al lanzar, la consola pasa al frente
   $effect(() => {

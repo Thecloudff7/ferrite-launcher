@@ -1,4 +1,5 @@
 mod accounts;
+mod appimage;
 mod backups;
 mod cloud;
 mod content;
@@ -192,6 +193,8 @@ pub fn run() {
             accounts::remove_account,
             accounts::set_active_account,
             accounts::data_dir,
+            appimage::appimage_menu_should_ask,
+            appimage::appimage_menu_answer,
             instances::list_versions,
             instances::list_instances,
             instances::list_loader_versions,
