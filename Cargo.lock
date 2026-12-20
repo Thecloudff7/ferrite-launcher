@@ -1938,7 +1938,7 @@ dependencies = [
 
 [[package]]
 name = "launcher"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "launcher-core",
  "reqwest 0.12.28",
@@ -1956,7 +1956,7 @@ dependencies = [
 
 [[package]]
 name = "launcher-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.22.1",
  "directories",
