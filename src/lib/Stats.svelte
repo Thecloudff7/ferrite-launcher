@@ -2,7 +2,8 @@
   // Tiempo jugado por instancia. Se mide al lanzar y se suma con los demás PCs de la cuenta del launcher.
   import { listen } from "@tauri-apps/api/event";
   import { onMount } from "svelte";
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import DefaultIcon from "$lib/DefaultIcon.svelte";
+  import InstanceIcon from "$lib/InstanceIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { statsApi, type StatsItem, type StatsView } from "$lib/api";
   import { ago, duration, instLoader } from "$lib/format";
@@ -89,7 +90,7 @@
           {@const pct = most ? Math.max(2, Math.round((i.total_secs / most) * 100)) : 0}
           <li>
             <button class="row" aria-expanded={open === i.key} onclick={() => (open = open === i.key ? null : i.key)}>
-              <PixelIcon seed={inst?.id ?? i.key} size={34} radius={5} />
+              {#if inst}<InstanceIcon id={inst.id} size={34} radius={5} />{:else}<DefaultIcon seed={i.key} size={34} radius={5} />{/if}
               <span class="info">
                 <strong>{inst?.name ?? i.name ?? i.key}</strong>
                 <small class="tiny">
