@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import InstanceIcon from "$lib/InstanceIcon.svelte";
+  import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { instLoader } from "$lib/format";
   import { onFileDrop, pickContent } from "$lib/files";
@@ -247,7 +248,7 @@
     <p class="empty">Crea una instancia para gestionar sus mods.</p>
   {:else}
     <section class="panel head" aria-label="Instancia">
-      <PixelIcon seed={instance.id} size={40} radius={5} />
+      <InstanceIcon id={instance.id} size={40} radius={5} />
       <div class="meta">
         <h2>{instance.name}</h2>
         <span class="secondary">
@@ -321,7 +322,7 @@
               disabled={busy || locked}
             ><span></span></button>
             <span class="ic thumb">
-              {#if i.icon}<img src={i.icon} alt="" />{:else if r?.icon_url}<img src={r.icon_url} alt="" loading="lazy" />{:else}<PixelIcon seed={i.file_name} size={30} radius={4} />{/if}
+              {#if i.icon}<img src={i.icon} alt="" />{:else if r?.icon_url}<img src={r.icon_url} alt="" loading="lazy" />{:else}<DefaultIcon seed={i.file_name} size={30} radius={4} />{/if}
             </span>
             <span class="what">
               <strong title={i.name}>{r?.title && i.name === base(i.file_name).replace(/\.(jar|zip|litemod)$/i, "") ? r.title : i.name}</strong>

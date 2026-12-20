@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { compact } from "$lib/format";
   import { baseName, isPack, onFileDrop, packName, pickFolder, pickPack } from "$lib/files";
@@ -422,7 +422,7 @@
     </header>
 
     <div class="identity">
-      <span class="pick"><PixelIcon seed={iconSeed} size={60} radius={5} /></span>
+      <span class="pick"><DefaultIcon seed={iconSeed} size={60} radius={5} /></span>
       <div class="fields">
         <label class="field">Nombre<input bind:value={name} maxlength="70" placeholder={suggested || (pane === "custom" ? "Mi instancia" : pane === "prism" ? "El de Prism" : "El del modpack")} /></label>
         <label class="field">
@@ -587,7 +587,7 @@
                 {#each prismList ?? [] as inst (inst.path)}
                   <label class="prism-row" class:on={prismSelected.includes(inst.path)}>
                     <input type="checkbox" value={inst.path} bind:group={prismSelected} />
-                    <PixelIcon seed={inst.name} size={32} radius={4} />
+                    <DefaultIcon seed={inst.name} size={32} radius={4} />
                     <span class="desc">
                       <strong>{inst.name}</strong>
                       <span class="tiny">{prismMeta(inst)}</span>
@@ -622,7 +622,7 @@
                 {#each hits as hit (hit.id)}
                   <li>
                     <button type="button" class="catalog-row" class:on={openHit?.id === hit.id} aria-pressed={openHit?.id === hit.id} onclick={() => chooseHit(hit)}>
-                      <span class="thumb cat">{#if hit.icon}<img src={hit.icon} alt="" />{:else}<PixelIcon seed={hit.id} size={43} radius={5} />{/if}</span>
+                      <span class="thumb cat">{#if hit.icon}<img src={hit.icon} alt="" />{:else}<DefaultIcon seed={hit.id} size={43} radius={5} />{/if}</span>
                       <span class="desc">
                         <strong>{hit.title}</strong>
                         <span class="tiny">{hit.author ? `${hit.author} · ` : ""}{compact(hit.downloads)} descargas</span>

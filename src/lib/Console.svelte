@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import PixelIcon from "$lib/PixelIcon.svelte";
+  import InstanceIcon from "$lib/InstanceIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { STAGES, STAGE_ORDER, STEP_TITLES, percent } from "$lib/stages";
   import { gb, instLoader } from "$lib/format";
@@ -83,7 +83,7 @@
 
   {#if inst}
     <section class="panel head" aria-label="Estado">
-      <PixelIcon seed={inst.id} size={40} radius={5} />
+      <InstanceIcon id={inst.id} size={40} radius={5} />
       <div class="meta">
         <h2>{inst.name}</h2>
         <span class="secondary">Minecraft {inst.version} · {instLoader(inst).full} · {gb(inst.settings.max_memory_mb)}</span>

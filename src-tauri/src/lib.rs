@@ -194,6 +194,7 @@ pub fn run() {
             accounts::data_dir,
             instances::list_versions,
             instances::list_instances,
+            instances::instance_icon,
             instances::list_loader_versions,
             instances::create_instance,
             instances::delete_instance,

@@ -540,10 +540,11 @@ pub async fn import_dir(
     progress: &(dyn Fn(u64, u64) + Send + Sync),
 ) -> Result<Instance> {
     let owned = dir.to_path_buf();
-    let (contents, mods) = tokio::task::spawn_blocking(move || -> Result<_> {
+    let (contents, mods, icon) = tokio::task::spawn_blocking(move || -> Result<_> {
         let contents = read_contents_dir(&owned)?;
         let mods = game_dir_of(&owned).map_or(0, |g| count_mods_dir(&g));
-        Ok((contents, mods))
+        let icon = prism_icon(&owned, contents.cfg.get("iconKey").map(String::as_str));
+        Ok((contents, mods, icon))
     })
     .await
     .map_err(|e| Error::Other(e.to_string()))??;
@@ -554,10 +555,38 @@ pub async fn import_dir(
     let src = dir.to_path_buf();
     let extractor: Extractor =
         Box::new(move |game, libs, local, p| copy_instance_dir(&src, &game, &libs, &local, p));
-    import_contents(
+    let instance = import_contents(
         http, instances, paths, contents, mods, &fallback, group, extractor, progress,
     )
-    .await
+    .await?;
+    if let Some(bytes) = icon {
+        let _ = instances.set_icon(&instance.id, &bytes).await;
+    }
+    Ok(instance)
+}
+
+/// Icono de una instancia de Prism: uno propio en su carpeta, o el que elige `iconKey`
+/// entre los de `<datos de Prism>/icons`. Los iconos que trae Prism de serie no están
+/// en disco, así que esos se quedan sin icono.
+fn prism_icon(dir: &Path, key: Option<&str>) -> Option<Vec<u8>> {
+    const EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+    let key = key.filter(|k| !k.is_empty() && !k.contains(['/', '\\']) && !k.contains(".."))?;
+    let mut dirs = vec![dir.to_path_buf()];
+    if let Some(data) = dir.parent().and_then(Path::parent) {
+        dirs.push(data.join("icons"));
+    }
+    dirs.push(dir.join("icons"));
+    dirs.iter()
+        .flat_map(|d| EXTS.iter().map(move |e| d.join(format!("{key}.{e}"))))
+        .chain([dir.join("icon.png")])
+        .find_map(|p| {
+            let meta = std::fs::metadata(&p).ok()?;
+            if meta.len() > 2 * 1024 * 1024 {
+                return None;
+            }
+            let bytes = std::fs::read(p).ok()?;
+            crate::instance::image_mime(&bytes).map(|_| bytes)
+        })
 }
 
 #[allow(clippy::too_many_arguments)]

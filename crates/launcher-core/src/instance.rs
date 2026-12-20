@@ -114,6 +114,24 @@ impl Default for InstanceSettings {
     }
 }
 
+const ICON_FILE: &str = "icon";
+const MAX_ICON_BYTES: usize = 2 * 1024 * 1024;
+
+/// Tipo MIME de una imagen por sus primeros bytes (PNG, JPEG, WebP o GIF).
+pub fn image_mime(b: &[u8]) -> Option<&'static str> {
+    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if b.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if b.starts_with(b"GIF8") {
+        Some("image/gif")
+    } else {
+        None
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct InstanceManager {
     root: PathBuf,
@@ -131,6 +149,34 @@ impl InstanceManager {
     /// Perfil de lanzamiento de las instancias importadas de Prism/MultiMC.
     pub fn profile_path(&self, id: &str) -> PathBuf {
         self.dir(id).join("profile.json")
+    }
+
+    /// Icono de la instancia (el logo del modpack), si tiene.
+    pub fn icon_path(&self, id: &str) -> PathBuf {
+        self.dir(id).join(ICON_FILE)
+    }
+
+    /// Guarda el icono de una instancia. Ignora lo que no sea una imagen conocida
+    /// o pese demasiado: el icono es un adorno y nunca debe romper una instalación.
+    pub async fn set_icon(&self, id: &str, bytes: &[u8]) -> Result<()> {
+        if bytes.len() > MAX_ICON_BYTES || image_mime(bytes).is_none() {
+            return Err(Error::Other("el icono no es una imagen válida".into()));
+        }
+        crate::download::write_atomic(&self.icon_path(id), bytes).await
+    }
+
+    /// Icono como `data:` URL lista para un `<img>`; `None` si no hay.
+    pub async fn icon_data_url(&self, id: &str) -> Option<String> {
+        use base64::Engine;
+        if id.contains("..") || id.contains(['/', '\\']) {
+            return None;
+        }
+        let bytes = tokio::fs::read(self.icon_path(id)).await.ok()?;
+        let mime = image_mime(&bytes)?;
+        Some(format!(
+            "data:{mime};base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ))
     }
 
     pub fn game_dir(&self, id: &str) -> PathBuf {
@@ -347,6 +393,20 @@ pub fn slugify(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn icon_roundtrip_and_rejects_non_images() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = InstanceManager::new(tmp.path());
+        let inst = m.create("Pack", "1.21.1", None, None).await.unwrap();
+        assert_eq!(m.icon_data_url(&inst.id).await, None);
+        assert!(m.set_icon(&inst.id, b"<html>no</html>").await.is_err());
+        let png = b"\x89PNG\r\n\x1a\n0000";
+        m.set_icon(&inst.id, png).await.unwrap();
+        let url = m.icon_data_url(&inst.id).await.unwrap();
+        assert!(url.starts_with("data:image/png;base64,"));
+        assert_eq!(m.icon_data_url("../x").await, None);
+    }
 
     #[test]
     fn slugs() {
