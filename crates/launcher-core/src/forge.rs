@@ -97,6 +97,42 @@ pub fn is_stable(v: &str) -> bool {
     !v.contains("beta") && !v.contains("alpha") && !v.contains("rc")
 }
 
+/// ¿Es un Forge anterior a 1.13 (instalador antiguo, sin processors)?
+pub fn is_legacy(kind: LoaderKind, mc: &str) -> bool {
+    kind == LoaderKind::Forge
+        && mc
+            .split('.')
+            .nth(1)
+            .and_then(|m| m.parse::<u32>().ok())
+            .is_some_and(|m| m < 13)
+}
+
+/// Nombres posibles de la versión de Forge en el Maven. Algunas versiones viejas
+/// (1.7.10, 1.8, 1.8.9...) llevan el sufijo de Minecraft: `1.7.10-10.13.4.1614-1.7.10`,
+/// pero Prism y otros guardan solo `10.13.4.1614`.
+fn forge_full_names(spec: &LoaderSpec, mc: &str) -> Vec<String> {
+    let v = &spec.version;
+    let suffix = format!("-{mc}");
+    if let Some(base) = v.strip_suffix(&suffix) {
+        vec![format!("{mc}-{v}"), format!("{mc}-{base}")]
+    } else {
+        vec![format!("{mc}-{v}"), format!("{mc}-{v}{suffix}")]
+    }
+}
+
+/// URLs candidatas del installer, por orden de preferencia.
+fn installer_urls(spec: &LoaderSpec, mc: &str) -> Vec<String> {
+    match spec.kind {
+        LoaderKind::Forge => forge_full_names(spec, mc)
+            .into_iter()
+            .map(|full| {
+                format!("{FORGE_MAVEN}/net/minecraftforge/forge/{full}/forge-{full}-installer.jar")
+            })
+            .collect(),
+        _ => vec![installer_url(spec, mc)],
+    }
+}
+
 fn installer_url(spec: &LoaderSpec, mc: &str) -> String {
     match spec.kind {
         LoaderKind::Forge => {
@@ -108,6 +144,37 @@ fn installer_url(spec: &LoaderSpec, mc: &str) -> String {
             format!("{NEOFORGE_MAVEN}/net/neoforged/neoforge/{v}/neoforge-{v}-installer.jar")
         }
     }
+}
+
+/// Lee el `install_profile.json` antiguo. Devuelve el `versionInfo` (ya normalizado,
+/// como texto y como perfil) y, si lo hay, `(coordenada, archivo dentro del installer)` del jar universal.
+type LegacyProfile = (String, VersionInfo, Option<(String, String)>);
+
+fn parse_legacy_profile(raw: &str) -> Result<LegacyProfile> {
+    let mut root: serde_json::Value = serde_json::from_str(raw)?;
+    let universal = root.get("install").and_then(|i| {
+        Some((
+            i.get("path")?.as_str()?.to_owned(),
+            i.get("filePath")?.as_str()?.to_owned(),
+        ))
+    });
+    let mut info = root
+        .get_mut("versionInfo")
+        .map(serde_json::Value::take)
+        .ok_or_else(|| Error::Other("el instalador de Forge no trae versionInfo".into()))?;
+    // Los repositorios antiguos de Forge ya no existen por http.
+    if let Some(libs) = info.get_mut("libraries").and_then(|l| l.as_array_mut()) {
+        for lib in libs {
+            if let Some(url) = lib.get("url").and_then(|u| u.as_str())
+                && url.contains("files.minecraftforge.net")
+            {
+                lib["url"] = format!("{FORGE_MAVEN}/").into();
+            }
+        }
+    }
+    let text = serde_json::to_string(&info)?;
+    let version: VersionInfo = serde_json::from_value(info)?;
+    Ok((text, version, universal))
 }
 
 // ---------- install_profile.json ----------
@@ -174,21 +241,34 @@ impl ForgeInstall<'_> {
 
         // 1. Installer
         let installer_path = dir.join("installer.jar");
-        let url = installer_url(spec, mc);
-        download::download_one(self.http, &Download::new(&url, &installer_path))
-            .await
-            .map_err(|e| match e {
-                Error::Http(ref h) if h.status() == Some(reqwest::StatusCode::NOT_FOUND) => {
-                    Error::Other(format!(
+        let mut last = None;
+        for url in installer_urls(spec, mc) {
+            match download::download_one(self.http, &Download::new(&url, &installer_path)).await {
+                Ok(()) => {
+                    last = None;
+                    break;
+                }
+                Err(Error::Http(ref h)) if h.status() == Some(reqwest::StatusCode::NOT_FOUND) => {
+                    last = Some(Error::Other(format!(
                         "{} {} no existe para Minecraft {mc}",
                         spec.kind.name(),
                         spec.version
-                    ))
+                    )));
                 }
-                other => other,
-            })?;
+                Err(other) => return Err(other),
+            }
+        }
+        if let Some(e) = last {
+            return Err(e);
+        }
         let jar = tokio::fs::read(&installer_path).await?;
         let mut zip = zip::ZipArchive::new(Cursor::new(jar.as_slice()))?;
+
+        if is_legacy(spec.kind, mc) {
+            return self
+                .run_legacy(&mut zip, &dir, &profile_path, &done_marker)
+                .await;
+        }
 
         let install: InstallProfile =
             serde_json::from_str(&read_entry(&mut zip, "install_profile.json")?)?;
@@ -310,6 +390,31 @@ impl ForgeInstall<'_> {
         download::write_atomic(&profile_path, version_raw.as_bytes()).await?;
         tokio::fs::write(&done_marker, b"").await?;
         let _ = tokio::fs::remove_dir_all(&data_dir).await;
+        Ok(version)
+    }
+
+    /// Forge anterior a 1.13: el installer trae `install_profile.json` con el perfil
+    /// (`versionInfo`) y el jar "universal" de Forge; no hay processors.
+    async fn run_legacy(
+        &self,
+        zip: &mut zip::ZipArchive<Cursor<&[u8]>>,
+        _dir: &Path,
+        profile_path: &Path,
+        done_marker: &Path,
+    ) -> Result<VersionInfo> {
+        let raw = read_entry(zip, "install_profile.json")?;
+        let (version_raw, version, universal) = parse_legacy_profile(&raw)?;
+        if let Some((coord, file)) = universal {
+            let rel = maven_path(&coord, None)
+                .ok_or_else(|| Error::Other(format!("coordenada Maven inválida: {coord}")))?;
+            let dest = self.libraries_dir.join(rel);
+            if !dest.exists() {
+                let bytes = read_entry_bytes(zip, &file)?;
+                download::write_atomic(&dest, &bytes).await?;
+            }
+        }
+        download::write_atomic(profile_path, version_raw.as_bytes()).await?;
+        tokio::fs::write(done_marker, b"").await?;
         Ok(version)
     }
 
@@ -460,7 +565,46 @@ mod tests {
     }
 
     #[test]
-    fn installer_urls() {
+    fn legacy_names_resolve_with_or_without_suffix() {
+        let mk = |v: &str| LoaderSpec {
+            kind: LoaderKind::Forge,
+            version: v.into(),
+        };
+        let a = installer_urls(&mk("10.13.4.1614"), "1.7.10");
+        assert!(
+            a[0].ends_with("forge/1.7.10-10.13.4.1614/forge-1.7.10-10.13.4.1614-installer.jar")
+        );
+        assert!(a[1].ends_with(
+            "forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-installer.jar"
+        ));
+        let b = installer_urls(&mk("10.13.4.1614-1.7.10"), "1.7.10");
+        assert!(b[0].contains("1.7.10-10.13.4.1614-1.7.10/"));
+        assert!(
+            b[1].ends_with("forge/1.7.10-10.13.4.1614/forge-1.7.10-10.13.4.1614-installer.jar")
+        );
+        assert!(is_legacy(LoaderKind::Forge, "1.7.10"));
+        assert!(!is_legacy(LoaderKind::Forge, "1.20.1"));
+        assert!(!is_legacy(LoaderKind::NeoForge, "1.12"));
+    }
+
+    #[test]
+    fn legacy_profile_parses() {
+        let raw = r#"{"install":{"path":"net.minecraftforge:forge:1.7.10-10.13.4.1614-1.7.10",
+            "filePath":"forge-1.7.10-10.13.4.1614-1.7.10-universal.jar"},
+          "versionInfo":{"id":"1.7.10-Forge10.13.4.1614-1.7.10","mainClass":"net.minecraft.launchwrapper.Launch",
+           "minecraftArguments":"--tweakClass cpw.mods.fml.common.launcher.FMLTweaker",
+           "libraries":[{"name":"net.minecraftforge:forge:1.7.10-10.13.4.1614-1.7.10","url":"http://files.minecraftforge.net/maven/"}]}}"#;
+        let (text, v, uni) = parse_legacy_profile(raw).unwrap();
+        assert_eq!(v.main_class, "net.minecraft.launchwrapper.Launch");
+        assert!(text.contains("https://maven.minecraftforge.net/"));
+        assert_eq!(
+            uni.unwrap().1,
+            "forge-1.7.10-10.13.4.1614-1.7.10-universal.jar"
+        );
+    }
+
+    #[test]
+    fn installer_urls_modern() {
         let f = LoaderSpec {
             kind: LoaderKind::Forge,
             version: "52.0.16".into(),
