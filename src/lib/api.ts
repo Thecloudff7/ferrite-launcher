@@ -98,6 +98,26 @@ export const instancesApi = {
   launch: (id: string) => invoke<void>("launch_instance", { id }),
 };
 
+export type JavaProviderId = "temurin" | "zulu" | "mojang";
+export type JavaConfig = { provider: JavaProviderId; use_system: boolean };
+export type JavaProvider = { id: JavaProviderId; label: string; open_source: boolean; majors: number[] };
+/** Java que instaló el launcher. */
+export type ManagedJava = { provider: JavaProviderId; major: number; version: string; path: string };
+/** Java del sistema (o una ruta probada a mano). */
+export type JavaInfo = { path: string; major: number; version: string; vendor: string | null };
+export type JavaOverview = { config: JavaConfig; providers: JavaProvider[]; managed: ManagedJava[] };
+export type JavaInstallProgress = { provider: JavaProviderId; major: number; done: number; total: number };
+
+export const javaApi = {
+  overview: () => invoke<JavaOverview>("java_overview"),
+  setConfig: (config: JavaConfig) => invoke<JavaConfig>("java_set_config", { config }),
+  /** Busca los Javas del sistema; puede tardar unos segundos. */
+  detect: () => invoke<JavaInfo[]>("java_detect"),
+  probe: (path: string) => invoke<JavaInfo>("java_probe", { path }),
+  install: (provider: JavaProviderId, major: number) => invoke<ManagedJava>("java_install", { provider, major }),
+  remove: (provider: JavaProviderId, major: number) => invoke<void>("java_remove", { provider, major }),
+};
+
 export type SearchHit = {
   project_id: string;
   slug: string;

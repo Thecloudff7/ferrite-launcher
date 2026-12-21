@@ -4,7 +4,12 @@
   import { updater } from "$lib/updater.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "$lib/Icon.svelte";
-  import { api as accountsApi, instancesApi as api, modpacksApi, type CfKeyStatus, type InstanceSettings } from "$lib/api";
+  import { listen } from "@tauri-apps/api/event";
+  import JavaPicker from "$lib/JavaPicker.svelte";
+  import {
+    api as accountsApi, instancesApi as api, modpacksApi, javaApi,
+    type CfKeyStatus, type InstanceSettings, type JavaOverview, type JavaInfo, type JavaProviderId, type JavaInstallProgress,
+  } from "$lib/api";
   import { THEMES, type ThemeId } from "$lib/theme";
 
   let { theme = $bindable() }: { theme: ThemeId } = $props();
@@ -26,6 +31,67 @@
   let javaPath = $state("");
   let error = $state("");
   let saved = $state(false);
+
+  // Gestión de Java
+  let java = $state<JavaOverview | null>(null);
+  let system = $state<JavaInfo[] | null>(null);
+  let javaError = $state("");
+  /** "temurin-21" -> porcentaje, mientras se descarga. */
+  let installing = $state<Record<string, number>>({});
+  const key = (p: JavaProviderId, major: number) => `${p}-${major}`;
+
+  async function detectSystem() {
+    system = null;
+    try {
+      system = await javaApi.detect();
+    } catch (e) {
+      javaError = String(e);
+      system = [];
+    }
+  }
+
+  async function saveJavaConfig() {
+    if (!java) return;
+    javaError = "";
+    try {
+      java.config = await javaApi.setConfig(java.config);
+    } catch (e) {
+      javaError = String(e);
+    }
+  }
+
+  async function installJava(p: JavaProviderId, major: number) {
+    javaError = "";
+    installing[key(p, major)] = 0;
+    try {
+      await javaApi.install(p, major);
+      java = await javaApi.overview();
+    } catch (e) {
+      javaError = String(e);
+    } finally {
+      delete installing[key(p, major)];
+    }
+  }
+
+  async function removeJava(p: JavaProviderId, major: number) {
+    javaError = "";
+    try {
+      await javaApi.remove(p, major);
+      java = await javaApi.overview();
+    } catch (e) {
+      javaError = String(e);
+    }
+  }
+
+  const providerLabel = (id: JavaProviderId) => java?.providers.find((p) => p.id === id)?.label ?? id;
+  /** Versiones que se pueden descargar del proveedor elegido y aún no están. */
+  const downloadable = $derived(
+    java
+      ? (java.providers.find((p) => p.id === java!.config.provider)?.majors ?? []).filter(
+          (m) => !java!.managed.some((j) => j.provider === java!.config.provider && j.major === m),
+        )
+      : [],
+  );
 
   const CF_CONSOLE = "https://console.curseforge.com/";
   let cfStatus = $state<CfKeyStatus | null>(null);
@@ -58,9 +124,21 @@
 
   const maxGb = $derived(defaults ? Math.round((defaults.max_memory_mb / 1024) * 2) / 2 : 0);
 
+  let stopListening: (() => void) | undefined;
+  onMount(() => {
+    return () => stopListening?.();
+  });
+
   onMount(async () => {
     getVersion().then((v) => (version = v)).catch(() => {});
     accountsApi.dataDir().then((d) => (dataDir = d)).catch(() => {});
+    javaApi.overview().then((o) => (java = o)).catch((e) => (javaError = String(e)));
+    detectSystem();
+    listen<JavaInstallProgress>("java-install-progress", (ev) => {
+      const { provider, major, done, total } = ev.payload;
+      const k = key(provider, major);
+      if (k in installing) installing[k] = total ? Math.round((done / total) * 100) : 0;
+    }).then((un) => (stopListening = un));
     modpacksApi.cfKeyStatus().then((s) => (cfStatus = s)).catch((e) => (cfError = String(e)));
     try {
       defaults = await api.getDefaults();
@@ -136,13 +214,83 @@
       <div class="row">
         <div class="desc">
           <h3><label for="def-java">Entorno de Java</label></h3>
-          <span class="secondary">Vacío: se descarga el runtime de Mojang que pida cada versión</span>
+          <span class="secondary">Vacío: el launcher elige o descarga el Java que pida cada versión de Minecraft</span>
         </div>
-        <input id="def-java" class="mono java" bind:value={javaPath} placeholder="Automático" onchange={save} />
+        <div class="java"><JavaPicker id="def-java" bind:value={javaPath} onchange={save} /></div>
       </div>
       <p class="tiny">{saved ? "Guardado" : "Cada instancia puede cambiarlo después en Editar."}</p>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">Gestión de Java <span class="tiny">descargas automáticas</span></h2>
+    {#if java}
+      <div class="row">
+        <div class="desc">
+          <h3><label for="java-provider">Descargar Java de</label></h3>
+          <span class="secondary">Se descarga solo la versión que pide cada Minecraft (8, 17, 21...) y se guarda en el launcher</span>
+        </div>
+        <select id="java-provider" bind:value={java.config.provider} onchange={saveJavaConfig}>
+          {#each java.providers as p (p.id)}
+            <option value={p.id}>{p.label}{p.open_source ? "" : " · no es código abierto"}</option>
+          {/each}
+        </select>
+      </div>
+      <div class="row">
+        <div class="desc">
+          <h3><label for="java-system">Reutilizar el Java del sistema</label></h3>
+          <span class="secondary">Si ya tienes instalada justo la versión que hace falta, no se descarga otra</span>
+        </div>
+        <input id="java-system" type="checkbox" bind:checked={java.config.use_system} onchange={saveJavaConfig} />
+      </div>
+
+      <h3 class="subhead">Instalados por el launcher</h3>
+      {#each java.managed as j (key(j.provider, j.major))}
+        <div class="row">
+          <div class="desc">
+            <h3>Java {j.major} <span class="tiny">{providerLabel(j.provider)} · {j.version}</span></h3>
+            <span class="secondary mono path-left">{j.path}</span>
+          </div>
+          <button class="ghost danger" onclick={() => removeJava(j.provider, j.major)}>Quitar</button>
+        </div>
+      {:else}
+        <p class="tiny">Aún no hay ninguno: se descargan al jugar una instancia o con los botones de abajo.</p>
+      {/each}
+      {#if downloadable.length}
+        <div class="row">
+          <div class="desc"><h3>Descargar ahora</h3><span class="secondary">{providerLabel(java.config.provider)}</span></div>
+          <div class="installs">
+            {#each downloadable as m (m)}
+              {@const k = key(java.config.provider, m)}
+              <button disabled={k in installing || java.config.provider === "mojang"} onclick={() => installJava(java!.config.provider, m)}>
+                {#if k in installing}<Icon name="spinner" size={14} />{installing[k]}%{:else}Java {m}{/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
+
+      <h3 class="subhead">
+        Encontrados en el sistema
+        <button class="ghost" onclick={detectSystem} disabled={system === null}>Buscar de nuevo</button>
+      </h3>
+      {#if system === null}
+        <p class="tiny"><Icon name="spinner" size={14} /> Buscando…</p>
+      {:else}
+        {#each system as j (j.path)}
+          <div class="row">
+            <div class="desc">
+              <h3>Java {j.major} <span class="tiny">{j.vendor ?? ""} · {j.version}</span></h3>
+              <span class="secondary mono path-left">{j.path}</span>
+            </div>
+          </div>
+        {:else}
+          <p class="tiny">No se ha encontrado ningún Java instalado.</p>
+        {/each}
+      {/if}
+    {/if}
+    {#if javaError}<p class="error" role="alert">{javaError}</p>{/if}
   </section>
   {:else if section === "curseforge"}
   <section class="section">
@@ -251,6 +399,9 @@
   .desc { display: flex; flex-direction: column; gap: 5px; }
   .desc h3 { font-weight: 550; }
   .java { width: 280px; }
+  .subhead { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 12px; font-weight: 600; }
+  .path-left { font-size: 11px; overflow-wrap: anywhere; }
+  .installs { display: flex; gap: 8px; flex-wrap: wrap; }
   .cf { display: flex; align-items: center; gap: 8px; }
   .cf-input { width: 280px; }
 

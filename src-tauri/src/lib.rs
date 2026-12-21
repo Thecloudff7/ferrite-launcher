@@ -4,6 +4,7 @@ mod backups;
 mod cloud;
 mod content;
 mod instances;
+mod java;
 mod modpacks;
 mod stats;
 
@@ -215,6 +216,12 @@ pub fn run() {
             instances::copy_instance,
             instances::open_instance_folder,
             instances::launch_instance,
+            java::java_overview,
+            java::java_set_config,
+            java::java_detect,
+            java::java_probe,
+            java::java_install,
+            java::java_remove,
             content::list_content,
             content::set_content_enabled,
             content::remove_content,

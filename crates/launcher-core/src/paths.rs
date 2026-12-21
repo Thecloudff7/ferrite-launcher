@@ -79,6 +79,16 @@ impl LauncherPaths {
         self.root.join("tmp").join("backups")
     }
 
+    /// Preferencias de Java (proveedor, usar el Java del sistema).
+    pub fn java_config_file(&self) -> PathBuf {
+        self.root.join("java.json")
+    }
+
+    /// Javas que descarga el propio launcher (Temurin, Zulu...).
+    pub fn managed_java_dir(&self) -> PathBuf {
+        self.root.join("java")
+    }
+
     pub fn instances_dir(&self) -> PathBuf {
         self.root.join("instances")
     }

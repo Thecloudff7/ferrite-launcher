@@ -19,7 +19,7 @@ reutilizar con otra interfaz en el futuro.
 ## Hoja de ruta
 
 1. **Base y login** ✅ Cuentas Microsoft (device code) y offline.
-2. **Vanilla** Manifiesto de Mojang, descargas con hash, Java automático, lanzar el juego.
+2. **Vanilla** Manifiesto de Mojang, descargas con hash, Java automático (Temurin de Adoptium por defecto, Zulu o el de Mojang; reutiliza el del sistema), lanzar el juego.
 3. **Modpacks** Modrinth (`.mrpack`) con Fabric/Quilt; luego Forge/NeoForge y CurseForge.
 4. **Instancias y grupos** Lista de instancias organizadas por grupos, ajustes de RAM/Java, logs, instaladores.
 
