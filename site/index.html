@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google-site-verification" content="52YaMiVakPTxEaKo0bUburHom3qMEAdnzMuyRyZ3lOk" />
+<title>Ferrite Launcher · Launcher de Minecraft en Rust</title>
+<meta name="description" content="Ferrite Launcher: launcher de Minecraft: Java Edition hecho en Rust para Windows, macOS y Linux. Mods, modpacks, Fabric, Forge y NeoForge.">
+<meta property="og:title" content="Ferrite Launcher">
+<meta property="og:description" content="Launcher de Minecraft: Java Edition hecho en Rust.">
+<meta property="og:image" content="img/logo.png">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <img src="img/icon.png" alt="" width="32" height="32">
+    <div class="links">
+      <a href="#descargas" data-i18n="nav_dl">Descargas</a>
+      <a href="https://github.com/thecloudff7/ferrite-launcher">GitHub</a>
+      <a href="privacidad.html" data-i18n="privacy">Privacidad</a>
+      <button class="lang" id="lang" type="button">EN</button>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <span class="tag" data-i18n="tag">Código abierto · MIT</span>
+    <h1><img src="img/logo.png" alt="Ferrite Launcher" width="420" height="135"></h1>
+    <p class="lead" data-i18n="lead">Launcher de Minecraft: Java Edition para Windows, macOS y Linux, hecho en Rust. Rápido, ligero y sin complicaciones.</p>
+  </header>
+
+  <section id="descargas" style="padding-top:8px">
+    <div class="dl">
+      <div class="card" data-os="windows">
+        <h3>Windows</h3><small>Windows 10/11 · 64 bits</small>
+        <a class="btn" id="dl-win" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest" data-i18n="dl_win">Descargar instalador (.exe)</a>
+        <a class="btn alt" id="dl-msi" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest">.msi</a>
+      </div>
+      <div class="card" data-os="macos">
+        <h3>macOS</h3><small data-i18n="mac_note">Apple Silicon (M1 o superior)</small>
+        <a class="btn" id="dl-mac" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest" data-i18n="dl_mac">Descargar (.dmg)</a>
+      </div>
+      <div class="card" data-os="linux">
+        <h3>Linux</h3><small>AppImage · amd64</small>
+        <a class="btn" id="dl-linux" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest" data-i18n="dl_linux">Descargar AppImage</a>
+        <a class="btn alt" id="dl-deb" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest">.deb</a>
+      </div>
+    </div>
+    <p class="ver"><span id="ver"></span> <a href="https://github.com/thecloudff7/ferrite-launcher/releases" data-i18n="all_rel">Ver todas las versiones</a></p>
+  </section>
+
+  <section>
+    <h2 data-i18n="feat_h">Qué hace</h2>
+    <ul class="feat">
+      <li><b data-i18n="f1t">Instancias separadas</b><span data-i18n="f1">Cada una con su versión de Minecraft y Fabric, Quilt, Forge o NeoForge.</span></li>
+      <li><b data-i18n="f2t">Modpacks</b><span data-i18n="f2">Modrinth y CurseForge, e importación desde Prism Launcher y MultiMC.</span></li>
+      <li><b data-i18n="f3t">Mods, packs y shaders</b><span data-i18n="f3">Gestor con activar/desactivar y actualizaciones.</span></li>
+      <li><b data-i18n="f4t">Cuenta opcional</b><span data-i18n="f4">Lleva tu lista de instancias a otro PC.</span></li>
+      <li><b data-i18n="f5t">Copias en tu Drive</b><span data-i18n="f5">Copias opcionales de tus mundos en tu propio Google Drive.</span></li>
+      <li><b data-i18n="f6t">Hecho en Rust</b><span data-i18n="f6">Núcleo en Rust con interfaz Tauri: poco consumo de memoria.</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span data-i18n="legal">Ferrite Launcher no está afiliado a Mojang, Microsoft ni Google.</span> ·
+    <a href="privacidad.html" data-i18n="privacy2">Privacidad</a>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
