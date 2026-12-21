@@ -194,6 +194,22 @@ impl VersionInfo {
             .unwrap_or("jre-legacy")
     }
 
+    /// Versión principal de Java que pide el juego (8, 17, 21...). Si el JSON no la
+    /// indica se deduce del componente; las versiones muy antiguas usan Java 8.
+    pub fn java_major(&self) -> u32 {
+        match &self.java_version {
+            Some(j) if j.major_version > 0 => j.major_version,
+            Some(j) => match j.component.as_str() {
+                "java-runtime-alpha" => 16,
+                "java-runtime-beta" | "java-runtime-gamma" | "java-runtime-gamma-snapshot" => 17,
+                "java-runtime-delta" => 21,
+                "java-runtime-epsilon" => 25,
+                _ => 8,
+            },
+            None => 8,
+        }
+    }
+
     pub fn assets_id(&self) -> &str {
         self.asset_index
             .as_ref()
@@ -248,6 +264,7 @@ mod tests {
     fn parses_modern_version() {
         let v: VersionInfo = serde_json::from_str(MODERN).unwrap();
         assert_eq!(v.java_component(), "java-runtime-delta");
+        assert_eq!(v.java_major(), 21);
         assert_eq!(v.assets_id(), "17");
         assert!(v.libraries[1].is_native_jar());
         assert!(!v.libraries[1].applies(&env(OsName::Windows)));

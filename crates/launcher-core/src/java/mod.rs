@@ -1,8 +1,23 @@
-//! Runtimes de Java oficiales de Mojang.
+//! Java para el juego.
 //!
-//! Cada versión del juego indica qué componente necesita (`jre-legacy` = Java 8,
-//! `java-runtime-delta` = Java 21...). Los descargamos igual que el launcher
-//! oficial, así nadie tiene que instalar Java a mano.
+//! - [`provider`]: de dónde se descargan los runtimes (Eclipse Temurin de Adoptium,
+//!   Azul Zulu) y cómo se pide cada build.
+//! - [`managed`]: los Javas que instala el propio launcher y la elección automática
+//!   del que necesita cada versión de Minecraft.
+//! - [`detect`]: busca los Javas ya instalados en el sistema para reutilizarlos.
+//! - [`config`]: preferencias globales (proveedor, usar o no el Java del sistema).
+//!
+//! Este módulo conserva además los runtimes oficiales de Mojang: cada versión del
+//! juego indica qué componente necesita (`jre-legacy` = Java 8,
+//! `java-runtime-delta` = Java 21...) y se descargan igual que en el launcher oficial.
+
+pub mod config;
+pub mod detect;
+pub mod managed;
+pub mod provider;
+
+pub use config::JavaConfig;
+pub use provider::Provider;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -67,6 +82,13 @@ pub fn java_executable(runtime_dir: &Path, os: OsName) -> PathBuf {
         OsName::Osx => runtime_dir.join("jre.bundle/Contents/Home/bin/java"),
         OsName::Linux => runtime_dir.join("bin").join("java"),
     }
+}
+
+/// Runtime de Mojang ya instalado (sin red), si lo hay.
+pub fn installed_runtime(java_root: &Path, component: &str, env: &Env) -> Option<PathBuf> {
+    let dir = java_root.join(component);
+    let exe = java_executable(&dir, env.os);
+    (dir.join(".complete").exists() && exe.exists()).then_some(exe)
 }
 
 /// Instala (o comprueba) el runtime `component` en `java_root/component` y

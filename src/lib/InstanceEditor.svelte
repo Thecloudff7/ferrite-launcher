@@ -1,6 +1,7 @@
 <script lang="ts">
   import InstanceIcon from "$lib/InstanceIcon.svelte";
   import Icon from "$lib/Icon.svelte";
+  import JavaPicker from "$lib/JavaPicker.svelte";
   import { instLoader } from "$lib/format";
   import { instancesApi as api, type Instance } from "$lib/api";
 
@@ -117,7 +118,7 @@
 
         <label class="field">
           Java
-          <input class="mono" bind:value={javaPath} placeholder="Automático (se descarga la versión adecuada)" />
+          <JavaPicker id="inst-java" bind:value={javaPath} placeholder="Automático (se elige o se descarga la versión adecuada)" />
         </label>
 
         <label class="field">

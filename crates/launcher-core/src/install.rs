@@ -83,8 +83,26 @@ impl Installer<'_> {
     fn assets_dir(&self) -> PathBuf {
         self.paths.shared_dir().join("assets")
     }
-    fn java_dir(&self) -> PathBuf {
-        self.paths.shared_dir().join("java")
+
+    /// Java para `version` según las preferencias del usuario (ver [`java::managed`]).
+    async fn select_java(
+        &self,
+        version: &VersionInfo,
+        progress: &(dyn Fn(u64, u64) + Send + Sync),
+    ) -> Result<PathBuf> {
+        let cfg = java::JavaConfig::load(&self.paths.java_config_file()).await;
+        java::managed::JavaManager {
+            http: self.http,
+            paths: self.paths,
+            env: self.env,
+        }
+        .select(
+            version.java_major(),
+            version.java_component(),
+            &cfg,
+            progress,
+        )
+        .await
     }
 
     /// Descarga o lee de caché el JSON de una versión.
@@ -142,16 +160,7 @@ impl Installer<'_> {
         // 2. Java (Forge lo necesita para su instalador)
         let java = match java_override {
             Some(p) => p.to_path_buf(),
-            None => {
-                java::ensure_runtime(
-                    self.http,
-                    &self.java_dir(),
-                    vanilla.java_component(),
-                    self.env,
-                    &report(Stage::Java),
-                )
-                .await?
-            }
+            None => self.select_java(&vanilla, &report(Stage::Java)).await?,
         };
 
         // 3. Loader
@@ -226,16 +235,7 @@ impl Installer<'_> {
 
         let java = match java_override {
             Some(p) => p.to_path_buf(),
-            None => {
-                java::ensure_runtime(
-                    self.http,
-                    &self.java_dir(),
-                    profile.java_component(),
-                    self.env,
-                    &report(Stage::Java),
-                )
-                .await?
-            }
+            None => self.select_java(&profile, &report(Stage::Java)).await?,
         };
         self.finish(
             profile,
