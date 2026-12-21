@@ -178,7 +178,9 @@ impl Installer<'_> {
 
         // Forge/NeoForge cargan su propio cliente parcheado: el jar vanilla
         // en el classpath chocaría con él ("Modules ... export package").
-        let include_client = !loader.is_some_and(|l| l.kind.uses_installer());
+        let include_client = !loader.is_some_and(|l| {
+            l.kind.uses_installer() && !crate::forge::is_legacy(l.kind, version_id)
+        });
         self.finish(
             version,
             version_id,
