@@ -16,7 +16,9 @@ class Updater {
 
   /** Busca una versión nueva. Con `silent` no avisa si no hay nada ni si falla (comprobación al arrancar). */
   async check(silent = false) {
-    if (this.phase === "checking" || this.phase === "downloading") return;
+    if (this.phase === "checking" || this.phase === "downloading" || this.phase === "ready") return;
+    // Con el aviso ya mostrado, las comprobaciones silenciosas no lo pisan ni lo reinician.
+    if (silent && this.phase === "available") return;
     this.phase = "checking";
     this.error = "";
     try {

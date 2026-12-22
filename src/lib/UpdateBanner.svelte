@@ -1,8 +1,15 @@
 <script lang="ts">
   import { updater } from "$lib/updater.svelte";
+  import { lib } from "$lib/library.svelte";
+
+  // Con un juego en marcha el aviso espera: aparece al cerrarlo, salvo que la descarga ya esté en curso.
+  const gameRunning = $derived(Object.values(lib.running).some(Boolean));
 
   const show = $derived(
-    !updater.dismissed && (updater.phase === "available" || updater.phase === "downloading" || updater.phase === "ready"),
+    !updater.dismissed &&
+      (updater.phase === "downloading" ||
+        updater.phase === "ready" ||
+        (updater.phase === "available" && !gameRunning)),
   );
 </script>
 
