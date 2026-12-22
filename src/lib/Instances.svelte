@@ -115,6 +115,11 @@
     ];
   });
 
+  const LOADER_DOT: Record<string, string> = {
+    fabric: "#d9c7a0", quilt: "#b38bd9", forge: "#6f9bd6", neoforge: "#e8944a", vanilla: "#8fd19e",
+  };
+  const dot = (cls: string) => LOADER_DOT[cls] ?? "var(--muted)";
+
   const current = $derived(lib.selected);
   const p = $derived(current ? lib.progress[current.id] : undefined);
   const isRunning = $derived(current ? !!lib.running[current.id] : false);
@@ -147,19 +152,31 @@
 
     {#if lib.instances.length === 0}
       <div class="empty">
-        <p>Aún no hay instancias.</p>
-        <p>Crea una desde cero o importa un modpack.</p>
+        <span class="empty-art"><Icon name="box" size={30} /></span>
+        <h2>Tu biblioteca está vacía</h2>
+        <p>Crea una instancia desde cero o importa un modpack de Modrinth, CurseForge o Prism.</p>
         <button class="primary" onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
       </div>
     {:else if lib.visible.length === 0}
-      <p class="empty">No hay instancias que coincidan.</p>
+      <div class="empty">
+        <span class="empty-art"><Icon name="search" size={28} /></span>
+        <h2>Nada que coincida</h2>
+        <p>Prueba con otro nombre o borra la búsqueda.</p>
+      </div>
     {:else if lib.layout === "grid"}
       {#each sections as [name, items] (name)}
         <section class="collection">
-          <h2 class="collection-header">{name} <span>{items.length} {items.length === 1 ? "instancia" : "instancias"}</span></h2>
+          <h2 class="collection-header">
+            <Icon name={name === NO_GROUP ? "ungroup" : "folder"} size={14} />
+            <b>{name}</b>
+            <span class="count">{items.length}</span>
+            <i class="rule"></i>
+          </h2>
           <div class="tiles">
             {#each items as inst (inst.id)}
               {@const busy = lib.progress[inst.id]}
+              {@const ld = instLoader(inst)}
+              {@const isLive = !!lib.running[inst.id]}
               <button
                 class="tile"
                 class:on={current?.id === inst.id}
@@ -169,14 +186,32 @@
                 oncontextmenu={(e) => openMenu(e, inst)}
                 ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
               >
-                {#if inst.favorite}<span class="fav" aria-label="Favorita"><Icon name="star" size={12} /></span>{/if}
-                {#if lib.running[inst.id] && !busy}<span class="live" title="En juego"></span>{/if}
-                <InstanceIcon id={inst.id} size={54} radius={5} />
+                <span class="art" class:live-ring={isLive && !busy}>
+                  <InstanceIcon id={inst.id} size={64} radius={9} />
+                  {#if hasAccount && !isLive && !busy}
+                    <span
+                      class="quick"
+                      role="button"
+                      tabindex="-1"
+                      aria-label={`Jugar ${inst.name}`}
+                      title="Jugar"
+                      onclick={(e) => { e.stopPropagation(); lib.selectedId = inst.id; lib.play(inst); }}
+                      onkeydown={() => {}}
+                    ><Icon name="play" size={18} /></span>
+                  {/if}
+                </span>
+                {#if inst.favorite}<span class="fav" aria-label="Favorita"><Icon name="star" size={13} /></span>{/if}
+                {#if isLive && !busy}<span class="live-badge"><i></i>En juego</span>{/if}
                 <span class="tile-name">{inst.name}</span>
                 {#if busy}
                   <span class="bar mini"><div style:width={`${percent(busy)}%`}></div></span>
+                  <span class="meta">{STAGES[busy.stage]}</span>
                 {:else}
-                  <span class="version">{inst.version}</span>
+                  <span class="chips">
+                    <span class="chip">{inst.version}</span>
+                    <span class="chip"><i class="dot" style:background={dot(ld.cls)}></i>{ld.name}</span>
+                  </span>
+                  <span class="meta">{inst.last_played ? ago(inst.last_played) : "Sin jugar"}</span>
                 {/if}
               </button>
             {/each}
@@ -217,15 +252,20 @@
 
   {#if current}
     <div class="launchstrip">
-      <InstanceIcon id={current.id} size={46} radius={5} />
+      <InstanceIcon id={current.id} size={52} radius={9} />
       <div class="selected-info">
         <h2>{current.name}</h2>
         {#if p}
           <span class="secondary">{STAGES[p.stage]} · {percent(p)}%</span>
           <span class="bar"><div style:width={`${percent(p)}%`}></div></span>
         {:else}
-          <span class="secondary">
-            Minecraft {current.version} · {instLoader(current).full} · {gb(current.settings.max_memory_mb)} · {isRunning ? "En juego" : `Jugada: ${ago(current.last_played).toLowerCase()}`}
+          <span class="strip-meta">
+            <span class="chip">Minecraft {current.version}</span>
+            <span class="chip"><i class="dot" style:background={dot(instLoader(current).cls)}></i>{instLoader(current).full}</span>
+            <span class="chip">{gb(current.settings.max_memory_mb)}</span>
+            <span class="played" class:on={isRunning}>
+              {#if isRunning}<i class="pulse"></i>En juego{:else}<Icon name="clock" size={12} />{current.last_played ? `Jugada ${ago(current.last_played).toLowerCase()}` : "Sin jugar todavía"}{/if}
+            </span>
           </span>
         {/if}
       </div>
@@ -240,8 +280,8 @@
         title={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
         onclick={() => lib.toggleFavorite(current)}
       ><Icon name="star" /></button>
-      <button onclick={() => onmods(current)}><Icon name="box" />Mods</button>
-      <button onclick={() => onedit(current)}><Icon name="edit" />Editar</button>
+      <button class="ghost" onclick={() => onmods(current)}><Icon name="box" />Mods</button>
+      <button class="ghost" onclick={() => onedit(current)}><Icon name="edit" />Editar</button>
       <button
         class="primary play"
         onclick={() => lib.play(current)}
@@ -268,27 +308,60 @@
   .rename { display: flex; gap: 7px; flex: 1; max-width: 460px; }
   .rename input { flex: 1; }
 
-  .collection { padding: 11px 0 16px; border-top: 1px solid var(--line); min-width: 0; }
-  .collection:first-of-type { border-top: 0; padding-top: 5px; }
-  .collection-header { display: flex; align-items: baseline; gap: 9px; padding: 0 4px 11px; font-size: 13px; font-weight: 550; letter-spacing: 0; }
-  .collection-header span { color: var(--muted); font-size: 11px; font-weight: 400; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 7px; align-items: stretch; }
-  .tile {
-    position: relative; flex-direction: column; justify-content: flex-start; gap: 6px; min-width: 0; min-height: 108px;
-    padding: 11px 7px 9px; background: transparent; border-color: transparent; text-align: center; white-space: normal; font-weight: 400;
+  .collection { padding: 6px 0 14px; min-width: 0; }
+  .collection + .collection { margin-top: 4px; }
+  .collection-header { display: flex; align-items: center; gap: 8px; padding: 0 4px 12px; font-size: 13px; letter-spacing: 0; color: var(--muted); }
+  .collection-header b { color: var(--text); font-weight: 600; }
+  .collection-header .count {
+    min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--control); color: var(--muted);
+    font-size: 11px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums;
   }
-  .tile:hover:not(:disabled) { background: var(--surface); border-color: var(--line); }
-  .tile.on, .tile.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
+  .collection-header .rule { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; align-items: stretch; }
+  .tile {
+    position: relative; flex-direction: column; justify-content: flex-start; gap: 7px; min-width: 0; min-height: 166px;
+    padding: 18px 10px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    text-align: center; white-space: normal; font-weight: 400;
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+  }
+  .tile:hover:not(:disabled) { background: var(--control); border-color: var(--faint); transform: translateY(-2px); box-shadow: 0 6px 16px #0006; }
+  .tile.on, .tile.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 6px 16px #0006; }
+  .art { position: relative; display: grid; border-radius: 11px; }
+  .art :global(img), .art :global(svg:not(.ico)) { box-shadow: 0 3px 10px #0007; }
+  .live-ring { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ok); }
+  .quick {
+    position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px; color: #fff;
+    background: #000a; opacity: 0; transition: opacity 0.12s ease; cursor: pointer;
+  }
+  .quick :global(svg) { fill: currentColor; padding: 8px; box-sizing: content-box; border-radius: 50%; background: var(--accent); color: var(--accent-ink); width: 18px; height: 18px; }
+  .tile:hover .quick, .tile:focus-visible .quick { opacity: 1; }
   .tile-name {
-    font-size: 12px; font-weight: 500; line-height: 1.25; max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+    font-size: 13px; font-weight: 600; line-height: 1.25; max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
   }
-  .version { color: var(--muted); font-size: 11px; line-height: 1.2; }
-  .fav { position: absolute; right: 7px; top: 7px; color: var(--accent); display: grid; }
+  .chips, .strip-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: var(--control);
+    border: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap;
+  }
+  .tile:hover .chip { background: var(--bg); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .meta { color: var(--faint); font-size: 11px; line-height: 1.2; margin-top: auto; }
+  .fav { position: absolute; right: 9px; top: 9px; color: var(--accent); display: grid; }
   .fav :global(svg), .fav-inline :global(svg), .active :global(svg) { fill: currentColor; }
   .fav-inline { color: var(--accent); display: grid; }
-  .live { position: absolute; left: 8px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-  .bar.mini { width: 70%; height: 4px; margin-top: 4px; }
+  .live-badge {
+    position: absolute; left: 9px; top: 9px; display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px;
+    border-radius: 999px; background: #8fd19e22; color: var(--ok); font-size: 10px; font-weight: 600;
+  }
+  .live-badge i, .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .bar.mini { width: 75%; height: 4px; margin-top: 4px; }
+
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: auto; padding: 40px 16px; text-align: center; max-width: 380px; }
+  .empty h2 { font-size: 17px; }
+  .empty p { color: var(--muted); margin: 0 0 6px; }
+  .empty-art { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: var(--surface); border: 1px dashed var(--faint); color: var(--accent); margin-bottom: 6px; }
 
   .list-table { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; min-width: 0; }
   .list-header, .list-row {
@@ -315,6 +388,9 @@
   }
   .selected-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .selected-info h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .strip-meta { justify-content: flex-start; }
+  .played { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; color: var(--muted); font-size: 11px; }
+  .played.on { color: var(--ok); }
   .selected-info .secondary { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .selected-info .bar { max-width: 320px; }
   .play { min-width: 106px; min-height: 37px; padding: 8px 15px; }
