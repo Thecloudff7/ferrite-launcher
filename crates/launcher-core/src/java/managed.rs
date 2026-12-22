@@ -58,15 +58,26 @@ impl JavaManager<'_> {
         java.path.is_file().then_some(java)
     }
 
-    /// Todos los Javas instalados por el launcher.
+    /// Todos los Javas instalados por el launcher (cualquier versión, no solo las LTS).
     pub async fn list(&self) -> Vec<ManagedJava> {
         let mut out = Vec::new();
-        for provider in Provider::ALL {
-            for major in provider.majors() {
-                out.extend(self.installed(provider, *major).await);
-            }
+        let Ok(mut dir) = tokio::fs::read_dir(self.paths.managed_java_dir()).await else {
+            return out;
+        };
+        while let Ok(Some(entry)) = dir.next_entry().await {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Some((id, major)) = name.rsplit_once('-') else {
+                continue;
+            };
+            let (Some(provider), Ok(major)) = (
+                Provider::ALL.into_iter().find(|p| p.id() == id),
+                major.parse::<u32>(),
+            ) else {
+                continue;
+            };
+            out.extend(self.installed(provider, major).await);
         }
-        out.sort_by_key(|j| std::cmp::Reverse(j.major));
+        out.sort_by_key(|j| (std::cmp::Reverse(j.major), j.provider.id()));
         out
     }
 

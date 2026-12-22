@@ -193,6 +193,131 @@ pub fn parse_zulu(json: &[u8]) -> Result<Option<Build>> {
     }))
 }
 
+/// Una versión principal de Java que ofrece un proveedor para este sistema.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Available {
+    pub major: u32,
+    pub lts: bool,
+    /// Último build conocido (solo si la API lo dice sin otra consulta).
+    pub version: Option<String>,
+}
+
+/// ¿Es `major` una versión LTS? (8, 11 y una cada dos años desde la 17.)
+pub fn is_lts(major: u32) -> bool {
+    major == 8 || major == 11 || (major >= 17 && (major - 17).is_multiple_of(4))
+}
+
+/// Menor versión que se ofrece: Minecraft no arranca con nada anterior a Java 8.
+const MIN_MAJOR: u32 = 8;
+
+/// URL de Adoptium con las versiones que publica.
+pub fn adoptium_releases_url(base: &str) -> String {
+    format!("{base}/v3/info/available_releases")
+}
+
+#[derive(Debug, Deserialize)]
+struct AdoptiumReleases {
+    #[serde(default)]
+    available_releases: Vec<u32>,
+    #[serde(default)]
+    available_lts_releases: Vec<u32>,
+}
+
+pub fn parse_adoptium_releases(json: &[u8]) -> Result<Vec<Available>> {
+    let r: AdoptiumReleases = serde_json::from_slice(json)?;
+    let mut out: Vec<Available> = r
+        .available_releases
+        .into_iter()
+        .filter(|m| *m >= MIN_MAJOR)
+        .map(|major| Available {
+            major,
+            lts: r.available_lts_releases.contains(&major),
+            version: None,
+        })
+        .collect();
+    out.sort_by_key(|a| std::cmp::Reverse(a.major));
+    Ok(out)
+}
+
+/// URL de Azul con el último JRE de cada versión para este sistema.
+pub fn zulu_list_url(base: &str, env: &Env) -> String {
+    let (os, archive) = match env.os {
+        OsName::Windows => ("windows", "zip"),
+        OsName::Osx => ("macos", "tar.gz"),
+        OsName::Linux => ("linux", "tar.gz"),
+    };
+    let arch = match env.arch {
+        Arch::X86_64 => "x64",
+        Arch::Arm64 => "aarch64",
+        Arch::X86 => "i686",
+    };
+    format!(
+        "{base}/metadata/v1/zulu/packages/?os={os}&arch={arch}&archive_type={archive}\
+         &java_package_type=jre&javafx_bundled=false&latest=true&release_status=ga&page_size=200"
+    )
+}
+
+pub fn parse_zulu_list(json: &[u8]) -> Result<Vec<Available>> {
+    let pkgs: Vec<ZuluPackage> = serde_json::from_slice(json)?;
+    let mut by_major: std::collections::BTreeMap<u32, Vec<u32>> = Default::default();
+    for p in pkgs {
+        if let Some(major) = p.java_version.first().copied().filter(|m| *m >= MIN_MAJOR) {
+            let best = by_major.entry(major).or_default();
+            if p.java_version > *best {
+                *best = p.java_version;
+            }
+        }
+    }
+    Ok(by_major
+        .into_iter()
+        .rev()
+        .map(|(major, v)| Available {
+            major,
+            lts: is_lts(major),
+            version: Some(v.iter().map(u32::to_string).collect::<Vec<_>>().join(".")),
+        })
+        .collect())
+}
+
+type ListParser = fn(&[u8]) -> Result<Vec<Available>>;
+
+/// Todas las versiones de Java que `provider` ofrece para este sistema.
+pub async fn list_available(
+    http: &reqwest::Client,
+    provider: Provider,
+    env: &Env,
+) -> Result<Vec<Available>> {
+    list_available_at(http, provider, env, None).await
+}
+
+/// Como [`list_available`], con otra URL base para la API (pruebas).
+pub async fn list_available_at(
+    http: &reqwest::Client,
+    provider: Provider,
+    env: &Env,
+    base: Option<&str>,
+) -> Result<Vec<Available>> {
+    let (url, parse): (String, ListParser) = match provider {
+        Provider::Temurin => (
+            adoptium_releases_url(base.unwrap_or(ADOPTIUM_API)),
+            parse_adoptium_releases,
+        ),
+        Provider::Zulu => (
+            zulu_list_url(base.unwrap_or(ZULU_API), env),
+            parse_zulu_list,
+        ),
+        Provider::Mojang => return Ok(Vec::new()),
+    };
+    let bytes = http
+        .get(&url)
+        .send()
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await?;
+    parse(&bytes)
+}
+
 type Parser = fn(&[u8]) -> Result<Option<Build>>;
 
 /// Pide a `provider` el último build de `major` para este sistema.
@@ -310,6 +435,43 @@ mod tests {
         let raw =
             r#"[{"name":"z.tar.gz","download_url":"https://x/z.tar.gz","java_version":[8,0,432]}]"#;
         assert_eq!(parse_zulu(raw.as_bytes()).unwrap().unwrap().sha256, None);
+    }
+
+    #[test]
+    fn parses_adoptium_release_list() {
+        let raw = r#"{"available_lts_releases":[8,11,17,21,25],
+            "available_releases":[8,11,17,21,24,25,26],"most_recent_lts":25}"#;
+        let l = parse_adoptium_releases(raw.as_bytes()).unwrap();
+        assert_eq!(
+            l.iter().map(|a| a.major).collect::<Vec<_>>(),
+            [26, 25, 24, 21, 17, 11, 8]
+        );
+        assert!(l.iter().find(|a| a.major == 21).unwrap().lts);
+        assert!(!l.iter().find(|a| a.major == 24).unwrap().lts);
+    }
+
+    #[test]
+    fn parses_zulu_list_keeping_latest_per_major() {
+        let raw = r#"[
+            {"name":"a.tar.gz","download_url":"u","java_version":[17,0,12]},
+            {"name":"b.tar.gz","download_url":"u","java_version":[17,0,13]},
+            {"name":"c.tar.gz","download_url":"u","java_version":[8,0,432]},
+            {"name":"d.tar.gz","download_url":"u","java_version":[7,0,1]}]"#;
+        let l = parse_zulu_list(raw.as_bytes()).unwrap();
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0].major, 17);
+        assert_eq!(l[0].version.as_deref(), Some("17.0.13"));
+        assert!(l[0].lts && l[1].lts);
+    }
+
+    #[test]
+    fn lts_versions() {
+        for m in [8, 11, 17, 21, 25, 29] {
+            assert!(is_lts(m), "{m}");
+        }
+        for m in [9, 16, 22, 24, 26] {
+            assert!(!is_lts(m), "{m}");
+        }
     }
 
     #[test]

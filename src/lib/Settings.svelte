@@ -4,11 +4,11 @@
   import { updater } from "$lib/updater.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "$lib/Icon.svelte";
-  import { listen } from "@tauri-apps/api/event";
   import JavaPicker from "$lib/JavaPicker.svelte";
+  import JavaManager from "$lib/JavaManager.svelte";
   import {
     api as accountsApi, instancesApi as api, modpacksApi, javaApi,
-    type CfKeyStatus, type InstanceSettings, type JavaOverview, type JavaInfo, type JavaProviderId, type JavaInstallProgress,
+    type CfKeyStatus, type InstanceSettings, type JavaOverview,
   } from "$lib/api";
   import { THEMES, type ThemeId } from "$lib/theme";
 
@@ -34,21 +34,9 @@
 
   // Gestión de Java
   let java = $state<JavaOverview | null>(null);
-  let system = $state<JavaInfo[] | null>(null);
   let javaError = $state("");
-  /** "temurin-21" -> porcentaje, mientras se descarga. */
-  let installing = $state<Record<string, number>>({});
-  const key = (p: JavaProviderId, major: number) => `${p}-${major}`;
-
-  async function detectSystem() {
-    system = null;
-    try {
-      system = await javaApi.detect();
-    } catch (e) {
-      javaError = String(e);
-      system = [];
-    }
-  }
+  let managerOpen = $state(false);
+  const refreshJava = () => javaApi.overview().then((o) => (java = o)).catch((e) => (javaError = String(e)));
 
   async function saveJavaConfig() {
     if (!java) return;
@@ -59,39 +47,6 @@
       javaError = String(e);
     }
   }
-
-  async function installJava(p: JavaProviderId, major: number) {
-    javaError = "";
-    installing[key(p, major)] = 0;
-    try {
-      await javaApi.install(p, major);
-      java = await javaApi.overview();
-    } catch (e) {
-      javaError = String(e);
-    } finally {
-      delete installing[key(p, major)];
-    }
-  }
-
-  async function removeJava(p: JavaProviderId, major: number) {
-    javaError = "";
-    try {
-      await javaApi.remove(p, major);
-      java = await javaApi.overview();
-    } catch (e) {
-      javaError = String(e);
-    }
-  }
-
-  const providerLabel = (id: JavaProviderId) => java?.providers.find((p) => p.id === id)?.label ?? id;
-  /** Versiones que se pueden descargar del proveedor elegido y aún no están. */
-  const downloadable = $derived(
-    java
-      ? (java.providers.find((p) => p.id === java!.config.provider)?.majors ?? []).filter(
-          (m) => !java!.managed.some((j) => j.provider === java!.config.provider && j.major === m),
-        )
-      : [],
-  );
 
   const CF_CONSOLE = "https://console.curseforge.com/";
   let cfStatus = $state<CfKeyStatus | null>(null);
@@ -124,21 +79,10 @@
 
   const maxGb = $derived(defaults ? Math.round((defaults.max_memory_mb / 1024) * 2) / 2 : 0);
 
-  let stopListening: (() => void) | undefined;
-  onMount(() => {
-    return () => stopListening?.();
-  });
-
   onMount(async () => {
     getVersion().then((v) => (version = v)).catch(() => {});
     accountsApi.dataDir().then((d) => (dataDir = d)).catch(() => {});
     javaApi.overview().then((o) => (java = o)).catch((e) => (javaError = String(e)));
-    detectSystem();
-    listen<JavaInstallProgress>("java-install-progress", (ev) => {
-      const { provider, major, done, total } = ev.payload;
-      const k = key(provider, major);
-      if (k in installing) installing[k] = total ? Math.round((done / total) * 100) : 0;
-    }).then((un) => (stopListening = un));
     modpacksApi.cfKeyStatus().then((s) => (cfStatus = s)).catch((e) => (cfError = String(e)));
     try {
       defaults = await api.getDefaults();
@@ -245,53 +189,24 @@
         <input id="java-system" type="checkbox" bind:checked={java.config.use_system} onchange={saveJavaConfig} />
       </div>
 
-      <h3 class="subhead">Instalados por el launcher</h3>
-      {#each java.managed as j (key(j.provider, j.major))}
-        <div class="row">
-          <div class="desc">
-            <h3>Java {j.major} <span class="tiny">{providerLabel(j.provider)} · {j.version}</span></h3>
-            <span class="secondary mono path-left">{j.path}</span>
-          </div>
-          <button class="ghost danger" onclick={() => removeJava(j.provider, j.major)}>Quitar</button>
+      <div class="row">
+        <div class="desc">
+          <h3>Gestor de Java</h3>
+          <span class="secondary">
+            {java.managed.length
+              ? `${java.managed.length} instalado${java.managed.length === 1 ? "" : "s"} por el launcher`
+              : "Aún no hay ninguno: se descargan al jugar"}
+            · descarga, quita y prueba versiones a mano
+          </span>
         </div>
-      {:else}
-        <p class="tiny">Aún no hay ninguno: se descargan al jugar una instancia o con los botones de abajo.</p>
-      {/each}
-      {#if downloadable.length}
-        <div class="row">
-          <div class="desc"><h3>Descargar ahora</h3><span class="secondary">{providerLabel(java.config.provider)}</span></div>
-          <div class="installs">
-            {#each downloadable as m (m)}
-              {@const k = key(java.config.provider, m)}
-              <button disabled={k in installing || java.config.provider === "mojang"} onclick={() => installJava(java!.config.provider, m)}>
-                {#if k in installing}<Icon name="spinner" size={14} />{installing[k]}%{:else}Java {m}{/if}
-              </button>
-            {/each}
-          </div>
-        </div>
-      {/if}
-
-      <h3 class="subhead">
-        Encontrados en el sistema
-        <button class="ghost" onclick={detectSystem} disabled={system === null}>Buscar de nuevo</button>
-      </h3>
-      {#if system === null}
-        <p class="tiny"><Icon name="spinner" size={14} /> Buscando…</p>
-      {:else}
-        {#each system as j (j.path)}
-          <div class="row">
-            <div class="desc">
-              <h3>Java {j.major} <span class="tiny">{j.vendor ?? ""} · {j.version}</span></h3>
-              <span class="secondary mono path-left">{j.path}</span>
-            </div>
-          </div>
-        {:else}
-          <p class="tiny">No se ha encontrado ningún Java instalado.</p>
-        {/each}
-      {/if}
+        <button onclick={() => (managerOpen = true)}><Icon name="download" size={14} /> Administrar Java…</button>
+      </div>
     {/if}
     {#if javaError}<p class="error" role="alert">{javaError}</p>{/if}
   </section>
+  {#if managerOpen}
+    <JavaManager onclose={() => (managerOpen = false)} onchange={refreshJava} />
+  {/if}
   {:else if section === "curseforge"}
   <section class="section">
     <h2 class="section-title">CurseForge <span class="tiny">clave de la API</span></h2>
@@ -399,9 +314,6 @@
   .desc { display: flex; flex-direction: column; gap: 5px; }
   .desc h3 { font-weight: 550; }
   .java { width: 280px; }
-  .subhead { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 12px; font-weight: 600; }
-  .path-left { font-size: 11px; overflow-wrap: anywhere; }
-  .installs { display: flex; gap: 8px; flex-wrap: wrap; }
   .cf { display: flex; align-items: center; gap: 8px; }
   .cf-input { width: 280px; }
 
