@@ -149,6 +149,13 @@ class Library {
     });
   }
 
+  async kill(inst: Instance) {
+    await this.guard(async () => {
+      await api.kill(inst.id);
+      this.status = `Cerrando ${inst.name}…`;
+    });
+  }
+
   pushLog(id: string, line: string) {
     const list = this.logs[id] ?? (this.logs[id] = []);
     list.push(line);

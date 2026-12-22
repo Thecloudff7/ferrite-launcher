@@ -63,6 +63,7 @@ export type Instance = {
   created_at: number;
   last_played: number | null;
   favorite?: boolean;
+  notes?: string;
   /** Modpack del que salió. */
   source?: PackSource | null;
   cloud_id?: string | null;
@@ -88,13 +89,16 @@ export const instancesApi = {
   create: (name: string, version: string, loader: LoaderKind | null, group: string | null, loaderVersion: string | null = null) =>
     invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion, group }),
   remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),
-  update: (id: string, patch: { name?: string; group?: string; settings?: InstanceSettings; favorite?: boolean }) =>
+  update: (id: string, patch: { name?: string; group?: string; settings?: InstanceSettings; favorite?: boolean; notes?: string }) =>
     invoke<Instance[]>("update_instance", { id, ...patch }),
   getDefaults: () => invoke<InstanceSettings>("get_defaults"),
   setDefaults: (settings: InstanceSettings) => invoke<InstanceSettings>("set_defaults", { settings }),
   renameGroup: (from: string, to: string) => invoke<Instance[]>("rename_group", { from, to }),
   copy: (id: string, name: string) => invoke<Instance[]>("copy_instance", { id, name }),
   openFolder: (id: string) => invoke<void>("open_instance_folder", { id }),
+  openSubfolder: (id: string, sub: "mods" | "resourcepacks" | "shaderpacks" | "saves" | "screenshots" | "logs") =>
+    invoke<void>("open_instance_subfolder", { id, sub }),
+  kill: (id: string) => invoke<void>("kill_instance", { id }),
   launch: (id: string) => invoke<void>("launch_instance", { id }),
 };
 

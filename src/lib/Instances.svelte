@@ -5,6 +5,7 @@
   import { ago, gb, instLoader } from "$lib/format";
   import { instancesApi as api, type Instance } from "$lib/api";
   import { lib, ALL, FAVORITES, NO_GROUP } from "$lib/library.svelte";
+  import ContextMenu, { type MenuItem } from "$lib/ContextMenu.svelte";
 
   let {
     hasAccount,
@@ -14,7 +15,7 @@
     onaccounts,
   }: {
     hasAccount: boolean;
-    onedit: (inst: Instance) => void;
+    onedit: (inst: Instance, section?: string) => void;
     onmods: (inst: Instance) => void;
     oncreate: () => void;
     onaccounts: () => void;
@@ -62,6 +63,57 @@
       renaming = false;
     });
   }
+
+  // ---- Menú contextual (clic derecho) ----
+  let menu = $state<{ x: number; y: number; inst: Instance } | null>(null);
+  let confirmDelete = $state(false);
+
+  function openMenu(e: MouseEvent, inst: Instance) {
+    e.preventDefault();
+    e.stopPropagation();
+    lib.selectedId = inst.id;
+    confirmDelete = false;
+    menu = { x: e.clientX, y: e.clientY, inst };
+  }
+
+  const menuItems = $derived.by((): MenuItem[] => {
+    if (!menu) return [];
+    const inst = menu.inst;
+    const running = !!lib.running[inst.id];
+    const busy = !!lib.progress[inst.id];
+    const groups = lib.groupNames;
+    const setGroup = (g: string) =>
+      lib.guard(async () => {
+        lib.instances = await api.update(inst.id, { group: g });
+        lib.status = g ? `«${inst.name}» movida a «${g}»` : `«${inst.name}» sin grupo`;
+      });
+    return [
+      running && !busy
+        ? { label: "Matar el juego", icon: "stop", danger: true, onclick: () => lib.kill(inst) }
+        : { label: "Lanzar", icon: "play", disabled: !hasAccount || running, onclick: () => lib.play(inst) },
+      { label: "Editar…", icon: "edit", onclick: () => onedit(inst) },
+      { label: "Mods", icon: "box", onclick: () => onmods(inst) },
+      "sep",
+      { label: inst.favorite ? "Quitar de favoritas" : "Añadir a favoritas", icon: "star", onclick: () => lib.toggleFavorite(inst) },
+      {
+        label: "Cambiar grupo",
+        icon: "folder",
+        children: [
+          { label: NO_GROUP, icon: "ungroup", checked: !inst.group, onclick: () => setGroup("") },
+          ...groups.map((g): MenuItem => ({ label: g, icon: "folder", checked: inst.group === g, onclick: () => setGroup(g) })),
+          "sep",
+          { label: "Nuevo grupo…", icon: "plus", onclick: () => onedit(inst, "version") },
+        ],
+      },
+      "sep",
+      { label: "Carpeta de la instancia", icon: "folder-open", onclick: () => lib.openFolder(inst) },
+      { label: "Copiar instancia", icon: "copy", disabled: running, onclick: () => lib.duplicate(inst) },
+      "sep",
+      confirmDelete
+        ? { label: "Pulsa otra vez para borrar", icon: "trash", danger: true, disabled: running, onclick: () => lib.remove(inst) }
+        : { label: "Borrar", icon: "trash", danger: true, disabled: running, keep: true, onclick: () => (confirmDelete = true) },
+    ];
+  });
 
   const current = $derived(lib.selected);
   const p = $derived(current ? lib.progress[current.id] : undefined);
@@ -114,6 +166,7 @@
                 aria-pressed={current?.id === inst.id}
                 title={inst.name}
                 onclick={() => (lib.selectedId = inst.id)}
+                oncontextmenu={(e) => openMenu(e, inst)}
                 ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
               >
                 {#if inst.favorite}<span class="fav" aria-label="Favorita"><Icon name="star" size={12} /></span>{/if}
@@ -145,6 +198,7 @@
             class:on={current?.id === inst.id}
             aria-pressed={current?.id === inst.id}
             onclick={() => (lib.selectedId = inst.id)}
+            oncontextmenu={(e) => openMenu(e, inst)}
             ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
           >
             <span class="row-name">
@@ -199,6 +253,10 @@
     </div>
   {/if}
 </div>
+
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} items={menuItems} onclose={() => (menu = null)} />
+{/if}
 
 <style>
   .view { height: 100%; display: flex; flex-direction: column; min-width: 0; }

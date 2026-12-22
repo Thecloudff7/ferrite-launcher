@@ -30,6 +30,7 @@
   let version = $state("");
   let creating = $state(false);
   let editing = $state<Instance | null>(null);
+  let editSection = $state("version");
   let theme = $state<ThemeId>(savedTheme());
   let paletteOpen = $state(false);
   let searchBox = $state<HTMLInputElement>();
@@ -207,7 +208,7 @@
   <!-- En Ajustes no hay instancia sobre la que actuar: la barra de acciones sobra -->
   <div class="toolbar" hidden={page === "settings" || page === "stats"}>
     <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
-    <button onclick={() => current && (editing = current)} disabled={!current}><Icon name="edit" />Editar</button>
+    <button onclick={() => current && ((editSection = "version"), (editing = current))} disabled={!current}><Icon name="edit" />Editar</button>
     <button class:on={page === "content"} onclick={() => (page = "content")} disabled={!current}><Icon name="box" />Mods</button>
     <button class:on={page === "backups"} onclick={() => (page = "backups")} disabled={!current}><Icon name="cloud" />Copias</button>
     <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
@@ -241,7 +242,7 @@
       <div class="page" hidden={page !== "library"}>
         <Instances
           hasAccount={!!active}
-          onedit={(i) => (editing = i)}
+          onedit={(i, section = "version") => { editSection = section; editing = i; }}
           onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
           oncreate={() => (creating = true)}
           onaccounts={() => (page = "accounts")}
@@ -286,6 +287,8 @@
   <InstanceEditor
     instance={inst}
     groupNames={lib.groupNames}
+    section={editSection}
+    onmanage={() => { editing = null; lib.selectedId = inst.id; page = "content"; }}
     onsaved={(l) => { lib.instances = l; lib.status = "Instancia actualizada"; }}
     ondelete={() => { editing = null; lib.remove(inst); }}
     onclose={() => (editing = null)}
