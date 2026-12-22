@@ -79,6 +79,10 @@ export type LaunchProgress = { instance_id: string; stage: Stage; done: number; 
 export type GameLog = { instance_id: string; line: string };
 export type GameExit = { instance_id: string; code: number | null };
 
+/** Servidor de `servers.dat`; `index` es su posición en el archivo. */
+export type ServerEntry = { index: number; name: string; ip: string };
+export type ServerInput = { index: number | null; name: string; ip: string };
+
 export const instancesApi = {
   listVersions: (includeSnapshots: boolean, includeOld = false, refresh = false) =>
     invoke<VersionSummary[]>("list_versions", { includeSnapshots, includeOld, refresh }),
@@ -86,6 +90,12 @@ export const instancesApi = {
   list: () => invoke<Instance[]>("list_instances"),
   /** Logo del modpack como data URL; `null` = usa el icono por defecto. */
   icon: (id: string) => invoke<string | null>("instance_icon", { id }),
+  /** Icono con el que llegó la instancia (modpack o Prism); `null` si no trajo ninguno. */
+  originalIcon: (id: string) => invoke<string | null>("instance_original_icon", { id }),
+  /** Imagen en base64/data URL = icono propio; `"original"` = el que traía; `null` = predeterminado. Devuelve el icono resultante. */
+  setIcon: (id: string, data: string | null) => invoke<string | null>("set_instance_icon", { id, data }),
+  servers: (id: string) => invoke<ServerEntry[]>("list_servers", { id }),
+  saveServers: (id: string, servers: ServerInput[]) => invoke<ServerEntry[]>("save_servers", { id, servers }),
   create: (name: string, version: string, loader: LoaderKind | null, group: string | null, loaderVersion: string | null = null) =>
     invoke<Instance[]>("create_instance", { name, version, loader, loaderVersion, group }),
   remove: (id: string) => invoke<Instance[]>("delete_instance", { id }),

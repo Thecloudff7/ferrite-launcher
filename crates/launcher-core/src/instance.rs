@@ -118,6 +118,8 @@ impl Default for InstanceSettings {
 }
 
 const ICON_FILE: &str = "icon";
+/// Copia del icono con el que llegó la instancia (modpack o Prism), para poder volver a él.
+const ICON_ORIGIN_FILE: &str = "icon.orig";
 const MAX_ICON_BYTES: usize = 2 * 1024 * 1024;
 
 /// Tipo MIME de una imagen por sus primeros bytes (PNG, JPEG, WebP o GIF).
@@ -159,27 +161,75 @@ impl InstanceManager {
         self.dir(id).join(ICON_FILE)
     }
 
-    /// Guarda el icono de una instancia. Ignora lo que no sea una imagen conocida
-    /// o pese demasiado: el icono es un adorno y nunca debe romper una instalación.
+    pub fn icon_origin_path(&self, id: &str) -> PathBuf {
+        self.dir(id).join(ICON_ORIGIN_FILE)
+    }
+
+    fn check_icon(bytes: &[u8]) -> Result<()> {
+        if bytes.len() > MAX_ICON_BYTES {
+            return Err(Error::Other("el icono pesa más de 2 MB".into()));
+        }
+        if image_mime(bytes).is_none() {
+            return Err(Error::Other(
+                "el icono no es una imagen válida (PNG, JPEG, WebP o GIF)".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Guarda el icono con el que llega una instancia (modpack o importación de Prism):
+    /// pasa a ser el icono actual y el «original» al que se puede volver.
     pub async fn set_icon(&self, id: &str, bytes: &[u8]) -> Result<()> {
-        if bytes.len() > MAX_ICON_BYTES || image_mime(bytes).is_none() {
-            return Err(Error::Other("el icono no es una imagen válida".into()));
+        Self::check_icon(bytes)?;
+        crate::download::write_atomic(&self.icon_origin_path(id), bytes).await?;
+        crate::download::write_atomic(&self.icon_path(id), bytes).await
+    }
+
+    /// Icono elegido por el usuario. Si la instancia traía uno propio y aún no estaba
+    /// guardado como original, se conserva para poder restaurarlo.
+    pub async fn set_custom_icon(&self, id: &str, bytes: &[u8]) -> Result<()> {
+        Self::check_icon(bytes)?;
+        if !exists(&self.icon_origin_path(id)).await
+            && let Ok(current) = tokio::fs::read(self.icon_path(id)).await
+        {
+            crate::download::write_atomic(&self.icon_origin_path(id), &current).await?;
         }
         crate::download::write_atomic(&self.icon_path(id), bytes).await
     }
 
+    /// Vuelve al icono con el que llegó la instancia.
+    pub async fn restore_icon(&self, id: &str) -> Result<()> {
+        match tokio::fs::read(self.icon_origin_path(id)).await {
+            Ok(orig) => crate::download::write_atomic(&self.icon_path(id), &orig).await,
+            // Instancias anteriores a esta copia: mientras no se cambie, el actual es el original.
+            Err(_) if exists(&self.icon_path(id)).await => Ok(()),
+            Err(_) => Err(Error::Other(
+                "esta instancia no trajo un icono propio".into(),
+            )),
+        }
+    }
+
+    /// Quita el icono: se muestra el predeterminado.
+    pub async fn clear_icon(&self, id: &str) -> Result<()> {
+        match tokio::fs::remove_file(self.icon_path(id)).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Icono original (modpack/Prism) como `data:` URL, para ofrecerlo en el selector.
+    /// Sin copia guardada vale el actual: aún no se ha cambiado.
+    pub async fn original_icon_data_url(&self, id: &str) -> Option<String> {
+        match data_url(&self.icon_origin_path(id), id).await {
+            Some(url) => Some(url),
+            None => self.icon_data_url(id).await,
+        }
+    }
+
     /// Icono como `data:` URL lista para un `<img>`; `None` si no hay.
     pub async fn icon_data_url(&self, id: &str) -> Option<String> {
-        use base64::Engine;
-        if id.contains("..") || id.contains(['/', '\\']) {
-            return None;
-        }
-        let bytes = tokio::fs::read(self.icon_path(id)).await.ok()?;
-        let mime = image_mime(&bytes)?;
-        Some(format!(
-            "data:{mime};base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(bytes)
-        ))
+        data_url(&self.icon_path(id), id).await
     }
 
     pub fn game_dir(&self, id: &str) -> PathBuf {
@@ -382,6 +432,19 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+async fn data_url(path: &Path, id: &str) -> Option<String> {
+    use base64::Engine;
+    if id.contains("..") || id.contains(['/', '\\']) {
+        return None;
+    }
+    let bytes = tokio::fs::read(path).await.ok()?;
+    let mime = image_mime(&bytes)?;
+    Some(format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
+}
+
 async fn exists(p: &Path) -> bool {
     tokio::fs::try_exists(p).await.unwrap_or(false)
 }
@@ -415,6 +478,66 @@ mod tests {
         let url = m.icon_data_url(&inst.id).await.unwrap();
         assert!(url.starts_with("data:image/png;base64,"));
         assert_eq!(m.icon_data_url("../x").await, None);
+    }
+
+    #[tokio::test]
+    async fn custom_icon_keeps_original_and_restores() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = InstanceManager::new(tmp.path());
+        let inst = m.create("Pack", "1.21.1", None, None).await.unwrap();
+        let (a, b) = (
+            b"\x89PNG\r\n\x1a\naaaa".to_vec(),
+            b"\xFF\xD8\xFFbbbb".to_vec(),
+        );
+        // Sin icono de origen: restaurar falla, quitar no.
+        assert!(m.restore_icon(&inst.id).await.is_err());
+        m.clear_icon(&inst.id).await.unwrap();
+
+        m.set_icon(&inst.id, &a).await.unwrap();
+        m.set_custom_icon(&inst.id, &b).await.unwrap();
+        assert!(
+            m.icon_data_url(&inst.id)
+                .await
+                .unwrap()
+                .starts_with("data:image/jpeg")
+        );
+        assert!(
+            m.original_icon_data_url(&inst.id)
+                .await
+                .unwrap()
+                .starts_with("data:image/png")
+        );
+        assert!(m.set_custom_icon(&inst.id, b"nope").await.is_err());
+        assert!(
+            m.set_custom_icon(&inst.id, &vec![0x89; 3_000_000])
+                .await
+                .is_err()
+        );
+
+        m.clear_icon(&inst.id).await.unwrap();
+        assert_eq!(m.icon_data_url(&inst.id).await, None);
+        m.restore_icon(&inst.id).await.unwrap();
+        assert!(
+            m.icon_data_url(&inst.id)
+                .await
+                .unwrap()
+                .starts_with("data:image/png")
+        );
+    }
+
+    #[tokio::test]
+    async fn custom_icon_over_pre_existing_icon_saves_it_as_original() {
+        // Instancias de versiones anteriores: tienen `icon` pero no `icon.orig`.
+        let tmp = tempfile::tempdir().unwrap();
+        let m = InstanceManager::new(tmp.path());
+        let inst = m.create("Viejo", "1.21.1", None, None).await.unwrap();
+        let png = b"\x89PNG\r\n\x1a\nold!".to_vec();
+        tokio::fs::write(m.icon_path(&inst.id), &png).await.unwrap();
+        m.set_custom_icon(&inst.id, b"\xFF\xD8\xFFnew")
+            .await
+            .unwrap();
+        m.restore_icon(&inst.id).await.unwrap();
+        assert_eq!(tokio::fs::read(m.icon_path(&inst.id)).await.unwrap(), png);
     }
 
     #[test]

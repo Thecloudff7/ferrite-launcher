@@ -6,6 +6,7 @@ use launcher_core::instance::{Instance, InstancePatch, InstanceSettings};
 use launcher_core::loader::{self, LoaderKind, LoaderSpec, LoaderVersion};
 use launcher_core::meta::{VersionManifest, VersionSummary, VersionType};
 use launcher_core::os::Env;
+use launcher_core::servers::{self, Server, ServerInput};
 use launcher_core::{Error, launch};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -55,6 +56,66 @@ pub async fn list_instances(state: State<'_, AppState>) -> CmdResult<Vec<Instanc
 #[tauri::command]
 pub async fn instance_icon(state: State<'_, AppState>, id: String) -> CmdResult<Option<String>> {
     Ok(state.instances.icon_data_url(&id).await)
+}
+
+/// Icono con el que llegó la instancia (modpack o Prism), si lo hay.
+#[tauri::command]
+pub async fn instance_original_icon(
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<Option<String>> {
+    Ok(state.instances.original_icon_data_url(&id).await)
+}
+
+/// Cambia el icono. `data` es una imagen en base64 (con o sin prefijo `data:`);
+/// `None` quita el icono y `"original"` vuelve al que traía la instancia.
+#[tauri::command]
+pub async fn set_instance_icon(
+    state: State<'_, AppState>,
+    id: String,
+    data: Option<String>,
+) -> CmdResult<Option<String>> {
+    use base64::Engine;
+    state.instances.get(&id).await.map_err(err)?;
+    match data.as_deref() {
+        None => state.instances.clear_icon(&id).await.map_err(err)?,
+        Some("original") => state.instances.restore_icon(&id).await.map_err(err)?,
+        Some(d) => {
+            let b64 = d.split_once(',').map_or(d, |(_, rest)| rest);
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(b64.trim())
+                .map_err(|_| "la imagen no es válida".to_string())?;
+            state
+                .instances
+                .set_custom_icon(&id, &bytes)
+                .await
+                .map_err(err)?;
+        }
+    }
+    Ok(state.instances.icon_data_url(&id).await)
+}
+
+/// Servidores guardados en `servers.dat` de la instancia.
+#[tauri::command]
+pub async fn list_servers(state: State<'_, AppState>, id: String) -> CmdResult<Vec<Server>> {
+    let path = state.instances.game_dir(&id).join("servers.dat");
+    servers::load(&path).await.map_err(err)
+}
+
+/// Guarda la lista (orden, nombres y direcciones). El juego reescribe el archivo al
+/// cerrarse, así que con la instancia en marcha no se toca.
+#[tauri::command]
+pub async fn save_servers(
+    state: State<'_, AppState>,
+    id: String,
+    servers: Vec<ServerInput>,
+) -> CmdResult<Vec<Server>> {
+    state.instances.get(&id).await.map_err(err)?;
+    if state.running.lock().await.contains(&id) {
+        return Err("cierra el juego antes de editar los servidores".into());
+    }
+    let path = state.instances.game_dir(&id).join("servers.dat");
+    servers::save(&path, &servers).await.map_err(err)
 }
 
 #[tauri::command]

@@ -1,8 +1,15 @@
 <script module lang="ts">
   import { instancesApi } from "$lib/api";
 
-  // El icono no cambia después de crear la instancia: se pide una sola vez.
+  // Se pide una sola vez por instancia; `iconChanged` lo renueva al editarlo.
   const cache = new Map<string, Promise<string | null>>();
+  /** Cambia cuando se sustituye un icono, para que todas las vistas lo recarguen. */
+  const rev = $state<Record<string, number>>({});
+  /** Avisa de que el icono de `id` ha cambiado (o se quitó). */
+  export function iconChanged(id: string, url: string | null) {
+    cache.set(id, Promise.resolve(url));
+    rev[id] = (rev[id] ?? 0) + 1;
+  }
   function load(id: string) {
     let p = cache.get(id);
     if (!p) {
@@ -23,6 +30,7 @@
 
   $effect(() => {
     const current = id;
+    void rev[current];
     src = null;
     failed = false;
     load(current).then((url) => { if (current === id) src = url; });
