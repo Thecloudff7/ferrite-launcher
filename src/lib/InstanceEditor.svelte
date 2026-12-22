@@ -1,9 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import InstanceIcon from "$lib/InstanceIcon.svelte";
+  import InstanceIcon, { iconChanged } from "$lib/InstanceIcon.svelte";
+  import InstanceJava from "$lib/InstanceJava.svelte";
+  import InstanceServers from "$lib/InstanceServers.svelte";
   import Icon from "$lib/Icon.svelte";
-  import JavaPicker from "$lib/JavaPicker.svelte";
-  import { bytes, date, instLoader } from "$lib/format";
+    import { bytes, date, instLoader } from "$lib/format";
   import {
     backupApi,
     contentApi,
@@ -15,7 +16,7 @@
   } from "$lib/api";
   import { lib } from "$lib/library.svelte";
 
-  type Section = "version" | "mods" | "resourcepacks" | "shaderpacks" | "notes" | "worlds" | "screenshots" | "settings" | "log";
+  type Section = "version" | "mods" | "resourcepacks" | "shaderpacks" | "notes" | "worlds" | "screenshots" | "servers" | "settings" | "java" | "log";
 
   let {
     instance,
@@ -37,7 +38,7 @@
   } = $props();
 
   // Secciones como en Prism Launcher
-  const NAV: { id: Section; label: string; icon: "info" | "box" | "palette" | "layers" | "notes" | "globe" | "image" | "sliders" | "terminal" }[] = [
+  const NAV: { id: Section; label: string; icon: "info" | "box" | "palette" | "layers" | "notes" | "globe" | "image" | "sliders" | "terminal" | "server" | "coffee" }[] = [
     { id: "version", label: "Versión", icon: "info" },
     { id: "mods", label: "Mods", icon: "box" },
     { id: "resourcepacks", label: "Resource packs", icon: "palette" },
@@ -45,7 +46,9 @@
     { id: "notes", label: "Notas", icon: "notes" },
     { id: "worlds", label: "Mundos", icon: "globe" },
     { id: "screenshots", label: "Capturas", icon: "image" },
+    { id: "servers", label: "Servidores", icon: "server" },
     { id: "settings", label: "Ajustes", icon: "sliders" },
+    { id: "java", label: "Java", icon: "coffee" },
     { id: "log", label: "Registro del juego", icon: "terminal" },
   ];
 
@@ -94,6 +97,44 @@
     } catch (e) {
       error = String(e);
     }
+  }
+
+  // ---- Icono: se aplica al momento, no con «Guardar cambios» ----
+  let iconMenu = $state(false);
+  let hasOriginal = $state(false);
+  let fileInput = $state<HTMLInputElement>();
+  const originLabel = $derived(
+    instance.source ? "Icono del modpack" : instance.custom ? "Icono de Prism" : "Icono original",
+  );
+
+  async function openIconMenu() {
+    iconMenu = !iconMenu;
+    if (iconMenu) hasOriginal = !!(await api.originalIcon(instance.id).catch(() => null));
+  }
+
+  async function applyIcon(data: string | null) {
+    iconMenu = false;
+    await guard(async () => iconChanged(instance.id, await api.setIcon(instance.id, data)));
+  }
+
+  /** Reduce la imagen a 256 px y la pasa a PNG: pesa poco y siempre es un formato válido. */
+  async function pickImage(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    await guard(async () => {
+      const bmp = await createImageBitmap(file).catch(() => {
+        throw new Error("No se pudo leer esa imagen");
+      });
+      const side = Math.min(256, Math.max(bmp.width, bmp.height));
+      const k = side / Math.max(bmp.width, bmp.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bmp.width * k));
+      canvas.height = Math.max(1, Math.round(bmp.height * k));
+      canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      await applyIcon(canvas.toDataURL("image/png"));
+    });
   }
 
   // Borrado en dos clics: los diálogos nativos no van igual en todos los sistemas
@@ -182,7 +223,20 @@
         <div class="panel-body">
           {#if current === "version"}
             <div class="identity">
-              <span class="pick"><InstanceIcon id={instance.id} size={60} radius={5} /></span>
+              <div class="iconwrap">
+                <button type="button" class="pick" onclick={openIconMenu} aria-haspopup="menu" aria-expanded={iconMenu} title="Cambiar icono">
+                  <InstanceIcon id={instance.id} size={60} radius={5} />
+                  <span class="pen"><Icon name="edit" size={12} /></span>
+                </button>
+                {#if iconMenu}
+                  <div class="menu" role="menu">
+                    <button type="button" role="menuitem" onclick={() => fileInput?.click()}><Icon name="image" />Elegir imagen…</button>
+                    {#if hasOriginal}<button type="button" role="menuitem" onclick={() => applyIcon("original")}><Icon name="history" />{originLabel}</button>{/if}
+                    <button type="button" role="menuitem" onclick={() => applyIcon(null)}><Icon name="blocks" />Predeterminado</button>
+                  </div>
+                {/if}
+                <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickImage} />
+              </div>
               <div class="fields">
                 <label class="field">Nombre <input bind:value={name} required maxlength="70" /></label>
                 <label class="field">
@@ -281,13 +335,14 @@
               </div>
             </section>
             <label class="field">
-              Java
-              <JavaPicker id="inst-java" bind:value={javaPath} placeholder="Automático (se elige o se descarga la versión adecuada)" />
-            </label>
-            <label class="field">
               Argumentos JVM
               <textarea class="mono" rows="3" bind:value={jvmArgs} placeholder="-XX:+UseG1GC"></textarea>
             </label>
+          {:else if current === "java"}
+            <div class="bar-row"><h3>Java de la instancia</h3></div>
+            <InstanceJava bind:value={javaPath} mc={instance.version} />
+          {:else if current === "servers"}
+            <InstanceServers id={instance.id} {running} />
           {:else if current === "log"}
             <div class="bar-row">
               <h3>Registro del juego</h3>
@@ -333,7 +388,13 @@
   .panel-body { min-width: 0; min-height: 0; overflow-y: auto; padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
 
   .identity { display: flex; align-items: flex-start; gap: 17px; }
-  .pick { display: grid; place-items: center; width: 78px; height: 78px; flex: none; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
+  .iconwrap { position: relative; flex: none; }
+  .pick { position: relative; display: grid; place-items: center; width: 78px; height: 78px; min-height: 0; padding: 0; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
+  .pick:hover { border-color: var(--accent); }
+  .pen { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+  .menu { position: absolute; z-index: 5; top: 84px; left: 0; display: flex; flex-direction: column; min-width: 200px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px #0006; }
+  .menu button { justify-content: flex-start; gap: 9px; min-height: 0; padding: 8px 9px; border: 0; background: transparent; font-weight: 400; text-align: left; white-space: nowrap; }
+  .menu button:hover { background: var(--control); }
   .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 18px; margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; }
   .facts dt { color: var(--muted); }

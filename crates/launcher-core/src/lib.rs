@@ -21,6 +21,7 @@ pub mod modrinth;
 pub mod os;
 pub mod paths;
 pub mod prism;
+pub mod servers;
 pub mod stats;
 
 pub use error::{Error, Result};
