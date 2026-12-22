@@ -32,6 +32,8 @@ pub struct AppState {
     pub manifest: Mutex<Option<VersionManifest>>,
     /// Instancias con el juego abierto.
     pub running: Mutex<HashSet<String>>,
+    /// Para forzar el cierre del juego de una instancia.
+    pub killers: Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<()>>>,
     /// Client ID de Azure. Se lee en tiempo de ejecución o se incrusta al compilar.
     pub ms_client_id: Option<String>,
     /// Cliente de CurseForge con la clave activa; `None` si no hay ninguna.
@@ -171,6 +173,7 @@ pub fn run() {
             let stats = tauri::async_runtime::block_on(StatsStore::load(paths.stats_file()));
 
             app.manage(AppState {
+                killers: Mutex::new(Default::default()),
                 stats: Mutex::new(stats),
                 curseforge: RwLock::new(curseforge),
                 builtin_cf_key,
@@ -215,6 +218,8 @@ pub fn run() {
             instances::rename_group,
             instances::copy_instance,
             instances::open_instance_folder,
+            instances::open_instance_subfolder,
+            instances::kill_instance,
             instances::launch_instance,
             java::java_overview,
             java::java_set_config,

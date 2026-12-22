@@ -119,6 +119,45 @@ pub async fn open_instance_folder(
         .map_err(err)
 }
 
+/// Abre una subcarpeta conocida de la instancia (se crea si aún no existe).
+#[tauri::command]
+pub async fn open_instance_subfolder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    sub: String,
+) -> CmdResult<()> {
+    if ![
+        "mods",
+        "resourcepacks",
+        "shaderpacks",
+        "saves",
+        "screenshots",
+        "logs",
+    ]
+    .contains(&sub.as_str())
+    {
+        return Err("carpeta desconocida".into());
+    }
+    let dir = state.instances.game_dir(&id).join(&sub);
+    tokio::fs::create_dir_all(&dir).await.map_err(err)?;
+    app.opener()
+        .open_path(dir.display().to_string(), None::<&str>)
+        .map_err(err)
+}
+
+/// Fuerza el cierre del juego de esa instancia.
+#[tauri::command]
+pub async fn kill_instance(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    match state.killers.lock().await.remove(&id) {
+        Some(tx) => {
+            let _ = tx.send(());
+            Ok(())
+        }
+        None => Err("el juego no está en marcha".into()),
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct ProgressEvent<'a> {
     instance_id: &'a str,
@@ -255,6 +294,9 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
     instance.last_played = Some(started);
     let _ = state.instances.save(&instance).await;
 
+    let (kill_tx, kill_rx) = tokio::sync::oneshot::channel::<()>();
+    state.killers.lock().await.insert(id.to_owned(), kill_tx);
+
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let app = app.clone();
@@ -279,7 +321,17 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
         };
         let out = pipe(stdout.map(|s| Box::new(s) as _));
         let errs = pipe(stderr.map(|s| Box::new(s) as _));
-        let (_, _, status) = tokio::join!(out, errs, child.wait());
+        let wait = async {
+            tokio::select! {
+                status = child.wait() => status,
+                // Si el canal se cierra sin enviar nada, el juego sigue su curso
+                Ok(()) = kill_rx => {
+                    let _ = child.kill().await;
+                    child.wait().await
+                }
+            }
+        };
+        let (_, _, status) = tokio::join!(out, errs, wait);
         let code = status.ok().and_then(|s| s.code());
         // Duración del proceso de Minecraft, de que arrancó a que terminó
         crate::stats::record(
@@ -291,6 +343,7 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
         )
         .await;
         app.state::<AppState>().running.lock().await.remove(&id);
+        app.state::<AppState>().killers.lock().await.remove(&id);
         let _ = app.emit(
             "game-exit",
             ExitEvent {
@@ -325,12 +378,14 @@ pub async fn update_instance(
     group: Option<String>,
     settings: Option<InstanceSettings>,
     favorite: Option<bool>,
+    notes: Option<String>,
 ) -> CmdResult<Vec<Instance>> {
     let patch = InstancePatch {
         name,
         group: group.map(Some),
         settings,
         favorite,
+        notes,
     };
     state.instances.update(&id, patch).await.map_err(err)?;
     state.instances.list().await.map_err(err)

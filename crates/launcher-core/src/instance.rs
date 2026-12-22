@@ -46,6 +46,9 @@ pub struct Instance {
     /// Clave en la nube si se restauró desde allí con otro id. `None` = se usa `id`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud_id: Option<String>,
+    /// Notas libres del usuario sobre la instancia.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub notes: String,
 }
 
 impl Instance {
@@ -259,6 +262,7 @@ impl InstanceManager {
             favorite: false,
             source: None,
             cloud_id: None,
+            notes: String::new(),
         };
         tokio::fs::create_dir_all(self.game_dir(&inst.id)).await?;
         self.save(&inst).await?;
@@ -284,6 +288,9 @@ impl InstanceManager {
         }
         if let Some(favorite) = patch.favorite {
             inst.favorite = favorite;
+        }
+        if let Some(notes) = patch.notes {
+            inst.notes = notes;
         }
         self.save(&inst).await?;
         Ok(inst)
@@ -316,6 +323,7 @@ impl InstanceManager {
             last_played: None,
             favorite: false,
             cloud_id: None,
+            notes: String::new(),
             ..src
         };
         self.save(&inst).await?;
@@ -352,6 +360,7 @@ pub struct InstancePatch {
     pub group: Option<Option<String>>,
     pub settings: Option<InstanceSettings>,
     pub favorite: Option<bool>,
+    pub notes: Option<String>,
 }
 
 fn clean_group(group: Option<String>) -> Option<String> {
