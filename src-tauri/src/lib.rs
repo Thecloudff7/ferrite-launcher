@@ -220,6 +220,7 @@ pub fn run() {
             java::java_set_config,
             java::java_detect,
             java::java_probe,
+            java::java_available,
             java::java_install,
             java::java_remove,
             content::list_content,

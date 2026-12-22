@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use launcher_core::java::detect::{self, JavaInfo};
 use launcher_core::java::managed::{JavaManager, ManagedJava};
+use launcher_core::java::provider::{self, Available};
 use launcher_core::java::{JavaConfig, Provider};
 use launcher_core::os::Env;
 use serde::Serialize;
@@ -92,6 +93,17 @@ pub async fn java_probe(path: String) -> CmdResult<JavaInfo> {
     detect::probe(&PathBuf::from(path.trim()))
         .await
         .ok_or_else(|| "esa ruta no es un Java que funcione".to_owned())
+}
+
+/// Todas las versiones que ofrece un proveedor para este sistema (consulta su API).
+#[tauri::command]
+pub async fn java_available(
+    state: State<'_, AppState>,
+    provider: Provider,
+) -> CmdResult<Vec<Available>> {
+    provider::list_available(&state.http, provider, &Env::current())
+        .await
+        .map_err(err)
 }
 
 #[tauri::command]
