@@ -212,6 +212,8 @@ export type PrismInstance = {
   mods: number;
   group: string | null;
   custom: boolean;
+  /** Icono propio de la instancia (`data:` URL); `null` si usa uno de serie de Prism. */
+  icon: string | null;
 };
 
 export const prismApi = {

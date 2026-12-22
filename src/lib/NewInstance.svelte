@@ -330,6 +330,10 @@
             : ""
           : (openHit?.title ?? ""),
   );
+  /** Con una sola instancia de Prism marcada, su icono real en la vista previa. */
+  const prismPreviewIcon = $derived(
+    pane === "prism" && prismChosen.length === 1 ? (prismChosen[0].icon ?? null) : null,
+  );
   const iconSeed = $derived(name || suggested || "nueva");
   const canSubmit = $derived(
     !busy &&
@@ -422,7 +426,13 @@
     </header>
 
     <div class="identity">
-      <span class="pick"><DefaultIcon seed={iconSeed} size={60} radius={5} /></span>
+      <span class="pick">
+        {#if prismPreviewIcon}
+          <img class="prism-icon" src={prismPreviewIcon} alt="" width="60" height="60" />
+        {:else}
+          <DefaultIcon seed={iconSeed} size={60} radius={5} />
+        {/if}
+      </span>
       <div class="fields">
         <label class="field">Nombre<input bind:value={name} maxlength="70" placeholder={suggested || (pane === "custom" ? "Mi instancia" : pane === "prism" ? "El de Prism" : "El del modpack")} /></label>
         <label class="field">
@@ -587,7 +597,11 @@
                 {#each prismList ?? [] as inst (inst.path)}
                   <label class="prism-row" class:on={prismSelected.includes(inst.path)}>
                     <input type="checkbox" value={inst.path} bind:group={prismSelected} />
-                    <DefaultIcon seed={inst.name} size={32} radius={4} />
+                    {#if inst.icon}
+                      <img class="prism-icon" src={inst.icon} alt="" width="32" height="32" />
+                    {:else}
+                      <DefaultIcon seed={inst.name} size={32} radius={4} />
+                    {/if}
                     <span class="desc">
                       <strong>{inst.name}</strong>
                       <span class="tiny">{prismMeta(inst)}</span>
@@ -779,6 +793,8 @@
   .prism-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-bottom: 1px solid var(--line); cursor: pointer; background: var(--bg); }
   .prism-row:hover { background: var(--surface); }
   .prism-row.on { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
+  .prism-icon { border-radius: 4px; object-fit: cover; flex: none; image-rendering: auto; }
+  .pick .prism-icon { border-radius: 5px; }
   .prism-row .desc strong { font-size: 13px; }
 
   .blocked { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
