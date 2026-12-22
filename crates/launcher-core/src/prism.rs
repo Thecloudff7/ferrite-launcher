@@ -511,11 +511,16 @@ pub async fn import<R: Read + Seek + Send + 'static>(
     progress: &(dyn Fn(u64, u64) + Send + Sync),
 ) -> Result<Instance> {
     // Leer metadatos (bloqueante: el zip puede pesar cientos de MB)
-    let (mut zip, contents, mods) = tokio::task::spawn_blocking(move || -> Result<_> {
+    let (mut zip, contents, mods, icon) = tokio::task::spawn_blocking(move || -> Result<_> {
         let mut zip = zip::ZipArchive::new(reader)?;
         let contents = read_contents(&mut zip)?;
         let mods = count_mods(&zip, &contents.root);
-        Ok((zip, contents, mods))
+        let icon = zip_icon(
+            &mut zip,
+            &contents.root,
+            contents.cfg.get("iconKey").map(String::as_str),
+        );
+        Ok((zip, contents, mods, icon))
     })
     .await
     .map_err(|e| Error::Other(e.to_string()))??;
@@ -523,10 +528,14 @@ pub async fn import<R: Read + Seek + Send + 'static>(
     let fallback = root.trim_end_matches('/').to_owned();
     let extractor: Extractor =
         Box::new(move |game, libs, local, p| extract(&mut zip, &root, &game, &libs, &local, p));
-    import_contents(
+    let instance = import_contents(
         http, instances, paths, contents, mods, &fallback, group, extractor, progress,
     )
-    .await
+    .await?;
+    if let Some(bytes) = icon {
+        let _ = instances.set_icon(&instance.id, &bytes).await;
+    }
+    Ok(instance)
 }
 
 /// Crea una instancia copiando una carpeta de instancia de Prism instalado en el sistema
@@ -565,28 +574,91 @@ pub async fn import_dir(
     Ok(instance)
 }
 
-/// Icono de una instancia de Prism: uno propio en su carpeta, o el que elige `iconKey`
-/// entre los de `<datos de Prism>/icons`. Los iconos que trae Prism de serie no están
-/// en disco, así que esos se quedan sin icono.
-fn prism_icon(dir: &Path, key: Option<&str>) -> Option<Vec<u8>> {
-    const EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
-    let key = key.filter(|k| !k.is_empty() && !k.contains(['/', '\\']) && !k.contains(".."))?;
+const ICON_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+const MAX_ICON: u64 = 2 * 1024 * 1024;
+
+/// `iconKey` de `instance.cfg` si es un nombre de archivo seguro.
+fn safe_icon_key(key: Option<&str>) -> Option<&str> {
+    key.filter(|k| !k.is_empty() && !k.contains(['/', '\\']) && !k.contains(".."))
+}
+
+/// Carpetas de iconos propios de Prism: `IconsDir` de `prismlauncher.cfg` (relativa a la
+/// carpeta de datos si no es absoluta), `<datos>/icons` y `icons/` dentro de la instancia.
+fn icon_dirs(dir: &Path) -> Vec<PathBuf> {
     let mut dirs = vec![dir.to_path_buf()];
     if let Some(data) = dir.parent().and_then(Path::parent) {
+        let custom = std::fs::read_to_string(data.join("prismlauncher.cfg"))
+            .ok()
+            .and_then(|t| parse_cfg(&t).remove("IconsDir"))
+            .filter(|d| !d.is_empty());
+        if let Some(d) = custom {
+            let p = PathBuf::from(d);
+            dirs.push(if p.is_absolute() { p } else { data.join(p) });
+        }
         dirs.push(data.join("icons"));
     }
     dirs.push(dir.join("icons"));
-    dirs.iter()
-        .flat_map(|d| EXTS.iter().map(move |e| d.join(format!("{key}.{e}"))))
-        .chain([dir.join("icon.png")])
-        .find_map(|p| {
-            let meta = std::fs::metadata(&p).ok()?;
-            if meta.len() > 2 * 1024 * 1024 {
-                return None;
-            }
-            let bytes = std::fs::read(p).ok()?;
-            crate::instance::image_mime(&bytes).map(|_| bytes)
-        })
+    dirs
+}
+
+fn read_icon_file(path: &Path) -> Option<Vec<u8>> {
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() > MAX_ICON {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    crate::instance::image_mime(&bytes).map(|_| bytes)
+}
+
+/// Icono de una instancia de Prism: el que elige `iconKey` entre los iconos propios del
+/// usuario, o uno suelto (`icon.png`) en la instancia o en su carpeta del juego. Los iconos
+/// que trae Prism de serie (`default`, `grass`...) no están en disco, así que esos se
+/// quedan con el icono por defecto de este launcher.
+fn prism_icon(dir: &Path, key: Option<&str>) -> Option<Vec<u8>> {
+    if let Some(key) = safe_icon_key(key) {
+        let found = icon_dirs(dir)
+            .iter()
+            .flat_map(|d| ICON_EXTS.iter().map(move |e| d.join(format!("{key}.{e}"))))
+            .find_map(|p| read_icon_file(&p));
+        if found.is_some() {
+            return found;
+        }
+    }
+    [
+        dir.join("icon.png"),
+        dir.join(".minecraft").join("icon.png"),
+        dir.join("minecraft").join("icon.png"),
+    ]
+    .iter()
+    .find_map(|p| read_icon_file(p))
+}
+
+/// Lo mismo para un zip exportado: `<raíz>/<iconKey>.<ext>`, `<raíz>/icons/<iconKey>.<ext>`
+/// o un `icon.png` suelto.
+fn zip_icon<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    root: &str,
+    key: Option<&str>,
+) -> Option<Vec<u8>> {
+    let mut names = Vec::new();
+    if let Some(key) = safe_icon_key(key) {
+        for e in ICON_EXTS {
+            names.push(format!("{root}{key}.{e}"));
+            names.push(format!("{root}icons/{key}.{e}"));
+        }
+    }
+    names.extend(
+        ["icon.png", ".minecraft/icon.png", "minecraft/icon.png"].map(|n| format!("{root}{n}")),
+    );
+    names.iter().find_map(|n| {
+        let entry = zip.by_name(n).ok()?;
+        if entry.size() > MAX_ICON {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        entry.take(MAX_ICON).read_to_end(&mut bytes).ok()?;
+        crate::instance::image_mime(&bytes).map(|_| bytes)
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1149,6 +1221,53 @@ mod tests {
             zip.finish().unwrap();
         }
         buf.into_inner()
+    }
+
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n0000";
+
+    #[test]
+    fn finds_icon_in_prism_data_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let inst = tmp.path().join("instances").join("Pack");
+        std::fs::create_dir_all(&inst).unwrap();
+        std::fs::create_dir_all(tmp.path().join("icons")).unwrap();
+        std::fs::write(tmp.path().join("icons/mi icono.png"), PNG).unwrap();
+        assert_eq!(prism_icon(&inst, Some("mi icono")).as_deref(), Some(PNG));
+        // Icono de serie (no está en disco) o clave peligrosa: sin icono
+        assert_eq!(prism_icon(&inst, Some("grass")), None);
+        assert_eq!(prism_icon(&inst, Some("../icons/mi icono")), None);
+        // Sin iconKey pero con icon.png suelto
+        std::fs::write(inst.join("icon.png"), PNG).unwrap();
+        assert_eq!(prism_icon(&inst, None).as_deref(), Some(PNG));
+        // Un archivo que no es imagen se ignora
+        std::fs::write(inst.join("icon.png"), b"<html>").unwrap();
+        assert_eq!(prism_icon(&inst, None), None);
+    }
+
+    #[test]
+    fn honors_custom_icons_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let inst = tmp.path().join("instances").join("Pack");
+        std::fs::create_dir_all(&inst).unwrap();
+        std::fs::create_dir_all(tmp.path().join("misiconos")).unwrap();
+        std::fs::write(tmp.path().join("prismlauncher.cfg"), "IconsDir=misiconos\n").unwrap();
+        std::fs::write(tmp.path().join("misiconos/a.webp"), b"RIFF0000WEBPxx").unwrap();
+        assert!(prism_icon(&inst, Some("a")).is_some());
+    }
+
+    #[test]
+    fn finds_icon_in_zip() {
+        let bytes = zip_with(&[
+            ("P/mmc-pack.json", b"{}"),
+            ("P/icons/logo.png", PNG),
+            ("P/.minecraft/options.txt", b"o"),
+        ]);
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        assert_eq!(zip_icon(&mut zip, "P/", Some("logo")).as_deref(), Some(PNG));
+        assert_eq!(zip_icon(&mut zip, "P/", Some("otro")), None);
+        let bytes = zip_with(&[("mmc-pack.json", b"{}"), ("logo.png", PNG)]);
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        assert_eq!(zip_icon(&mut zip, "", Some("logo")).as_deref(), Some(PNG));
     }
 
     #[test]
