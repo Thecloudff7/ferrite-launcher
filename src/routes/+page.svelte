@@ -216,24 +216,20 @@
     </label>
   </div>
 
-  <div class="shell" class:no-side={page !== "library"}>
-    {#if page === "library"}
-    <aside class="sidebar" aria-label="Grupos">
-      {@render groupButton(ALL, "Todas las instancias", "grid")}
-      {@render groupButton(FAVORITES, "Favoritas", "star")}
-      <div class="nav-label">Grupos</div>
-      {#each lib.sidebarGroups as g (g)}
-        {@render groupButton(g, g, "folder")}
-      {/each}
-      <div class="nav-bottom">
-        <button class="group-button" onclick={() => (page = "settings")}>
-          <Icon name="settings" /><span class="label">Ajustes</span>
-        </button>
-      </div>
-    </aside>
-    {/if}
+  <div class="shell">
 
     <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
+    <div class="content">
+    {#if page === "library"}
+      <nav class="chips" aria-label="Grupos">
+        {@render groupButton(ALL, "Todas", "grid")}
+        {@render groupButton(FAVORITES, "Favoritas", "star")}
+        {#if lib.sidebarGroups.length}<span class="chips-sep"></span>{/if}
+        {#each lib.sidebarGroups as g (g)}
+          {@render groupButton(g, g, "folder")}
+        {/each}
+      </nav>
+    {/if}
     <main>
       <div class="page" hidden={page !== "library"}>
         <Instances
@@ -251,6 +247,7 @@
       <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
       <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>
     </main>
+    </div>
   </div>
 
   <UpdateBanner />
@@ -268,7 +265,7 @@
 </div>
 
 {#snippet groupButton(id: string, label: string, icon: "grid" | "star" | "folder")}
-  <button class="group-button" class:on={page === "library" && lib.group === id} onclick={() => goGroup(id)}>
+  <button class="chip" class:on={page === "library" && lib.group === id} onclick={() => goGroup(id)}>
     <Icon name={icon} /><span class="label">{label}</span><span class="count">{lib.count(id)}</span>
   </button>
 {/snippet}
@@ -349,23 +346,23 @@
   .toolbar button.on { background: var(--selected); border-color: var(--focus); }
   kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 
-  .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); }
-  .shell.no-side { grid-template-columns: minmax(0, 1fr); }
-  .sidebar {
-    min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 13px 8px; overflow-y: auto;
-    background: var(--side); border-right: 1px solid var(--line);
+  .shell { flex: 1; min-height: 0; display: flex; }
+  .content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .content main { flex: 1; min-height: 0; }
+  .chips {
+    display: flex; align-items: center; gap: 6px; padding: 9px 14px; overflow-x: auto; flex: none;
+    background: var(--side); border-bottom: 1px solid var(--line);
   }
-  .nav-label { color: var(--muted); padding: 12px 9px 5px; font-size: 11px; font-weight: 550; }
-  .group-button {
-    justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 9px 8px; border: 0; border-radius: 4px;
-    background: transparent; color: var(--muted); font-weight: 400; text-align: left;
+  .chips-sep { width: 1px; align-self: stretch; margin: 3px 4px; background: var(--line); flex: none; }
+  .chip {
+    flex: none; display: inline-flex; align-items: center; gap: 7px; width: auto; min-height: 0; padding: 5px 11px;
+    border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-weight: 400;
   }
-  .group-button:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .group-button.on, .group-button.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 550; }
-  .group-button.on :global(svg) { color: var(--accent); }
-  .group-button .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .group-button .count { margin-left: auto; color: var(--muted); font-size: 11px; flex: none; font-variant-numeric: tabular-nums; }
-  .nav-bottom { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
+  .chip:hover:not(:disabled) { background: var(--control); color: var(--text); }
+  .chip.on, .chip.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); color: var(--text); font-weight: 550; }
+  .chip.on :global(svg) { color: var(--accent); }
+  .chip .label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 
   main { min-width: 0; min-height: 0; overflow: hidden; }
   .page { height: 100%; overflow: hidden; }
@@ -380,8 +377,7 @@
 
   @media (max-width: 850px) {
     .shell { grid-template-columns: 145px minmax(0, 1fr); }
-    .shell.no-side { grid-template-columns: minmax(0, 1fr); }
-    .toolbar .search { max-width: 200px; }
+      .toolbar .search { max-width: 200px; }
     .color-label { display: none; }
   }
 </style>
