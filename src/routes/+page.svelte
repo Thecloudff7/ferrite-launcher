@@ -4,8 +4,7 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import Accounts from "$lib/Accounts.svelte";
   import Instances from "$lib/Instances.svelte";
-  import Modpacks from "$lib/Modpacks.svelte";
-  import Console from "$lib/Console.svelte";
+    import Console from "$lib/Console.svelte";
   import Settings from "$lib/Settings.svelte";
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
@@ -22,7 +21,7 @@
   import { lib, ALL, FAVORITES } from "$lib/library.svelte";
   import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
-  type Page = "library" | "modpacks" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
+  type Page = "library" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
   let page = $state<Page>("library");
   let accounts = $state<AccountsView>({ accounts: [], microsoft_available: false });
   let accountMenuOpen = $state(false);
@@ -46,7 +45,6 @@
 
   const NAV: [Page, string][] = [
     ["library", "Biblioteca"],
-    ["modpacks", "Modpacks"],
     ["console", "Consola"],
     ["stats", "Estadísticas"],
     ["settings", "Ajustes"],
@@ -218,7 +216,8 @@
     </label>
   </div>
 
-  <div class="shell">
+  <div class="shell" class:no-side={page !== "library"}>
+    {#if page === "library"}
     <aside class="sidebar" aria-label="Grupos">
       {@render groupButton(ALL, "Todas las instancias", "grid")}
       {@render groupButton(FAVORITES, "Favoritas", "star")}
@@ -227,11 +226,12 @@
         {@render groupButton(g, g, "folder")}
       {/each}
       <div class="nav-bottom">
-        <button class="group-button" class:on={page === "settings"} onclick={() => (page = "settings")}>
+        <button class="group-button" onclick={() => (page = "settings")}>
           <Icon name="settings" /><span class="label">Ajustes</span>
         </button>
       </div>
     </aside>
+    {/if}
 
     <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
     <main>
@@ -244,7 +244,6 @@
           onaccounts={() => (page = "accounts")}
         />
       </div>
-      <div class="page" hidden={page !== "modpacks"}><Modpacks oninstalled={() => lib.refresh()} /></div>
       <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "stats"}><Stats visible={page === "stats"} /></div>
@@ -351,6 +350,7 @@
   kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
 
   .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); }
+  .shell.no-side { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
     min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 13px 8px; overflow-y: auto;
     background: var(--side); border-right: 1px solid var(--line);
@@ -380,6 +380,7 @@
 
   @media (max-width: 850px) {
     .shell { grid-template-columns: 145px minmax(0, 1fr); }
+    .shell.no-side { grid-template-columns: minmax(0, 1fr); }
     .toolbar .search { max-width: 200px; }
     .color-label { display: none; }
   }
