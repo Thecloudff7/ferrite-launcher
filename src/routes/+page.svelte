@@ -15,6 +15,7 @@
   import Icon from "$lib/Icon.svelte";
   import UpdateBanner from "$lib/UpdateBanner.svelte";
   import { updater } from "$lib/updater.svelte";
+  import { startUpdateWatch } from "$lib/updateWatch";
   import Avatar from "$lib/Avatar.svelte";
   import WindowControls from "$lib/WindowControls.svelte";
   import { api, type AccountsView, type Instance } from "$lib/api";
@@ -54,10 +55,14 @@
 
   onMount(() => {
     getVersion().then((v) => (version = v)).catch(() => {});
-    updater.check(true);
+    const stopWatch = startUpdateWatch({ check: () => updater.check(true) });
     offerMenuEntry();
     lib.refresh();
-    return lib.listen();
+    const stopListen = lib.listen();
+    return () => {
+      stopWatch();
+      stopListen();
+    };
   });
 
   // Solo Linux y solo como AppImage: ofrece añadirlo al menú de aplicaciones (una vez).
