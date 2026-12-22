@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 
 use crate::instance::{CustomProfile, Instance, InstanceManager, InstanceSettings};
@@ -574,7 +575,7 @@ pub async fn import_dir(
     Ok(instance)
 }
 
-const ICON_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+const ICON_EXTS: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
 const MAX_ICON: u64 = 2 * 1024 * 1024;
 
 /// `iconKey` de `instance.cfg` si es un nombre de archivo seguro.
@@ -610,16 +611,34 @@ fn read_icon_file(path: &Path) -> Option<Vec<u8>> {
     crate::instance::image_mime(&bytes).map(|_| bytes)
 }
 
+/// Busca en `dir` el archivo de icono `key`: Prism guarda `<key>.<ext>`, y la extensión
+/// puede venir en mayúsculas; también se acepta una clave que ya sea el nombre del archivo.
+fn icon_in_dir(dir: &Path, key: &str) -> Option<Vec<u8>> {
+    if let Some(bytes) = read_icon_file(&dir.join(key)) {
+        return Some(bytes);
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_stem().is_some_and(|s| s.to_string_lossy() == key)
+                && p.extension().is_some_and(|e| {
+                    ICON_EXTS.contains(&e.to_string_lossy().to_lowercase().as_str())
+                })
+        })
+        .collect();
+    files.sort();
+    files.iter().find_map(|p| read_icon_file(p))
+}
+
 /// Icono de una instancia de Prism: el que elige `iconKey` entre los iconos propios del
 /// usuario, o uno suelto (`icon.png`) en la instancia o en su carpeta del juego. Los iconos
 /// que trae Prism de serie (`default`, `grass`...) no están en disco, así que esos se
 /// quedan con el icono por defecto de este launcher.
 fn prism_icon(dir: &Path, key: Option<&str>) -> Option<Vec<u8>> {
     if let Some(key) = safe_icon_key(key) {
-        let found = icon_dirs(dir)
-            .iter()
-            .flat_map(|d| ICON_EXTS.iter().map(move |e| d.join(format!("{key}.{e}"))))
-            .find_map(|p| read_icon_file(&p));
+        let found = icon_dirs(dir).iter().find_map(|d| icon_in_dir(d, key));
         if found.is_some() {
             return found;
         }
@@ -804,6 +823,9 @@ pub struct PrismInstance {
     pub group: Option<String>,
     /// Lleva componentes o parches que no son los estándar (se lanzará con su propio perfil).
     pub custom: bool,
+    /// Icono propio de la instancia como `data:` URL (para la lista); `None` si usa uno de
+    /// los de serie de Prism, que no están en disco.
+    pub icon: Option<String>,
 }
 
 /// Carpetas donde Prism guarda sus datos según el sistema, de más a menos habitual.
@@ -990,6 +1012,13 @@ fn summarize(dir: &Path, groups: &HashMap<String, String>) -> Option<PrismInstan
             .cloned()
             .filter(|g| !g.trim().is_empty()),
         custom: needs_profile(&contents),
+        icon: prism_icon(dir, contents.cfg.get("iconKey").map(String::as_str)).map(|b| {
+            let mime = crate::instance::image_mime(&b).unwrap_or("image/png");
+            format!(
+                "data:{mime};base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(b)
+            )
+        }),
     })
 }
 
@@ -1242,6 +1271,33 @@ mod tests {
         // Un archivo que no es imagen se ignora
         std::fs::write(inst.join("icon.png"), b"<html>").unwrap();
         assert_eq!(prism_icon(&inst, None), None);
+    }
+
+    #[test]
+    fn icon_lookup_ignores_extension_case_and_lists_data_url() {
+        let tmp = tempfile::tempdir().unwrap();
+        let inst = tmp.path().join("instances").join("Pack");
+        std::fs::create_dir_all(&inst).unwrap();
+        std::fs::create_dir_all(tmp.path().join("icons")).unwrap();
+        std::fs::write(tmp.path().join("icons/Mi Pack.PNG"), PNG).unwrap();
+        std::fs::write(tmp.path().join("icons/otro.png"), PNG).unwrap();
+        assert_eq!(prism_icon(&inst, Some("Mi Pack")).as_deref(), Some(PNG));
+        // La clave ya es el nombre del archivo
+        assert_eq!(prism_icon(&inst, Some("otro.png")).as_deref(), Some(PNG));
+        std::fs::write(
+            inst.join("mmc-pack.json"),
+            br#"{"components":[{"uid":"net.minecraft","version":"1.20.1"}]}"#,
+        )
+        .unwrap();
+        std::fs::write(inst.join("instance.cfg"), "name=Pack\niconKey=Mi Pack\n").unwrap();
+        let list = list_instances(&tmp.path().join("instances")).unwrap();
+        assert!(
+            list[0]
+                .icon
+                .as_deref()
+                .unwrap()
+                .starts_with("data:image/png;base64,")
+        );
     }
 
     #[test]
