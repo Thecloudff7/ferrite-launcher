@@ -106,6 +106,8 @@ export type ManagedJava = { provider: JavaProviderId; major: number; version: st
 /** Java del sistema (o una ruta probada a mano). */
 export type JavaInfo = { path: string; major: number; version: string; vendor: string | null };
 export type JavaOverview = { config: JavaConfig; providers: JavaProvider[]; managed: ManagedJava[] };
+/** Versión de Java que ofrece un proveedor. */
+export type JavaAvailable = { major: number; lts: boolean; version: string | null };
 export type JavaInstallProgress = { provider: JavaProviderId; major: number; done: number; total: number };
 
 export const javaApi = {
@@ -114,6 +116,8 @@ export const javaApi = {
   /** Busca los Javas del sistema; puede tardar unos segundos. */
   detect: () => invoke<JavaInfo[]>("java_detect"),
   probe: (path: string) => invoke<JavaInfo>("java_probe", { path }),
+  /** Todas las versiones que ofrece el proveedor (consulta su API). */
+  available: (provider: JavaProviderId) => invoke<JavaAvailable[]>("java_available", { provider }),
   install: (provider: JavaProviderId, major: number) => invoke<ManagedJava>("java_install", { provider, major }),
   remove: (provider: JavaProviderId, major: number) => invoke<void>("java_remove", { provider, major }),
 };
