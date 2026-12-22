@@ -208,11 +208,7 @@
   <!-- En Ajustes no hay instancia sobre la que actuar: la barra de acciones sobra -->
   <div class="toolbar" hidden={page === "settings" || page === "stats"}>
     <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
-    <button onclick={() => current && ((editSection = "version"), (editing = current))} disabled={!current}><Icon name="edit" />Editar</button>
-    <button class:on={page === "content"} onclick={() => (page = "content")} disabled={!current}><Icon name="box" />Mods</button>
     <button class:on={page === "backups"} onclick={() => (page = "backups")} disabled={!current}><Icon name="cloud" />Copias</button>
-    <button onclick={() => current && lib.duplicate(current)} disabled={!current}><Icon name="copy" />Duplicar</button>
-    <button onclick={() => current && lib.openFolder(current)} disabled={!current}><Icon name="folder-open" />Carpeta</button>
     <span class="grow"></span>
     <label class="search">
       <Icon name="search" />
