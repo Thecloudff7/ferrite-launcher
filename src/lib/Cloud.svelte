@@ -288,25 +288,25 @@
 </section>
 
 <style>
-  .cloud { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; max-width: 900px; }
-  .cloud > p { font-size: 12px; line-height: 1.5; margin: 0; }
+  .cloud { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .cloud > p { line-height: 1.5; }
   .ch { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-  .ch h2 { font-size: 15px; letter-spacing: -0.2px; color: var(--text); }
+  .ch h2 { font-size: 17px; color: var(--text); }
   .grow { flex: 1; }
-  .who { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .small { font-size: 11px; }
+  .who { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { font-size: 12px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
   .tabs { display: flex; gap: 4px; }
-  .link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
+  .link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
   .link:hover:not(:disabled) { background: transparent; color: var(--text); }
-  .tabs button { min-height: 0; padding: 6px 10px; border: 0; background: transparent; color: var(--muted); font-weight: 400; }
+  .tabs button { min-height: 0; padding: 8px 13px; border: 0; background: transparent; color: var(--muted); font-weight: 400; }
   .tabs button.on { background: var(--control); color: var(--text); font-weight: 550; }
   h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0; }
   .items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
-  .items li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); }
+  .items li { display: flex; align-items: center; gap: 10px; padding: 11px 13px; background: var(--bg); border-radius: 12px; }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .info strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { height: 3px; background: var(--control); border-radius: 2px; overflow: hidden; margin-top: 3px; }
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
   .icon.danger { background: transparent; border-color: transparent; }

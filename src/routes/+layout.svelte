@@ -1,5 +1,5 @@
 <script lang="ts">
-  import "@fontsource-variable/inter";
+  import "@fontsource-variable/rubik";
   import "../app.css";
   let { children } = $props();
 

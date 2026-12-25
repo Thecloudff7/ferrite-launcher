@@ -238,19 +238,15 @@
 </script>
 
 <div class="content-page" class:dragging bind:this={root}>
-  <div class="top">
-    <h1>Mods y packs</h1>
-    <span class="grow"></span>
-    <button onclick={onback}><Icon name="grid" />Volver a la biblioteca</button>
-  </div>
-
   {#if !instance}
+    <header class="page-head"><button class="icon" aria-label="Volver a la biblioteca" title="Volver a la biblioteca" onclick={onback}><Icon name="back" /></button><h1>Mods y packs</h1></header>
     <p class="empty">Crea una instancia para gestionar sus mods.</p>
   {:else}
-    <section class="panel head" aria-label="Instancia">
-      <InstanceIcon id={instance.id} size={40} radius={5} />
+    <header class="page-head">
+      <button class="icon" aria-label="Volver a la biblioteca" title="Volver a la biblioteca" onclick={onback}><Icon name="back" /></button>
+      <InstanceIcon id={instance.id} size={56} radius={14} />
       <div class="meta">
-        <h2>{instance.name}</h2>
+        <h1>{instance.name}</h1>
         <span class="secondary">
           Minecraft {instance.version} · {instLoader(instance).full}
           {#if items.mods}· {items.mods.length} {items.mods.length === 1 ? "mod" : "mods"}{/if}
@@ -258,13 +254,13 @@
       </div>
       {#if running}<span class="state play">En juego</span>{/if}
       <button onclick={() => api.openFolder(instance.id, kind).catch((e) => (error = String(e)))}><Icon name="folder-open" />Carpeta</button>
-    </section>
+    </header>
 
-    <div class="tabs" role="tablist" aria-label="Tipo de contenido">
+    <div class="pills" role="tablist" aria-label="Tipo de contenido">
       {#each KINDS as k (k.id)}
         <button role="tab" aria-selected={kind === k.id} class:on={kind === k.id} onclick={() => switchKind(k.id)}>
           {k.label}<span class="count">{items[k.id]?.length ?? "–"}</span>
-          {#if remote[k.id] && Object.values(remote[k.id]!).some((r) => r.update)}<span class="dot" title="Hay actualizaciones"></span>{/if}
+          {#if remote[k.id] && Object.values(remote[k.id]!).some((r) => r.update)}<span class="upd" title="Hay actualizaciones"></span>{/if}
         </button>
       {/each}
     </div>
@@ -322,7 +318,7 @@
               disabled={busy || locked}
             ><span></span></button>
             <span class="ic thumb">
-              {#if i.icon}<img src={i.icon} alt="" />{:else if r?.icon_url}<img src={r.icon_url} alt="" loading="lazy" />{:else}<DefaultIcon seed={i.file_name} size={30} radius={4} />{/if}
+              {#if i.icon}<img src={i.icon} alt="" />{:else if r?.icon_url}<img src={r.icon_url} alt="" loading="lazy" />{:else}<DefaultIcon seed={i.file_name} size={40} radius={10} />{/if}
             </span>
             <span class="what">
               <strong title={i.name}>{r?.title && i.name === base(i.file_name).replace(/\.(jar|zip|litemod)$/i, "") ? r.title : i.name}</strong>
@@ -376,93 +372,77 @@
 </div>
 
 <style>
-  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; }
-  .top { display: flex; align-items: center; gap: 8px; }
+  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 14px 26px 22px; min-width: 0; }
   .grow { flex: 1; min-width: 0; }
 
-  .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
-  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
-  .state.play { color: var(--ok); }
 
-  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -6px; }
-  .tabs button {
-    position: relative; min-height: 0; padding: 8px 12px 9px; border: 0; border-radius: 4px 4px 0 0; background: transparent;
-    color: var(--muted); font-weight: 500;
-  }
-  .tabs button:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .tabs button.on { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
-  .tabs .count { color: var(--faint); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
-  .tabs .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .upd { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
 
-  .message { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+  .message { display: flex; align-items: flex-start; gap: 8px; white-space: pre-line; overflow-wrap: anywhere; }
   .message.warn { color: var(--warn); }
   .message :global(svg) { margin-top: 1px; }
 
-  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  .tablebar, .tablefoot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface); }
+  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-lg); overflow: hidden; }
+  .tablebar, .tablefoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; }
   .tablebar { border-bottom: 1px solid var(--line); }
   .tablefoot { border-top: 1px solid var(--line); }
-  .tablebar .search { width: 210px; background: var(--bg); }
-  .tablebar .search input { min-height: 27px; }
-  .tablebar > button, .tablefoot button { min-height: 28px; padding: 4px 9px; }
+  .tablebar .search { width: 220px; }
   .chips { display: flex; gap: 3px; }
-  .chips button { min-height: 28px; padding: 4px 9px; background: transparent; border-color: transparent; color: var(--muted); font-weight: 500; }
-  .chips button.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
+  .chips button { padding: 8px 11px; background: transparent; color: var(--muted); }
+  .chips button.on { background: var(--control); color: var(--text); }
   .chips .n { color: var(--faint); font-variant-numeric: tabular-nums; }
   .chips .n.up { color: var(--accent); }
-  .status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
   .status.ok :global(svg) { color: var(--accent); }
 
   .rows { flex: 1; min-height: 0; overflow-y: auto; }
   .row {
-    display: grid; grid-template-columns: 34px 32px minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 128px;
-    align-items: center; gap: 10px; min-height: 46px; padding: 5px 10px; border-bottom: 1px solid #ffffff08;
+    display: grid; grid-template-columns: 38px 40px minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 144px;
+    align-items: center; gap: 12px; min-height: 58px; padding: 7px 16px;
   }
-  .row:hover:not(.header) { background: #ffffff05; }
+  .row:hover:not(.header) { background: color-mix(in srgb, var(--control) 45%, var(--surface)); }
   .row.header {
-    position: sticky; top: 0; z-index: 1; min-height: 0; padding-top: 7px; padding-bottom: 7px;
-    background: var(--side); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 550;
+    position: sticky; top: 0; z-index: 1; min-height: 0; padding-block: 9px;
+    background: var(--surface); color: var(--faint); font-size: 12px;
   }
   .row.off .ic, .row.off .what, .row.off .ver { opacity: 0.5; }
   .row.off .what strong { text-decoration: line-through; text-decoration-color: #ffffff40; }
 
   .switch {
-    width: 30px; min-width: 0; height: 17px; min-height: 0; padding: 0; border-radius: 9px;
-    background: var(--control); border: 1px solid var(--line); justify-content: flex-start;
+    width: 38px; min-width: 0; height: 22px; min-height: 0; padding: 0; border-radius: 8px;
+    background: var(--control-hover); border: 0; justify-content: flex-start;
   }
-  .switch span { width: 11px; height: 11px; margin-left: 2px; border-radius: 50%; background: var(--muted); transition: transform 0.12s; }
-  .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  .switch span { width: 16px; height: 16px; margin-left: 3px; border-radius: 5px; background: var(--muted); transition: transform 0.12s; }
+  .switch[aria-checked="true"] { background: var(--accent); }
   .switch[aria-checked="true"]:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
-  .switch[aria-checked="true"] span { background: var(--accent-ink); transform: translateX(13px); }
+  .switch[aria-checked="true"] span { background: var(--accent-ink); transform: translateX(16px); }
 
-  .ic { width: 30px; height: 30px; border-radius: 4px; }
+  .ic { width: 40px; height: 40px; border-radius: 10px; }
   .ic img { image-rendering: pixelated; }
   .what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .what strong { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ver { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; font-size: 11px; }
+  .what strong { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ver { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; font-size: 12px; }
   .ver > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .new { display: flex; align-items: center; gap: 2px; min-width: 0; color: var(--accent); }
   .new > span { overflow: hidden; text-overflow: ellipsis; }
-  .file { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .file > span { overflow: hidden; text-overflow: ellipsis; }
-  .file small { font-family: var(--font-ui); color: var(--faint); font-size: 10.5px; }
+  .file small { font-family: var(--font-ui); color: var(--faint); font-size: 12px; }
   .acts { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
-  .acts .small { min-height: 27px; padding: 4px 8px; font-size: 11.5px; }
-  .acts .icon.small { min-width: 27px; padding: 5px; }
+  .acts .small { min-height: 34px; padding: 6px 10px; font-size: 12.5px; }
+  .acts .icon.small { min-width: 34px; padding: 6px; }
 
   .empty-rows { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 44px 12px; color: var(--muted); text-align: center; }
   .empty-rows:has(:global(svg)) { flex-direction: row; justify-content: center; }
 
   .drop {
     position: absolute; inset: 12px; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px;
-    border: 2px dashed var(--focus); border-radius: 8px; background: #000a; color: var(--accent); font-weight: 600; pointer-events: none;
+    border: 2px dashed var(--focus); border-radius: var(--radius-lg); background: #000c; color: var(--accent); font-weight: 600; pointer-events: none;
   }
 
   @media (max-width: 980px) {
-    .row { grid-template-columns: 34px 32px minmax(0, 2.4fr) minmax(0, 1.1fr) 112px; }
+    .row { grid-template-columns: 38px 40px minmax(0, 2.4fr) minmax(0, 1.1fr) 112px; }
     .row > .file, .row.header > span:nth-child(5) { display: none; }
   }
 </style>

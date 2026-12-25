@@ -4,6 +4,9 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
+  import IslandPicture from "$lib/Island.svelte";
+  import IslandThumb from "$lib/IslandThumb.svelte";
+  import { islands, randomIsland, type Island } from "$lib/islands.svelte";
   import { compact } from "$lib/format";
   import { baseName, isPack, onFileDrop, packName, pickFolder, pickPack } from "$lib/files";
   import {
@@ -26,7 +29,7 @@
     groupNames,
     oncreated,
     onclose,
-  }: { groupNames: string[]; oncreated: (list: Instance[]) => void; onclose: () => void } = $props();
+  }: { groupNames: string[]; oncreated: (list: Instance[], island: Island | null) => void; onclose: () => void } = $props();
 
   type Pane = "custom" | "prism" | "import" | "modrinth" | "curseforge";
   type Hit = { id: string; title: string; author: string; description: string; icon: string | null; downloads: number };
@@ -55,6 +58,8 @@
   };
 
   let pane = $state<Pane>("custom");
+  /** La isla que tendrá la instancia: la que se ve en el diálogo es la que se queda. */
+  let island = $state(randomIsland());
   let name = $state("");
   let group = $state("");
   let busy = $state(false);
@@ -287,7 +292,7 @@
       }
     }
     prismCurrent = null;
-    oncreated(await api.list());
+    oncreated(await api.list(), chosen.length === 1 ? $state.snapshot(island) : null);
     if (failed.length) {
       // Quedan marcadas solo las que fallaron, para reintentar
       prismSelected = failedPaths;
@@ -334,7 +339,6 @@
   const prismPreviewIcon = $derived(
     pane === "prism" && prismChosen.length === 1 ? (prismChosen[0].icon ?? null) : null,
   );
-  const iconSeed = $derived(name || suggested || "nueva");
   const canSubmit = $derived(
     !busy &&
       (pane === "custom"
@@ -362,7 +366,7 @@
     // El nombre y el grupo del diálogo mandan sobre los del modpack
     const finalName = name.trim() || fallbackName || res.instance.name;
     const list = await api.update(res.instance.id, { name: finalName, group: group.trim() });
-    oncreated(list);
+    oncreated(list, $state.snapshot(island));
     if (res.blocked.length) blocked = { instanceId: res.instance.id, files: res.blocked };
     else onclose();
   }
@@ -375,7 +379,7 @@
     progress = null;
     try {
       if (pane === "custom") {
-        oncreated(await api.create(name.trim() || version, version, loader || null, group.trim() || null, loader ? loaderVersion : null));
+        oncreated(await api.create(name.trim() || version, version, loader || null, group.trim() || null, loader ? loaderVersion : null), $state.snapshot(island));
         onclose();
       } else if (pane === "import") {
         // Al importar, el nombre sale del archivo (el que se ve en el campo)
@@ -418,19 +422,17 @@
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && !busy && onclose()}>
   <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Nueva instancia">
     <header>
-      <span class="brand-mark"><Icon name="blocks" size={16} stroke={2.2} /></span>
-      <strong>Nexus</strong>
-      <span class="sep"></span>
-      <span class="what">Nueva instancia</span>
+      <strong>Nueva instancia</strong>
       <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose} disabled={busy}><Icon name="close" /></button>
     </header>
 
     <div class="identity">
       <span class="pick">
         {#if prismPreviewIcon}
-          <img class="prism-icon" src={prismPreviewIcon} alt="" width="60" height="60" />
+          <img src={prismPreviewIcon} alt="" />
         {:else}
-          <DefaultIcon seed={iconSeed} size={60} radius={5} />
+          <IslandPicture {island} width={150} height={120} />
+          <button type="button" class="icon reroll" aria-label="Otra isla" title="Otra isla" onclick={() => (island = randomIsland(island.biome))}><Icon name="refresh" size={15} /></button>
         {/if}
       </span>
       <div class="fields">
@@ -598,9 +600,9 @@
                   <label class="prism-row" class:on={prismSelected.includes(inst.path)}>
                     <input type="checkbox" value={inst.path} bind:group={prismSelected} />
                     {#if inst.icon}
-                      <img class="prism-icon" src={inst.icon} alt="" width="32" height="32" />
+                      <img class="prism-icon" src={inst.icon} alt="" width="40" height="40" />
                     {:else}
-                      <DefaultIcon seed={inst.name} size={32} radius={4} />
+                      <IslandThumb island={islands.of(inst.name)} size={40} radius={10} />
                     {/if}
                     <span class="desc">
                       <strong>{inst.name}</strong>
@@ -636,7 +638,7 @@
                 {#each hits as hit (hit.id)}
                   <li>
                     <button type="button" class="catalog-row" class:on={openHit?.id === hit.id} aria-pressed={openHit?.id === hit.id} onclick={() => chooseHit(hit)}>
-                      <span class="thumb cat">{#if hit.icon}<img src={hit.icon} alt="" />{:else}<DefaultIcon seed={hit.id} size={43} radius={5} />{/if}</span>
+                      <span class="thumb cat">{#if hit.icon}<img src={hit.icon} alt="" />{:else}<DefaultIcon seed={hit.id} size={48} radius={10} />{/if}</span>
                       <span class="desc">
                         <strong>{hit.title}</strong>
                         <span class="tiny">{hit.author ? `${hit.author} · ` : ""}{compact(hit.downloads)} descargas</span>
@@ -701,66 +703,68 @@
 </div>
 
 <style>
-  .wide { width: min(920px, 100%); height: min(700px, 100%); }
+  .wide { width: min(980px, 100%); height: min(760px, 100%); }
 
-  .identity { display: flex; align-items: flex-start; gap: 17px; padding: 15px 17px; background: var(--surface); border-bottom: 1px solid var(--line); flex: none; }
-  .pick { display: grid; place-items: center; width: 78px; height: 78px; flex: none; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
+  .identity { display: flex; align-items: center; gap: 18px; padding: 2px 22px 18px; flex: none; }
+  .pick { position: relative; width: 150px; height: 108px; flex: none; overflow: hidden; border-radius: 16px; }
+  .pick img { width: 100%; height: 100%; object-fit: cover; }
+  .reroll, .reroll:hover:not(:disabled) { position: absolute; right: 7px; bottom: 7px; min-width: 30px; min-height: 30px; padding: 6px; border-radius: 9px; background: #0009; color: #fff; }
   .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
 
-  .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 177px minmax(0, 1fr); }
-  .sources { display: flex; flex-direction: column; gap: 3px; padding: 12px 8px; background: var(--side); border-right: 1px solid var(--line); min-width: 0; }
-  .source-heading { color: var(--muted); font-size: 11px; font-weight: 550; padding: 8px 8px 4px; margin-top: 3px; }
-  .source { justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 8px 7px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
+  .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 194px minmax(0, 1fr); }
+  .sources { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 12px 16px; min-width: 0; overflow-y: auto; }
+  .source-heading { color: var(--muted); font-size: 12px; padding: 8px 10px 4px; }
+  .source { justify-content: flex-start; gap: 10px; width: 100%; min-height: 0; padding: 8px 9px; border: 0; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
   .source:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .source.on, .source.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 600; }
+  .source.on, .source.on:hover:not(:disabled) { background: var(--control); color: var(--text); font-weight: 500; }
   .source-icon {
-    display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 4px;
+    display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 8px;
     color: var(--source-color); background: color-mix(in srgb, var(--source-color) 13%, transparent);
   }
   .source-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 13px; padding: 16px 17px; overflow: hidden; }
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 13px; padding: 4px 22px 18px 12px; overflow-y: auto; }
   .heading { display: flex; flex-direction: column; gap: 4px; }
 
-  .version-area { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 155px; gap: 12px; align-items: start; }
+  .version-area { flex: 1 0 230px; height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 155px; gap: 12px; align-items: start; }
   .version-list { min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-  .version-table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .version-table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; overflow: hidden; }
   .tbody { flex: 1; overflow-y: auto; }
   .version-header, .version-row {
     display: grid; grid-template-columns: minmax(78px, 1.1fr) minmax(70px, 0.8fr) minmax(55px, 0.65fr);
-    align-items: center; gap: 7px; width: 100%; padding: 7px 9px; white-space: nowrap; text-align: left;
+    align-items: center; gap: 7px; width: 100%; padding: 8px 14px; white-space: nowrap; text-align: left;
   }
-  .version-header { background: var(--surface); border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
-  .version-row { min-height: 31px; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; }
-  .version-row:hover:not(:disabled) { background: var(--surface); }
-  .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
+  .version-header { font-size: 12px; color: var(--faint); }
+  .version-row { min-height: 34px; background: transparent; border: 0; border-radius: 0; font-weight: 400; }
+  .version-row:hover:not(:disabled) { background: var(--control); }
+  .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); }
   .version-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; overflow: hidden; }
-  .star { display: grid; color: var(--accent); }
+  .star { display: grid; color: var(--gold); }
   .star :global(svg) { fill: currentColor; }
-  .col { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .col { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .version-row.on .col { color: var(--text); }
-  .table-foot { color: var(--muted); font-size: 11px; }
+  .table-foot { color: var(--muted); font-size: 12px; }
   .pane .search { background: var(--surface); flex: none; }
 
-  .filters { display: flex; flex-direction: column; gap: 12px; padding: 11px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+  .filters { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--surface); border-radius: 14px; min-width: 0; }
   .filter-list { display: flex; flex-direction: column; gap: 10px; }
-  .check { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; line-height: 1.3; }
+  .check { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; line-height: 1.3; }
   .check:has(input:checked) { color: var(--text); }
 
-  .loader-box { flex: none; display: flex; flex-direction: column; gap: 9px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .loader-box { flex: none; display: flex; flex-direction: column; gap: 9px; }
   .loader-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .loaders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
   .radio {
-    display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px 7px; line-height: 1.2; cursor: pointer;
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 12px;
+    display: flex; align-items: center; gap: 7px; min-width: 0; padding: 10px 11px; line-height: 1.2; cursor: pointer;
+    background: var(--surface); border: 1px solid transparent; border-radius: var(--radius); color: var(--muted);
   }
   .radio.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
-  .loader-version { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+  .loader-version { display: flex; align-items: center; gap: 10px; color: var(--muted); }
   .loader-version select { max-width: 240px; }
 
   .drop {
     flex: 1; flex-direction: column; gap: 10px; padding: 24px; text-align: center; white-space: normal; font-weight: 400;
-    background: var(--surface); border: 1px dashed var(--line); color: var(--text);
+    background: var(--surface); border: 2px dashed var(--control-hover); border-radius: 16px; color: var(--text);
   }
   .drop :global(svg) { color: var(--accent); }
   .drop:hover:not(:disabled), .drop.dragging { background: var(--selected); border-color: var(--focus); }
@@ -774,11 +778,11 @@
     background: var(--surface);
   }
   .catalog-row.on, .catalog-row.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
-  .thumb.cat { width: 43px; height: 43px; }
+  .thumb.cat { width: 48px; height: 48px; }
   .desc { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .desc strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .desc strong { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .selected-icon { color: var(--accent); display: grid; }
-  .pvers { min-height: 0; display: flex; flex-direction: column; gap: 9px; padding-left: 12px; border-left: 1px solid var(--line); }
+  .pvers { min-height: 0; display: flex; flex-direction: column; gap: 9px; padding-left: 6px; }
   .vlist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
   .ver > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
   .ver.off { opacity: 0.5; cursor: default; }
@@ -786,26 +790,31 @@
   .prism-path { display: flex; gap: 6px; flex: none; }
   .prism-path .search { flex: 1; min-width: 0; }
   .installs { display: flex; flex-wrap: wrap; gap: 5px; flex: none; }
-  .install { min-height: 0; padding: 4px 8px; font-size: 11px; font-weight: 400; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .install { min-height: 0; padding: 6px 10px; font-size: 12px; font-weight: 400; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .install.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
-  .prism-table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-  .prism-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .prism-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-bottom: 1px solid var(--line); cursor: pointer; background: var(--bg); }
-  .prism-row:hover { background: var(--surface); }
-  .prism-row.on { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
-  .prism-icon { border-radius: 4px; object-fit: cover; flex: none; image-rendering: auto; }
-  .pick .prism-icon { border-radius: 5px; }
+  .prism-table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; overflow: hidden; }
+  .prism-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  .prism-row { display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; }
+  .prism-row:hover { background: var(--control); }
+  .prism-row.on { background: var(--selected); }
+  .prism-icon { border-radius: 10px; object-fit: cover; flex: none; image-rendering: auto; }
   .prism-row .desc strong { font-size: 13px; }
 
   .blocked { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
   .blocked li { display: flex; flex-direction: column; }
 
   footer { flex: none; }
-  .status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 12px; }
+  .status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
   .status .bar { flex: 1; max-width: 240px; }
   .message { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .act { min-width: 120px; }
 
+  /* Ventana baja: la cabecera cede sitio a la lista */
+  @media (max-height: 720px) {
+    .identity { padding-bottom: 12px; }
+    .pick { width: 96px; height: 68px; border-radius: 12px; }
+    .heading { display: none; }
+  }
   @media (max-width: 850px) {
     .content { grid-template-columns: 145px minmax(0, 1fr); }
     .version-area { grid-template-columns: minmax(0, 1fr) 132px; }
@@ -813,5 +822,5 @@
   }
   .bname { display: flex; align-items: baseline; gap: 10px; }
   .bname a:first-child { display: inline-flex; align-items: center; gap: 5px; }
-  .bpage { font-size: 11px; color: var(--muted); }
+  .bpage { font-size: 12px; color: var(--muted); }
 </style>

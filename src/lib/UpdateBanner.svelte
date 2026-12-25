@@ -27,7 +27,7 @@
     </div>
     {#if updater.phase === "available"}
       <button class="primary" onclick={() => updater.install()}>Actualizar ahora</button>
-      <button onclick={() => (updater.dismissed = true)}>Luego</button>
+      <button class="ghost" onclick={() => (updater.dismissed = true)}>Luego</button>
     {:else}
       <progress value={updater.progress ?? undefined} max="1"></progress>
     {/if}
@@ -36,9 +36,8 @@
 
 <style>
   .update {
-    position: fixed; right: 16px; bottom: 40px; z-index: 50; display: flex; align-items: center; gap: 10px;
-    max-width: 460px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line);
-    border-left: 2px solid var(--focus); border-radius: 4px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+    position: fixed; right: 22px; bottom: 22px; z-index: 50; display: flex; align-items: center; gap: 10px;
+    max-width: 460px; padding: 14px 16px; background: var(--control); border-radius: 16px; box-shadow: var(--shadow);
   }
   .text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
   progress { width: 120px; }

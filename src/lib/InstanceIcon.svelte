@@ -21,10 +21,11 @@
 </script>
 
 <script lang="ts">
-  import DefaultIcon from "$lib/DefaultIcon.svelte";
+  import IslandThumb from "$lib/IslandThumb.svelte";
+  import { islands } from "$lib/islands.svelte";
 
-  // Logo del modpack guardado con la instancia; sin logo, el icono por defecto.
-  let { id, size = 48, radius = 6 }: { id: string; size?: number; radius?: number } = $props();
+  // Logo guardado con la instancia; sin logo, su isla (o nada, con `logoOnly`).
+  let { id, size = 48, radius = 10, logoOnly = false }: { id: string; size?: number; radius?: number; logoOnly?: boolean } = $props();
   let src = $state<string | null>(null);
   let failed = $state(false);
 
@@ -39,8 +40,8 @@
 
 {#if src && !failed}
   <img {src} alt="" width={size} height={size} style:border-radius={`${radius}px`} onerror={() => (failed = true)} />
-{:else}
-  <DefaultIcon seed={id} {size} {radius} />
+{:else if !logoOnly}
+  <IslandThumb island={islands.of(id)} {size} {radius} />
 {/if}
 
 <style>

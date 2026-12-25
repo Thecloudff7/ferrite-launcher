@@ -7,14 +7,14 @@
 </script>
 
 {#if failed}
-  <DefaultIcon seed={uuid} {size} radius={4} />
+  <DefaultIcon seed={uuid} {size} radius={8} />
 {:else}
   <img
     src={`https://mc-heads.net/avatar/${uuid}/${size}`}
     alt=""
     width={size}
     height={size}
-    style:border-radius="4px"
+    style:border-radius={`${Math.round(size * 0.22)}px`}
     onerror={() => (failed = true)}
   />
 {/if}
