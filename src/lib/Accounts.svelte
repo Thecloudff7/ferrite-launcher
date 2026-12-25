@@ -176,24 +176,24 @@
 </div>
 
 <style>
-  .page { height: 100%; overflow-y: auto; padding: 25px 24px 40px; display: flex; flex-direction: column; gap: 18px; }
+  .page { height: 100%; overflow-y: auto; padding: 26px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
   header { display: flex; flex-direction: column; gap: 4px; }
   .empty { display: flex; align-items: center; gap: 12px; padding: 16px; color: var(--muted); text-align: left; }
 
-  .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 7px; max-width: 900px; }
-  .accounts li { display: flex; align-items: center; gap: 12px; padding: 9px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; max-width: 900px; }
+  .accounts li { display: flex; align-items: center; gap: 12px; padding: 9px 10px; background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-lg); }
   .accounts li.active { background: var(--selected); border-color: var(--focus); }
-  .accounts li :global(.tile) { border-radius: 5px; }
+  .accounts li :global(.tile) { border-radius: var(--radius-sm); }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
   .who strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-  .tag { font-size: 11px; font-weight: 600; color: var(--accent); padding: 3px 7px; border: 1px solid var(--focus); border-radius: 4px; }
+  .tag { font-size: 11px; font-weight: 600; color: var(--accent); padding: 3px 7px; border: 1px solid var(--focus); border-radius: var(--radius-sm); }
   .icon.danger { background: transparent; border-color: transparent; }
 
   .cards { scroll-margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; max-width: 900px; }
   .card { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
   .card > p { font-size: 12px; line-height: 1.5; }
   .ch { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-  .ch h2 { font-size: 15px; letter-spacing: -0.2px; color: var(--text); }
+  .ch h2 { font-size: 16px; color: var(--text); }
   .ms { width: 18px; height: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .ms span:nth-child(1) { background: #f25022; }
   .ms span:nth-child(2) { background: #7fba00; }
@@ -205,7 +205,7 @@
   .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
   .steps li { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); }
   .steps li.done, .steps li.now { color: var(--text); }
-  .num { flex: none; width: 20px; height: 20px; display: grid; place-items: center; font-size: 11px; font-weight: 600; border-radius: 4px; background: var(--control); color: var(--muted); }
+  .num { flex: none; width: 20px; height: 20px; display: grid; place-items: center; font-size: 11px; font-weight: 600; border-radius: var(--radius-sm); background: var(--control); color: var(--muted); }
   .done .num { background: var(--selected); color: var(--accent); }
   .now .num { background: var(--accent); color: var(--accent-ink); }
   .col { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }

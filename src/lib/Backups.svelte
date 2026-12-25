@@ -199,19 +199,20 @@
 
 <div class="content-page">
   <div class="top">
-    <button class="ghost" onclick={onback}><Icon name="back" />Biblioteca</button>
+    <h1>Copias</h1>
     <span class="grow"></span>
     {#if drive?.connected}
       <span class="who"><Icon name="cloud" size={14} />Google Drive{drive.email ? ` · ${drive.email}` : ""}</span>
       <button class="ghost icon" title="Desconectar Google Drive" aria-label="Desconectar Google Drive" onclick={disconnect} disabled={!!busy}><Icon name="logout" /></button>
     {/if}
+    <button onclick={onback}><Icon name="grid" />Volver a la biblioteca</button>
   </div>
 
   {#if !instance}
     <p class="empty">Crea una instancia para guardar copias de sus mundos.</p>
   {:else}
     <section class="panel head" aria-label="Instancia">
-      <InstanceIcon id={instance.id} size={40} radius={5} />
+      <InstanceIcon id={instance.id} size={48} radius={6} />
       <div class="meta">
         <h2>{instance.name}</h2>
         <span class="secondary">Minecraft {instance.version} · {instLoader(instance).full} · copias de mundos y configuración</span>
@@ -351,15 +352,15 @@
 {/snippet}
 
 <style>
-  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; overflow-y: auto; }
+  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; min-width: 0; overflow-y: auto; }
   .top { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; min-width: 0; }
   .who { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
+  .meta h2 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
   .state.play { color: var(--ok); }
 
   .message { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; overflow-wrap: anywhere; margin: 0; }
@@ -377,7 +378,7 @@
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
   .worlds { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; max-height: 280px; overflow-y: auto; }
-  .worlds label, .cfg { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 4px; cursor: pointer; }
+  .worlds label, .cfg { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: var(--radius-sm); cursor: pointer; }
   .worlds label:hover, .cfg:hover { background: var(--control); }
   .wname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .cfg { border-top: 1px solid var(--line); padding-top: 11px; font-size: 12px; }
@@ -385,7 +386,7 @@
   .prog { display: flex; flex-direction: column; gap: 6px; }
 
   .items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
-  .items li { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); }
+  .items li { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: var(--side); border-radius: var(--radius); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .info strong { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

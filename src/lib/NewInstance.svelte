@@ -419,7 +419,7 @@
   <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Nueva instancia">
     <header>
       <span class="brand-mark"><Icon name="blocks" size={16} stroke={2.2} /></span>
-      <strong>Nexus</strong>
+      <strong>Ferrite</strong>
       <span class="sep"></span>
       <span class="what">Nueva instancia</span>
       <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose} disabled={busy}><Icon name="close" /></button>
@@ -703,18 +703,18 @@
 <style>
   .wide { width: min(920px, 100%); height: min(700px, 100%); }
 
-  .identity { display: flex; align-items: flex-start; gap: 17px; padding: 15px 17px; background: var(--surface); border-bottom: 1px solid var(--line); flex: none; }
-  .pick { display: grid; place-items: center; width: 78px; height: 78px; flex: none; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
+  .identity { display: flex; align-items: flex-start; gap: 17px; padding: 15px 17px; background: var(--side); padding-top: 4px; flex: none; }
+  .pick { display: grid; place-items: center; width: 78px; height: 78px; flex: none; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); }
   .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
 
   .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 177px minmax(0, 1fr); }
-  .sources { display: flex; flex-direction: column; gap: 3px; padding: 12px 8px; background: var(--side); border-right: 1px solid var(--line); min-width: 0; }
+  .sources { display: flex; flex-direction: column; gap: 3px; padding: 12px 8px; background: var(--side); min-width: 0; }
   .source-heading { color: var(--muted); font-size: 11px; font-weight: 550; padding: 8px 8px 4px; margin-top: 3px; }
-  .source { justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 8px 7px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
+  .source { justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 8px 7px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
   .source:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .source.on, .source.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 600; }
+  .source.on, .source.on:hover:not(:disabled) { background: var(--selected); color: var(--text); font-weight: 600; }
   .source-icon {
-    display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 4px;
+    display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: var(--radius-sm);
     color: var(--source-color); background: color-mix(in srgb, var(--source-color) 13%, transparent);
   }
   .source-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -733,7 +733,7 @@
   .version-header { background: var(--surface); border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
   .version-row { min-height: 31px; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; }
   .version-row:hover:not(:disabled) { background: var(--surface); }
-  .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
+  .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); }
   .version-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; overflow: hidden; }
   .star { display: grid; color: var(--accent); }
   .star :global(svg) { fill: currentColor; }
@@ -792,9 +792,9 @@
   .prism-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .prism-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-bottom: 1px solid var(--line); cursor: pointer; background: var(--bg); }
   .prism-row:hover { background: var(--surface); }
-  .prism-row.on { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
-  .prism-icon { border-radius: 4px; object-fit: cover; flex: none; image-rendering: auto; }
-  .pick .prism-icon { border-radius: 5px; }
+  .prism-row.on { background: var(--selected); }
+  .prism-icon { border-radius: var(--radius-sm); object-fit: cover; flex: none; image-rendering: auto; }
+  .pick .prism-icon { border-radius: var(--radius-sm); }
   .prism-row .desc strong { font-size: 13px; }
 
   .blocked { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }

@@ -1,5 +1,5 @@
-// Estado compartido de la biblioteca: lo usan la barra de herramientas, la barra
-// lateral, la cuadrícula, la tira de lanzamiento, la consola y la barra de estado.
+// Estado compartido de la biblioteca: lo usan el buscador de la barra de
+// título, la portada, la cuadrícula, la consola y los avisos.
 import { listen } from "@tauri-apps/api/event";
 import { instancesApi as api, type GameExit, type GameLog, type Instance, type LaunchProgress } from "$lib/api";
 import { STAGES, percent } from "$lib/stages";
@@ -12,7 +12,7 @@ const MAX_LOG_LINES = 2000;
 class Library {
   instances = $state<Instance[]>([]);
   error = $state("");
-  /** Mensaje de la barra de estado. */
+  /** Último aviso; se enseña un momento y vuelve a "Preparado". */
   status = $state("Preparado");
 
   selectedId = $state<string | null>(null);
@@ -40,8 +40,8 @@ class Library {
     return [...new Set(this.instances.map((i) => i.group).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b));
   }
 
-  /** Grupos de la barra lateral; "Sin grupo" al final si hace falta. */
-  get sidebarGroups(): string[] {
+  /** Grupos de la biblioteca; "Sin grupo" al final si hace falta. */
+  get shelfGroups(): string[] {
     return this.instances.some((i) => !i.group) ? [...this.groupNames, NO_GROUP] : this.groupNames;
   }
 
@@ -62,7 +62,7 @@ class Library {
     );
   }
 
-  /** Actividad en curso (preparando o jugando) para la barra de estado. */
+  /** Actividad en curso (preparando o jugando) para la barra de título. */
   get activity(): { id: string; name: string; label: string; pct: number | null } | null {
     const id = Object.keys(this.progress)[0] ?? Object.keys(this.running).find((k) => this.running[k]);
     const inst = this.instances.find((i) => i.id === id);

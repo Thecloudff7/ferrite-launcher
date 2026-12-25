@@ -1,5 +1,5 @@
 <script lang="ts">
-  import "@fontsource-variable/inter";
+  import "@fontsource-variable/archivo/wdth.css";
   import "../app.css";
   let { children } = $props();
 

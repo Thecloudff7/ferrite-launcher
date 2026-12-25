@@ -58,7 +58,7 @@
 
 <div class="stats-page">
   <div class="top">
-    <h2>Estadísticas de juego</h2>
+    <h1>Estadísticas</h1>
     <span class="grow"></span>
     {#if view?.email}
       <span class="who"><Icon name="cloud" size={14} />{view.email}</span>
@@ -76,21 +76,21 @@
   {#if view && !items.length}
     <p class="empty">Todavía no has jugado nada. El tiempo se cuenta desde que arranca Minecraft hasta que lo cierras.</p>
   {:else if view}
-    <div class="tiles">
-      <section class="panel tile"><span class="tiny">Tiempo jugado</span><strong>{duration(total)}</strong></section>
-      <section class="panel tile"><span class="tiny">Lanzamientos</span><strong>{launches.toLocaleString("es-ES")}</strong></section>
-      <section class="panel tile"><span class="tiny">Instancias jugadas</span><strong>{items.length}</strong></section>
-      <section class="panel tile"><span class="tiny">Sesión más larga</span><strong>{longest ? duration(longest) : "—"}</strong></section>
-    </div>
+    <dl class="totals">
+      <div class="big"><dt>Tiempo jugado</dt><dd>{duration(total)}</dd></div>
+      <div><dt>Lanzamientos</dt><dd>{launches.toLocaleString("es-ES")}</dd></div>
+      <div><dt>Instancias jugadas</dt><dd>{items.length}</dd></div>
+      <div><dt>Sesión más larga</dt><dd>{longest ? duration(longest) : "—"}</dd></div>
+    </dl>
 
-    <section class="panel list" aria-label="Tiempo por instancia">
+    <section class="list" aria-label="Tiempo por instancia">
       <ul>
         {#each items as i (i.key)}
           {@const inst = local(i)}
           {@const pct = most ? Math.max(2, Math.round((i.total_secs / most) * 100)) : 0}
           <li>
             <button class="row" aria-expanded={open === i.key} onclick={() => (open = open === i.key ? null : i.key)}>
-              {#if inst}<InstanceIcon id={inst.id} size={34} radius={5} />{:else}<DefaultIcon seed={i.key} size={34} radius={5} />{/if}
+              {#if inst}<InstanceIcon id={inst.id} size={48} radius={6} />{:else}<DefaultIcon seed={i.key} size={48} radius={6} />{/if}
               <span class="info">
                 <strong>{inst?.name ?? i.name ?? i.key}</strong>
                 <small class="tiny">
@@ -138,9 +138,8 @@
 </div>
 
 <style>
-  .stats-page { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; overflow-y: auto; }
+  .stats-page { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; min-width: 0; overflow-y: auto; }
   .top { display: flex; align-items: center; gap: 8px; }
-  .top h2 { font-size: 15px; letter-spacing: -0.2px; margin: 0; }
   .grow { flex: 1; min-width: 0; }
   .who { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -148,28 +147,26 @@
   .message.warn { color: var(--warn); }
   .message :global(svg) { margin-top: 1px; flex: none; }
 
-  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  .tile { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; }
-  .tile strong { font-size: 19px; font-weight: 600; letter-spacing: -0.3px; }
+  .totals { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 48px; margin: 6px 0 14px; }
+  .totals div { display: flex; flex-direction: column; gap: 3px; }
+  .totals dt { color: var(--muted); }
+  .totals dd { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 700; font-stretch: 112%; font-variant-numeric: tabular-nums; }
+  .totals .big dd { font-size: 46px; line-height: 1; font-weight: 780; font-stretch: 122%; letter-spacing: -0.8px; color: var(--accent); }
 
-  .list { padding: 6px; }
+  .list { margin: 0 -12px; }
   .list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-  .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); text-align: left; font-weight: 400; }
-  .row:hover { background: var(--control); }
+  .row { display: flex; align-items: center; gap: 16px; width: 100%; padding: 12px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); text-align: left; font-weight: 400; }
+  .row:hover:not(:disabled) { background: var(--surface); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .info strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info strong { font-size: 14px; font-weight: 640; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar { display: block; height: 4px; background: var(--control); border-radius: 2px; overflow: hidden; margin-top: 2px; }
+  .bar { display: block; height: 8px; background: transparent; border-radius: 0; margin-top: 3px; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
-  .time { font-size: 13px; font-weight: 600; white-space: nowrap; min-width: 64px; text-align: right; }
+  .time { font-size: 15px; font-weight: 680; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 92px; text-align: right; }
 
-  .sessions { display: flex; flex-direction: column; gap: 6px; margin: 2px 10px 8px 56px; padding: 10px 12px; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); }
+  .sessions { display: flex; flex-direction: column; gap: 6px; margin: 2px 12px 10px 76px; padding: 12px 14px; background: var(--side); border-radius: var(--radius); }
   .sessions ul { gap: 0; }
   .sessions li { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; }
   .sessions p { margin: 0; }
   .foot { margin: 0; }
-
-  @media (max-width: 900px) {
-    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
 </style>

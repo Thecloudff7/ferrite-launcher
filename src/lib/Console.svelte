@@ -6,8 +6,6 @@
   import { gb, instLoader } from "$lib/format";
   import { lib } from "$lib/library.svelte";
 
-  let { onback }: { onback: () => void } = $props();
-
   type Level = "info" | "warn" | "error" | "launcher";
   type Filter = "all" | "info" | "warn" | "error";
 
@@ -68,7 +66,7 @@
 
 <div class="console-page">
   <div class="top">
-    <h1>Registro de ejecución</h1>
+    <h1>Consola</h1>
     <span class="grow"></span>
     {#if withLogs.length > 1}
       <label class="pick">
@@ -83,7 +81,7 @@
 
   {#if inst}
     <section class="panel head" aria-label="Estado">
-      <InstanceIcon id={inst.id} size={40} radius={5} />
+      <InstanceIcon id={inst.id} size={48} radius={6} />
       <div class="meta">
         <h2>{inst.name}</h2>
         <span class="secondary">Minecraft {inst.version} · {instLoader(inst).full} · {gb(inst.settings.max_memory_mb)}</span>
@@ -136,20 +134,18 @@
       {/each}
     </div>
   </section>
-
-  <div><button onclick={onback}><Icon name="grid" />Volver a la biblioteca</button></div>
 </div>
 
 <style>
-  .console-page { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; }
+  .console-page { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; min-width: 0; }
   .top { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; }
   .pick select { min-width: 200px; }
 
   .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
+  .meta h2 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
   .state.prep { color: var(--accent); border-color: var(--focus); background: var(--selected); }
   .state.play { color: var(--ok); }
 
@@ -163,8 +159,8 @@
   .steps li.now { color: var(--accent); font-weight: 600; }
   .n { font-variant-numeric: tabular-nums; }
 
-  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  .logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border-radius: var(--radius-lg); overflow: hidden; }
+  .logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface); }
   .chips { display: flex; gap: 3px; }
   .chips button { min-height: 28px; padding: 4px 9px; background: transparent; border-color: transparent; color: var(--muted); font-weight: 500; }
   .chips button.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
@@ -173,10 +169,10 @@
   .follow { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
   .logbar > button { min-height: 28px; padding: 4px 9px; }
 
-  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: #cdd5c9; }
+  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: var(--text); }
   .l { padding: 0 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .l:hover { background: #ffffff06; }
-  .pre { color: #7d8285; }
+  .pre { color: var(--faint); }
   .l.warn .msg { color: var(--warn); }
   .l.error .msg { color: var(--danger); }
   .l.launcher .msg { color: var(--accent); }

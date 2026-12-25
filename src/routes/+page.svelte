@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { getVersion } from "@tauri-apps/api/app";
   import { ask } from "@tauri-apps/plugin-dialog";
   import Accounts from "$lib/Accounts.svelte";
   import Instances from "$lib/Instances.svelte";
-    import Console from "$lib/Console.svelte";
+  import Console from "$lib/Console.svelte";
   import Settings from "$lib/Settings.svelte";
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
@@ -18,27 +17,24 @@
   import Avatar from "$lib/Avatar.svelte";
   import WindowControls from "$lib/WindowControls.svelte";
   import { api, type AccountsView, type Instance } from "$lib/api";
-  import { lib, ALL, FAVORITES } from "$lib/library.svelte";
-  import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
+  import { lib } from "$lib/library.svelte";
+  import { applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
   type Page = "library" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
   let page = $state<Page>("library");
   let accounts = $state<AccountsView>({ accounts: [], microsoft_available: false });
   let accountMenuOpen = $state(false);
   let accountError = $state("");
-  let version = $state("");
   let creating = $state(false);
   let editing = $state<Instance | null>(null);
   let editSection = $state("version");
   let theme = $state<ThemeId>(savedTheme());
-  let paletteOpen = $state(false);
   let searchBox = $state<HTMLInputElement>();
 
   const active = $derived(accounts.accounts.find((a) => a.active));
   // Microsoft primero; las offline también se pueden elegir, pero van después.
   const switchable = $derived([...accounts.accounts].sort((a, b) => Number(b.kind === "microsoft") - Number(a.kind === "microsoft")));
   const current = $derived(lib.selected);
-  const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
   const act = $derived(lib.activity);
   // macOS conserva los semáforos nativos sobre la barra; Windows y Linux usan los botones propios.
   const isMac = /Mac/i.test(navigator.userAgent);
@@ -53,7 +49,6 @@
   $effect(() => applyTheme(theme));
 
   onMount(() => {
-    getVersion().then((v) => (version = v)).catch(() => {});
     const stopWatch = startUpdateWatch({ check: () => updater.check(true) });
     offerMenuEntry();
     lib.refresh();
@@ -83,10 +78,17 @@
     if (lib.launches) page = "console";
   });
 
-  function goGroup(g: string) {
-    lib.group = g;
-    page = "library";
-  }
+  // Los avisos («Instancia creada», «Juego cerrado»…) salen un momento abajo y se van solos
+  let toast = $state("");
+  $effect(() => {
+    if (lib.status === "Preparado") return;
+    toast = lib.status;
+    const timer = setTimeout(() => {
+      toast = "";
+      lib.status = "Preparado";
+    }, 3500);
+    return () => clearTimeout(timer);
+  });
 
   async function switchAccount(uuid: string) {
     accountMenuOpen = false;
@@ -110,50 +112,33 @@
       e.preventDefault();
       page = "library";
       searchBox?.focus();
-    } else if (e.key === "Escape" && (paletteOpen || accountMenuOpen)) {
-      paletteOpen = false;
+    } else if (e.key === "Escape" && accountMenuOpen) {
       accountMenuOpen = false;
     }
   }
 </script>
 
-<svelte:window onkeydown={onkey} onclick={() => { paletteOpen = false; accountMenuOpen = false; }} />
+<svelte:window onkeydown={onkey} onclick={() => (accountMenuOpen = false)} />
 
 <div class="app">
   <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
   <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
     <div class="brand"><img class="brand-logo" src="/brand/ferrite-logo.png" alt="Ferrite Launcher" draggable="false" /></div>
-    <span class="sep"></span>
     <nav class="mainnav" aria-label="Navegación principal">
       {#each NAV as [id, label] (id)}
         <button class:on={page === id} aria-current={page === id ? "page" : undefined} onclick={() => (page = id)}>
           {label}
-          {#if id === "console" && act}<span class="pulse" title={act.label}></span>{/if}
+          {#if id === "console" && act}<span class="live" title={`${act.name}: ${act.label}`}>{#if act.pct !== null}{act.pct}%{/if}</span>{/if}
         </button>
       {/each}
     </nav>
     <span class="grow"></span>
-    <div class="color-control">
-      <button
-        class="ghost"
-        aria-expanded={paletteOpen}
-        aria-haspopup="menu"
-        aria-label="Cambiar color de acento"
-        onclick={(e) => { e.stopPropagation(); accountMenuOpen = false; paletteOpen = !paletteOpen; }}
-      >
-        <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
-      </button>
-      {#if paletteOpen}
-        <div class="palette-menu" role="menu" aria-label="Color de acento" data-tauri-drag-region="false">
-          {#each THEMES as t (t.id)}
-            <button role="menuitemradio" aria-checked={t.id === theme} class:on={t.id === theme} onclick={() => { theme = t.id; paletteOpen = false; }}>
-              <span class="swatch" style:background={t.color}></span>{t.name}<span class="grow"></span>{#if t.id === theme}<Icon name="check" size={14} />{/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-    <span class="sep"></span>
+    <label class="search">
+      <Icon name="search" size={15} />
+      <span class="sr-only">Buscar instancias</span>
+      <input bind:this={searchBox} bind:value={lib.query} oninput={() => (page = "library")} placeholder="Buscar instancias" />
+      <kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
+    </label>
     <div class="account-control">
       <button
         class="ghost profile"
@@ -163,7 +148,6 @@
         title={accountError || undefined}
         onclick={(e) => {
           e.stopPropagation();
-          paletteOpen = false;
           if (active) accountMenuOpen = !accountMenuOpen;
           else page = "accounts";
         }}
@@ -203,72 +187,30 @@
     {#if !isMac}<WindowControls />{/if}
   </header>
 
-  <!-- En Ajustes no hay instancia sobre la que actuar: la barra de acciones sobra -->
-  <div class="toolbar" hidden={page === "settings" || page === "stats"}>
-    <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
-    <button class:on={page === "backups"} onclick={() => (page = "backups")} disabled={!current}><Icon name="cloud" />Copias</button>
-    <span class="grow"></span>
-    <label class="search">
-      <Icon name="search" />
-      <span class="sr-only">Buscar instancias</span>
-      <input bind:this={searchBox} bind:value={lib.query} oninput={() => (page = "library")} placeholder="Buscar instancias" />
-      <kbd>Ctrl K</kbd>
-    </label>
-  </div>
-
-  <div class="shell">
-
-    <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
-    <div class="content">
-    {#if page === "library"}
-      <nav class="chips" aria-label="Grupos">
-        {@render groupButton(ALL, "Todas", "grid")}
-        {@render groupButton(FAVORITES, "Favoritas", "star")}
-        {#if lib.sidebarGroups.length}<span class="chips-sep"></span>{/if}
-        {#each lib.sidebarGroups as g (g)}
-          {@render groupButton(g, g, "folder")}
-        {/each}
-      </nav>
-    {/if}
-    <main>
-      <div class="page" hidden={page !== "library"}>
-        <Instances
-          hasAccount={!!active}
-          onedit={(i, section = "version") => { editSection = section; editing = i; }}
-          onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
-          oncreate={() => (creating = true)}
-          onaccounts={() => (page = "accounts")}
-        />
-      </div>
-      <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
-      <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
-      <div class="page" hidden={page !== "stats"}><Stats visible={page === "stats"} /></div>
-      <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
-      <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
-      <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>
-    </main>
+  <main>
+    <div class="page" hidden={page !== "library"}>
+      <Instances
+        hasAccount={!!active}
+        onedit={(i, section = "version") => { editSection = section; editing = i; }}
+        onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
+        onbackups={(i) => { lib.selectedId = i.id; page = "backups"; }}
+        onconsole={(i) => { lib.consoleId = i.id; page = "console"; }}
+        oncreate={() => (creating = true)}
+        onaccounts={() => (page = "accounts")}
+      />
     </div>
-  </div>
+    <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
+    <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
+    <div class="page" hidden={page !== "stats"}><Stats visible={page === "stats"} /></div>
+    <div class="page" hidden={page !== "console"}><Console /></div>
+    <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
+    <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>
+  </main>
 
   <UpdateBanner />
 
-  <footer class="statusbar">
-    <span class="status">
-      {#if act}
-        <Icon name="spinner" size={13} /><span aria-live="polite">{act.name}: {act.label}{act.pct !== null ? ` · ${act.pct}%` : ""}</span>
-      {:else}
-        <Icon name="check-circle" size={13} /><span aria-live="polite">{lib.status}</span>
-      {/if}
-    </span>
-    <span>{lib.instances.length} {lib.instances.length === 1 ? "instancia" : "instancias"}{version ? ` · v${version}` : ""}</span>
-  </footer>
+  <div class="toast" class:show={!!toast} role="status">{toast}</div>
 </div>
-
-{#snippet groupButton(id: string, label: string, icon: "grid" | "star" | "folder")}
-  <button class="chip" class:on={page === "library" && lib.group === id} onclick={() => goGroup(id)}>
-    <Icon name={icon} /><span class="label">{label}</span><span class="count">{lib.count(id)}</span>
-  </button>
-{/snippet}
 
 {#if creating}
   <NewInstance groupNames={lib.groupNames} oncreated={(l) => { lib.adopt(l); lib.status = "Instancia creada"; page = "library"; }} onclose={() => (creating = false)} />
@@ -292,92 +234,68 @@
   .grow { flex: 1; min-width: 0; }
 
   .titlebar {
-    display: flex; align-items: center; gap: 10px; height: 48px; flex: none; padding: 0 16px;
-    background: var(--side); border-bottom: 1px solid var(--line);
-    padding-right: 0; user-select: none; -webkit-user-select: none;
+    display: flex; align-items: center; gap: 12px; height: 54px; flex: none; padding-left: 20px;
+    background: var(--side); user-select: none; -webkit-user-select: none;
   }
   .titlebar.mac { padding-left: 84px; padding-right: 16px; }
-  .brand-logo { height: 24px; width: auto; display: block; }
-  .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: -0.55px; white-space: nowrap; }
-  .mainnav { display: flex; align-items: center; gap: 4px; }
-  .mainnav button { position: relative; min-height: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; }
-  .mainnav button:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .mainnav button.on { background: var(--control); color: var(--text); font-weight: 550; }
-  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .brand { flex: none; margin-right: 10px; }
+  .brand-logo { height: 27px; width: auto; display: block; }
 
-  .color-control { position: relative; }
-  .palette-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); flex: none; }
-  .palette-menu {
-    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 170px; padding: 5px;
-    display: flex; flex-direction: column; gap: 2px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+  .mainnav { display: flex; align-items: stretch; align-self: stretch; gap: 2px; }
+  .mainnav button {
+    position: relative; min-height: 0; padding: 0 12px; border: 0; border-radius: 0; background: transparent;
+    color: var(--muted); font-size: 13px; font-weight: 560;
   }
-  .palette-menu button { justify-content: flex-start; gap: 8px; padding: 9px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; }
-  .palette-menu button:hover:not(:disabled), .palette-menu button.on { background: var(--selected); }
-  .swatch { width: 13px; height: 13px; border-radius: 3px; flex: none; }
-  .profile { gap: 7px; padding: 4px 8px; font-size: 11px; font-weight: 400; }
-  .profile.on { background: var(--control); color: var(--text); }
-  .profile :global(.tile), .avatar { border-radius: 4px; }
+  .mainnav button:hover:not(:disabled) { background: transparent; color: var(--text); }
+  .mainnav button:focus-visible { outline-offset: -4px; }
+  .mainnav button.on { color: var(--text); font-weight: 660; }
+  /* Tres bloques bajo la página actual */
+  .mainnav button.on::after {
+    content: ""; position: absolute; left: 12px; bottom: 0; width: 22px; height: 4px;
+    background: linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 8px, var(--accent) 8px 14px, transparent 14px 16px, var(--accent) 16px);
+  }
+  .live { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .live::before { content: ""; width: 7px; height: 7px; background: currentColor; }
+
+  .titlebar .search { width: 250px; flex: 0 1 250px; background: var(--bg); border-color: transparent; }
+  .titlebar .search:focus-within { border-color: var(--focus); }
+  kbd { flex: none; font: inherit; font-size: 10.5px; color: var(--faint); }
+
+  .profile { gap: 8px; padding: 4px 9px; font-size: 12.5px; color: var(--text); }
+  .profile.on { background: var(--control); }
+  .profile-label { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
   .account-control { position: relative; }
   .account-menu {
-    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 230px; padding: 5px;
+    position: absolute; right: 0; top: 42px; z-index: 20; min-width: 236px; padding: 6px;
     display: flex; flex-direction: column; gap: 2px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+    background: var(--control); border-radius: var(--radius); box-shadow: var(--shadow);
   }
-  .account-menu button { justify-content: flex-start; gap: 9px; padding: 7px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; text-align: left; }
-  .account-menu button:hover:not(:disabled), .account-menu button.on { background: var(--selected); }
-  .account-menu button :global(svg) { flex: none; }
+  .account-menu button { justify-content: flex-start; gap: 10px; padding: 8px; border: 0; border-radius: var(--radius-sm); background: transparent; font-weight: 500; text-align: left; }
+  .account-menu button:hover:not(:disabled) { background: var(--control-hover); }
   .account-menu button.on > :global(svg) { color: var(--accent); }
-  .menu-label { padding: 6px 8px 4px; color: var(--muted); font-size: 11px; font-weight: 550; }
-  .menu-sep { height: 1px; margin: 4px 2px; background: var(--line); }
+  .menu-label { padding: 6px 8px 4px; color: var(--muted); font-size: 11.5px; font-weight: 560; }
+  .menu-sep { height: 1px; margin: 4px 8px; background: var(--control-hover); }
   .acc-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-  .acc-kind { font-size: 10px; color: var(--muted); }
+  .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .acc-kind { font-size: 11px; color: var(--muted); }
   .acc-kind.ms { color: var(--ok); }
-  .add-icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; background: var(--control); color: var(--muted); flex: none; }
-  .avatar { width: 24px; height: 24px; display: grid; place-items: center; background: var(--control); border: 1px solid var(--line); }
+  .add-icon { width: 22px; height: 22px; display: grid; place-items: center; color: var(--muted); flex: none; }
+  .avatar { width: 24px; height: 24px; display: grid; place-items: center; background: var(--control); border-radius: var(--radius-sm); }
 
-  .toolbar {
-    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: none; padding: 10px 15px;
-    background: var(--bg); border-bottom: 1px solid var(--line);
-  }
-  .toolbar[hidden] { display: none; }
-  .toolbar .search { flex: 1; max-width: 260px; }
-  .toolbar button.on { background: var(--selected); border-color: var(--focus); }
-  kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
-
-  .shell { flex: 1; min-height: 0; display: flex; }
-  .content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  .content main { flex: 1; min-height: 0; }
-  .chips {
-    display: flex; align-items: center; gap: 6px; padding: 9px 14px; overflow-x: auto; flex: none;
-    background: var(--side); border-bottom: 1px solid var(--line);
-  }
-  .chips-sep { width: 1px; align-self: stretch; margin: 3px 4px; background: var(--line); flex: none; }
-  .chip {
-    flex: none; display: inline-flex; align-items: center; gap: 7px; width: auto; min-height: 0; padding: 5px 11px;
-    border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-weight: 400;
-  }
-  .chip:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .chip.on, .chip.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); color: var(--text); font-weight: 550; }
-  .chip.on :global(svg) { color: var(--accent); }
-  .chip .label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip .count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-
-  main { min-width: 0; min-height: 0; overflow: hidden; }
+  main { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
   .page { height: 100%; overflow: hidden; }
   .page[hidden] { display: none; }
 
-  .statusbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-height: 30px; padding: 6px 13px;
-    background: var(--side); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px;
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; z-index: 60; max-width: min(520px, 80vw); padding: 10px 16px; overflow-wrap: anywhere;
+    background: var(--text); color: var(--bg); border-radius: var(--radius); box-shadow: var(--shadow); font-weight: 600;
+    opacity: 0; transform: translate(-50%, 10px); pointer-events: none; transition: opacity 0.18s, transform 0.18s;
   }
-  .status { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .status :global(svg) { color: var(--accent); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-  @media (max-width: 850px) {
-    .shell { grid-template-columns: 145px minmax(0, 1fr); }
-      .toolbar .search { max-width: 200px; }
-    .color-label { display: none; }
+  @media (max-width: 1080px) {
+    .mainnav button { padding: 0 9px; }
+    .mainnav button.on::after { left: 9px; }
+    kbd { display: none; }
   }
 </style>

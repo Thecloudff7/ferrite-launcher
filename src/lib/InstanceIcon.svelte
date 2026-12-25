@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { instancesApi } from "$lib/api";
+  import { oreIcon } from "$lib/ore";
 
   // Se pide una sola vez por instancia; `iconChanged` lo renueva al editarlo.
   const cache = new Map<string, Promise<string | null>>();
@@ -17,6 +18,11 @@
       cache.set(id, p);
     }
     return p;
+  }
+  /** Imagen de la instancia: su logo o, si no tiene, el bloque por defecto. Reactiva a `iconChanged`. */
+  export function instanceArt(id: string): Promise<{ src: string; pixel: boolean }> {
+    void rev[id];
+    return load(id).then((url) => (url ? { src: url, pixel: false } : { src: oreIcon(id), pixel: true }));
   }
 </script>
 
@@ -44,5 +50,5 @@
 {/if}
 
 <style>
-  img { flex: none; object-fit: cover; background: var(--control); box-shadow: inset 0 0 0 1px #ffffff12; }
+  img { flex: none; object-fit: cover; background: var(--control); }
 </style>

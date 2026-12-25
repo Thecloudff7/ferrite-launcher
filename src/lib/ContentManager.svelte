@@ -248,7 +248,7 @@
     <p class="empty">Crea una instancia para gestionar sus mods.</p>
   {:else}
     <section class="panel head" aria-label="Instancia">
-      <InstanceIcon id={instance.id} size={40} radius={5} />
+      <InstanceIcon id={instance.id} size={48} radius={6} />
       <div class="meta">
         <h2>{instance.name}</h2>
         <span class="secondary">
@@ -376,14 +376,14 @@
 </div>
 
 <style>
-  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; }
+  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; min-width: 0; }
   .top { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; min-width: 0; }
 
   .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
+  .meta h2 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
   .state.play { color: var(--ok); }
 
   .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -6px; }
@@ -400,10 +400,8 @@
   .message.warn { color: var(--warn); }
   .message :global(svg) { margin-top: 1px; }
 
-  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--side); border-radius: var(--radius-lg); overflow: hidden; }
   .tablebar, .tablefoot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface); }
-  .tablebar { border-bottom: 1px solid var(--line); }
-  .tablefoot { border-top: 1px solid var(--line); }
   .tablebar .search { width: 210px; background: var(--bg); }
   .tablebar .search input { min-height: 27px; }
   .tablebar > button, .tablefoot button { min-height: 28px; padding: 4px 9px; }
@@ -437,7 +435,7 @@
   .switch[aria-checked="true"]:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
   .switch[aria-checked="true"] span { background: var(--accent-ink); transform: translateX(13px); }
 
-  .ic { width: 30px; height: 30px; border-radius: 4px; }
+  .ic { width: 30px; height: 30px; border-radius: var(--radius-sm); }
   .ic img { image-rendering: pixelated; }
   .what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .what strong { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

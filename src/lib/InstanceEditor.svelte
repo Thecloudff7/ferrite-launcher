@@ -309,7 +309,7 @@
                 {/each}
               </ul>
             {/if}
-            <p class="tiny">Para copias de seguridad en la nube, usa «Copias» en la barra de herramientas.</p>
+            <p class="tiny">Para copias de seguridad en la nube, usa «Copias» en la portada de la instancia.</p>
           {:else if current === "screenshots"}
             <div class="bar-row">
               <h3>Capturas</h3>
@@ -377,22 +377,22 @@
 <style>
   .editor { width: min(860px, 100%); height: min(600px, calc(100vh - 40px)); overflow: hidden; }
   .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 188px minmax(0, 1fr); }
-  .nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); }
+  .nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow-y: auto; background: var(--side); }
   .nav button {
-    justify-content: flex-start; gap: 9px; min-height: 0; padding: 9px 8px; border: 0; border-radius: 4px;
+    justify-content: flex-start; gap: 9px; min-height: 0; padding: 9px 8px; border: 0; border-radius: var(--radius-sm);
     background: transparent; color: var(--muted); font-weight: 400; text-align: left;
   }
   .nav button:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .nav button.on, .nav button.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 550; }
+  .nav button.on, .nav button.on:hover:not(:disabled) { background: var(--selected); color: var(--text); font-weight: 550; }
   .nav button.on :global(svg) { color: var(--accent); }
   .panel-body { min-width: 0; min-height: 0; overflow-y: auto; padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
 
   .identity { display: flex; align-items: flex-start; gap: 17px; }
   .iconwrap { position: relative; flex: none; }
-  .pick { position: relative; display: grid; place-items: center; width: 78px; height: 78px; min-height: 0; padding: 0; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
+  .pick { position: relative; display: grid; place-items: center; width: 78px; height: 78px; min-height: 0; padding: 0; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); }
   .pick:hover { border-color: var(--accent); }
   .pen { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
-  .menu { position: absolute; z-index: 5; top: 84px; left: 0; display: flex; flex-direction: column; min-width: 200px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px #0006; }
+  .menu { position: absolute; z-index: 5; top: 84px; left: 0; display: flex; flex-direction: column; min-width: 200px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
   .menu button { justify-content: flex-start; gap: 9px; min-height: 0; padding: 8px 9px; border: 0; background: transparent; font-weight: 400; text-align: left; white-space: nowrap; }
   .menu button:hover { background: var(--control); }
   .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }

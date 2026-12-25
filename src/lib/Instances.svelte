@@ -1,6 +1,8 @@
 <script lang="ts">
   import InstanceIcon from "$lib/InstanceIcon.svelte";
+  import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
+  import BlockArt from "$lib/BlockArt.svelte";
   import { percent, STAGES } from "$lib/stages";
   import { ago, gb, instLoader } from "$lib/format";
   import { instancesApi as api, type Instance } from "$lib/api";
@@ -11,12 +13,16 @@
     hasAccount,
     onedit,
     onmods,
+    onbackups,
+    onconsole,
     oncreate,
     onaccounts,
   }: {
     hasAccount: boolean;
     onedit: (inst: Instance, section?: string) => void;
     onmods: (inst: Instance) => void;
+    onbackups: (inst: Instance) => void;
+    onconsole: (inst: Instance) => void;
     oncreate: () => void;
     onaccounts: () => void;
   } = $props();
@@ -27,13 +33,13 @@
   let renaming = $state(false);
   let renameTo = $state("");
 
-  const title = $derived(lib.group === ALL ? "Mi biblioteca" : lib.group === FAVORITES ? "Favoritas" : lib.group);
+  const title = $derived(lib.group === ALL ? "Todas" : lib.group === FAVORITES ? "Favoritas" : lib.group);
   const isRealGroup = $derived(lib.group !== ALL && lib.group !== FAVORITES && lib.group !== NO_GROUP);
 
   const sections = $derived.by(() => {
     const list = lib.visible;
     if (lib.group !== ALL) return [[title, list] as const];
-    return lib.sidebarGroups
+    return lib.shelfGroups
       .map((g) => [g, list.filter((i) => (i.group ?? NO_GROUP) === g)] as const)
       .filter(([, items]) => items.length);
   });
@@ -93,6 +99,7 @@
         : { label: "Lanzar", icon: "play", disabled: !hasAccount || running, onclick: () => lib.play(inst) },
       { label: "Editar…", icon: "edit", onclick: () => onedit(inst) },
       { label: "Mods", icon: "box", onclick: () => onmods(inst) },
+      { label: "Copias", icon: "cloud", onclick: () => onbackups(inst) },
       "sep",
       { label: inst.favorite ? "Quitar de favoritas" : "Añadir a favoritas", icon: "star", onclick: () => lib.toggleFavorite(inst) },
       {
@@ -115,10 +122,13 @@
     ];
   });
 
-  const LOADER_DOT: Record<string, string> = {
-    fabric: "#d9c7a0", quilt: "#b38bd9", forge: "#6f9bd6", neoforge: "#e8944a", vanilla: "#8fd19e",
-  };
-  const dot = (cls: string) => LOADER_DOT[cls] ?? "var(--muted)";
+  const playable = (inst: Instance) => hasAccount && !lib.running[inst.id] && !lib.progress[inst.id];
+  /** "Jugada hace 14 h", "Jugada el 3 oct 2026". */
+  function played(inst: Instance) {
+    if (!inst.last_played) return "Sin jugar todavía";
+    const when = ago(inst.last_played).toLowerCase();
+    return /^\d/.test(when) ? `Jugada el ${when}` : `Jugada ${when}`;
+  }
 
   const current = $derived(lib.selected);
   const p = $derived(current ? lib.progress[current.id] : undefined);
@@ -126,8 +136,52 @@
 </script>
 
 <div class="view">
-  <section class="library" aria-label="Biblioteca">
-    <div class="library-top">
+  <h1 class="sr-only">Biblioteca</h1>
+
+  {#if current}
+    <section class="hero" aria-label="Instancia seleccionada">
+      <BlockArt id={current.id} />
+      <div class="cover"><InstanceIcon id={current.id} size={128} radius={10} /></div>
+      <div class="hero-text">
+        <h2 title={current.name}>{current.name}</h2>
+        <p class="facts">
+          <span>Minecraft {current.version}</span>
+          <span>{instLoader(current).full}</span>
+          <span>{gb(current.settings.max_memory_mb)} de memoria</span>
+          <span>{played(current)}</span>
+        </p>
+        <div class="actions">
+          {#if !hasAccount}
+            <button class="primary play" onclick={onaccounts}><Icon name="user" size={18} />Añade una cuenta para jugar</button>
+          {:else if p}
+            <button class="play busy" onclick={() => onconsole(current)} title="Ver la consola">
+              <i class="fill" style:width={`${percent(p)}%`}></i>
+              <span>{STAGES[p.stage]}</span><b>{percent(p)}%</b>
+            </button>
+          {:else if isRunning}
+            <button class="play live" onclick={() => onconsole(current)}><i class="pulse"></i>En juego · ver consola</button>
+          {:else}
+            <button class="primary play" onclick={() => lib.play(current)}><Icon name="play" size={18} />Jugar</button>
+          {/if}
+          <button onclick={() => onmods(current)}><Icon name="box" />Mods</button>
+          <button onclick={() => onedit(current)}><Icon name="edit" />Editar</button>
+          <button onclick={() => onbackups(current)}><Icon name="cloud" />Copias</button>
+          <button class="icon" aria-label="Abrir carpeta" title="Abrir carpeta" onclick={() => lib.openFolder(current)}><Icon name="folder-open" /></button>
+          <button
+            class="icon"
+            class:fav-on={current.favorite}
+            aria-pressed={!!current.favorite}
+            aria-label={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
+            title={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
+            onclick={() => lib.toggleFavorite(current)}
+          ><Icon name="star" /></button>
+        </div>
+      </div>
+    </section>
+  {/if}
+
+  {#if lib.instances.length}
+    <div class="shelfbar">
       {#if renaming}
         <form class="rename" onsubmit={saveGroupName}>
           <!-- svelte-ignore a11y_autofocus -->
@@ -136,88 +190,92 @@
           <button type="button" onclick={() => (renaming = false)}>Cancelar</button>
         </form>
       {:else}
-        <h1>{title}</h1>
+        <nav class="groups" aria-label="Grupos">
+          {#each [ALL, FAVORITES, ...lib.shelfGroups] as g (g)}
+            <button class:on={lib.group === g} aria-current={lib.group === g ? "true" : undefined} onclick={() => (lib.group = g)}>
+              <span class="gname">{g === ALL ? "Todas" : g === FAVORITES ? "Favoritas" : g}</span><span class="count">{lib.count(g)}</span>
+            </button>
+          {/each}
+        </nav>
         {#if isRealGroup}
-          <button class="ghost icon" aria-label="Renombrar grupo" title="Renombrar grupo" onclick={() => { renaming = true; renameTo = lib.group; }}><Icon name="edit" /></button>
+          <button class="ghost icon" aria-label="Renombrar grupo" title="Renombrar grupo" onclick={() => { renaming = true; renameTo = lib.group; }}><Icon name="edit" size={15} /></button>
         {/if}
       {/if}
       <span class="grow"></span>
       <div class="viewtools" role="group" aria-label="Vista">
-        <button class="ghost icon" class:on={lib.layout === "grid"} aria-pressed={lib.layout === "grid"} aria-label="Cuadrícula" onclick={() => lib.setLayout("grid")}><Icon name="grid" /></button>
-        <button class="ghost icon" class:on={lib.layout === "list"} aria-pressed={lib.layout === "list"} aria-label="Lista" onclick={() => lib.setLayout("list")}><Icon name="list" /></button>
+        <button class="ghost icon" class:on={lib.layout === "grid"} aria-pressed={lib.layout === "grid"} aria-label="Cuadrícula" title="Cuadrícula" onclick={() => lib.setLayout("grid")}><Icon name="grid" /></button>
+        <button class="ghost icon" class:on={lib.layout === "list"} aria-pressed={lib.layout === "list"} aria-label="Lista" title="Lista" onclick={() => lib.setLayout("list")}><Icon name="list" /></button>
       </div>
+      <button onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
     </div>
+  {/if}
 
+  <section class="library" aria-label="Instancias">
     {#if lib.error}<p class="message error" role="alert"><Icon name="alert" />{lib.error}</p>{/if}
 
     {#if lib.instances.length === 0}
       <div class="empty">
-        <span class="empty-art"><Icon name="box" size={30} /></span>
+        <span class="empty-art">{#each ["hierro", "cobre", "oro"] as seed (seed)}<DefaultIcon {seed} size={64} radius={0} />{/each}</span>
         <h2>Tu biblioteca está vacía</h2>
         <p>Crea una instancia desde cero o importa un modpack de Modrinth, CurseForge o Prism.</p>
         <button class="primary" onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
       </div>
     {:else if lib.visible.length === 0}
       <div class="empty">
-        <span class="empty-art"><Icon name="search" size={28} /></span>
-        <h2>Nada que coincida</h2>
-        <p>Prueba con otro nombre o borra la búsqueda.</p>
+        {#if lib.query.trim()}
+          <h2>Nada que coincida con «{lib.query.trim()}»</h2>
+          <p>Prueba con otro nombre, versión o loader.</p>
+          <button onclick={() => (lib.query = "")}>Borrar la búsqueda</button>
+        {:else if lib.group !== FAVORITES}
+          <h2>Este grupo está vacío</h2>
+          <button onclick={() => (lib.group = ALL)}>Ver todas</button>
+        {:else}
+          <h2>Aún no tienes favoritas</h2>
+          <p>Marca la estrella de una instancia y aparecerá aquí.</p>
+        {/if}
       </div>
     {:else if lib.layout === "grid"}
-      {#each sections as [name, items] (name)}
-        <section class="collection">
-          <h2 class="collection-header">
-            <Icon name={name === NO_GROUP ? "ungroup" : "folder"} size={14} />
-            <b>{name}</b>
-            <span class="count">{items.length}</span>
-            <i class="rule"></i>
-          </h2>
-          <div class="tiles">
-            {#each items as inst (inst.id)}
-              {@const busy = lib.progress[inst.id]}
-              {@const ld = instLoader(inst)}
-              {@const isLive = !!lib.running[inst.id]}
-              <button
-                class="tile"
-                class:on={current?.id === inst.id}
-                aria-pressed={current?.id === inst.id}
-                title={inst.name}
-                onclick={() => (lib.selectedId = inst.id)}
-                oncontextmenu={(e) => openMenu(e, inst)}
-                ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
-              >
-                <span class="art" class:live-ring={isLive && !busy}>
-                  <InstanceIcon id={inst.id} size={64} radius={9} />
-                  {#if hasAccount && !isLive && !busy}
-                    <span
-                      class="quick"
-                      role="button"
-                      tabindex="-1"
-                      aria-label={`Jugar ${inst.name}`}
-                      title="Jugar"
-                      onclick={(e) => { e.stopPropagation(); lib.selectedId = inst.id; lib.play(inst); }}
-                      onkeydown={() => {}}
-                    ><Icon name="play" size={18} /></span>
+      <div class="shelves">
+        {#each sections as [name, items] (name)}
+          <section class="shelf" style:--n={items.length}>
+            {#if lib.group === ALL}<h3>{name}</h3>{/if}
+            <div class="tiles">
+              {#each items as inst (inst.id)}
+                {@const busy = lib.progress[inst.id]}
+                {@const isLive = !!lib.running[inst.id]}
+                <div class="tile" class:on={current?.id === inst.id}>
+                  <button
+                    class="pick"
+                    aria-pressed={current?.id === inst.id}
+                    title={inst.name}
+                    onclick={() => (lib.selectedId = inst.id)}
+                    oncontextmenu={(e) => openMenu(e, inst)}
+                    ondblclick={() => playable(inst) && lib.play(inst)}
+                  >
+                    <span class="art">
+                      <InstanceIcon id={inst.id} size={172} radius={0} />
+                      {#if busy}
+                        <span class="tag">{STAGES[busy.stage]}</span>
+                        <span class="load"><i style:width={`${percent(busy)}%`}></i></span>
+                      {:else if isLive}
+                        <span class="tag live"><i class="pulse"></i>En juego</span>
+                      {/if}
+                    </span>
+                    <span class="tile-name">
+                      {inst.name}{#if inst.favorite}<span class="fav" role="img" aria-label="Favorita"><Icon name="star" size={12} /></span>{/if}
+                    </span>
+                    <span class="meta">{inst.version} · {instLoader(inst).name}</span>
+                    <span class="meta when">{inst.last_played ? ago(inst.last_played) : "Sin jugar"}</span>
+                  </button>
+                  {#if playable(inst)}
+                    <button class="quick" tabindex="-1" aria-label={`Jugar ${inst.name}`} title="Jugar" onclick={() => lib.play(inst)}><Icon name="play" size={18} /></button>
                   {/if}
-                </span>
-                {#if inst.favorite}<span class="fav" aria-label="Favorita"><Icon name="star" size={13} /></span>{/if}
-                {#if isLive && !busy}<span class="live-badge"><i></i>En juego</span>{/if}
-                <span class="tile-name">{inst.name}</span>
-                {#if busy}
-                  <span class="bar mini"><div style:width={`${percent(busy)}%`}></div></span>
-                  <span class="meta">{STAGES[busy.stage]}</span>
-                {:else}
-                  <span class="chips">
-                    <span class="chip">{inst.version}</span>
-                    <span class="chip"><i class="dot" style:background={dot(ld.cls)}></i>{ld.name}</span>
-                  </span>
-                  <span class="meta">{inst.last_played ? ago(inst.last_played) : "Sin jugar"}</span>
-                {/if}
-              </button>
-            {/each}
-          </div>
-        </section>
-      {/each}
+                </div>
+              {/each}
+            </div>
+          </section>
+        {/each}
+      </div>
     {:else}
       <div class="list-table">
         <div class="list-header">
@@ -234,12 +292,12 @@
             aria-pressed={current?.id === inst.id}
             onclick={() => (lib.selectedId = inst.id)}
             oncontextmenu={(e) => openMenu(e, inst)}
-            ondblclick={() => hasAccount && !lib.running[inst.id] && lib.play(inst)}
+            ondblclick={() => playable(inst) && lib.play(inst)}
           >
             <span class="row-name">
-              <InstanceIcon id={inst.id} size={29} radius={3} />
-              <span>{inst.name}</span>
-              {#if inst.favorite}<span class="fav-inline"><Icon name="star" size={12} /></span>{/if}
+              <InstanceIcon id={inst.id} size={34} radius={5} />
+              <span class="rname">{inst.name}</span>
+              {#if inst.favorite}<span class="fav" role="img" aria-label="Favorita"><Icon name="star" size={12} /></span>{/if}
             </span>
             <span class="col">{inst.version}</span>
             <span class="col">{instLoader(inst).name}</span>
@@ -249,49 +307,6 @@
       </div>
     {/if}
   </section>
-
-  {#if current}
-    <div class="launchstrip">
-      <InstanceIcon id={current.id} size={52} radius={9} />
-      <div class="selected-info">
-        <h2>{current.name}</h2>
-        {#if p}
-          <span class="secondary">{STAGES[p.stage]} · {percent(p)}%</span>
-          <span class="bar"><div style:width={`${percent(p)}%`}></div></span>
-        {:else}
-          <span class="strip-meta">
-            <span class="chip">Minecraft {current.version}</span>
-            <span class="chip"><i class="dot" style:background={dot(instLoader(current).cls)}></i>{instLoader(current).full}</span>
-            <span class="chip">{gb(current.settings.max_memory_mb)}</span>
-            <span class="played" class:on={isRunning}>
-              {#if isRunning}<i class="pulse"></i>En juego{:else}<Icon name="clock" size={12} />{current.last_played ? `Jugada ${ago(current.last_played).toLowerCase()}` : "Sin jugar todavía"}{/if}
-            </span>
-          </span>
-        {/if}
-      </div>
-      {#if !hasAccount}
-        <button class="ghost" onclick={onaccounts}><Icon name="user" />Añadir cuenta</button>
-      {/if}
-      <button
-        class="icon"
-        class:active={current.favorite}
-        aria-pressed={!!current.favorite}
-        aria-label={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
-        title={current.favorite ? "Quitar de favoritas" : "Añadir a favoritas"}
-        onclick={() => lib.toggleFavorite(current)}
-      ><Icon name="star" /></button>
-      <button class="ghost" onclick={() => onmods(current)}><Icon name="box" />Mods</button>
-      <button class="ghost" onclick={() => onedit(current)}><Icon name="edit" />Editar</button>
-      <button
-        class="primary play"
-        onclick={() => lib.play(current)}
-        disabled={isRunning || !hasAccount}
-        title={hasAccount ? "" : "Añade una cuenta primero"}
-      >
-        {#if isRunning}<Icon name="spinner" />{p ? "Preparando…" : "En juego"}{:else}<Icon name="play" />Jugar{/if}
-      </button>
-    </div>
-  {/if}
 </div>
 
 {#if menu}
@@ -299,101 +314,127 @@
 {/if}
 
 <style>
-  .view { height: 100%; display: flex; flex-direction: column; min-width: 0; }
-  .library { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 19px 21px 16px; }
-  .library-top { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; }
+  .view { height: 100%; display: flex; flex-direction: column; min-width: 0; --gutter: 28px; }
   .grow { flex: 1; }
-  .viewtools { display: flex; gap: 4px; }
-  .viewtools .on { background: var(--control); border-color: var(--line); color: var(--text); }
+
+  /* Portada: la instancia elegida, con su icono deshecho en bloques de fondo */
+  .hero {
+    position: relative; flex: none; display: flex; align-items: flex-end; gap: 24px; min-width: 0;
+    height: clamp(208px, 33vh, 340px); padding: 26px var(--gutter); background: var(--side); overflow: hidden;
+  }
+  .cover { position: relative; flex: none; border-radius: 10px; box-shadow: 0 0 0 4px var(--side), 0 14px 30px 4px #0009; }
+  .hero-text { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .hero h2 {
+    max-width: min(100%, 24ch); padding-bottom: 2px; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+    font-size: clamp(26px, 2.7vw, 42px); line-height: 1.08; font-weight: 780; font-stretch: 122%; letter-spacing: -0.5px;
+    text-shadow: 0 0 14px var(--side), 0 0 4px var(--side);
+  }
+  .facts {
+    display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 7px 0 17px; color: var(--text); font-size: 13px; font-weight: 520;
+    text-shadow: 0 0 8px var(--side), 0 0 3px var(--side), 0 0 2px var(--side);
+  }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .actions button { min-height: 44px; padding: 8px 15px; font-size: 13px; }
+  .actions button.icon { min-width: 44px; padding: 8px; }
+  .actions .play { min-width: 172px; padding: 8px 24px; font-size: 16px; font-weight: 740; font-stretch: 112%; }
+  .fav-on { color: var(--accent); }
+  .fav-on :global(svg), .fav :global(svg) { fill: currentColor; }
+  .play.busy { position: relative; justify-content: space-between; gap: 18px; min-width: 270px; overflow: hidden; font-size: 14px; font-weight: 620; font-stretch: 100%; }
+  .play.busy .fill { position: absolute; inset: 0 auto 0 0; background: var(--selected); border-right: 3px solid var(--accent); transition: width 0.25s; }
+  .play.busy span, .play.busy b { position: relative; }
+  .play.busy b { font-variant-numeric: tabular-nums; color: var(--accent); }
+  .play.live { gap: 10px; color: var(--ok); font-size: 14px; font-stretch: 100%; }
+  .pulse { width: 8px; height: 8px; flex: none; background: var(--ok); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+
+  .shelfbar { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 16px var(--gutter) 8px; }
+  .groups { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .groups::-webkit-scrollbar { display: none; }
+  .groups button { flex: none; gap: 7px; padding: 6px 12px; background: transparent; color: var(--muted); font-size: 13px; }
+  .groups button:hover:not(:disabled) { background: var(--surface); color: var(--text); }
+  .groups button:focus-visible { outline-offset: -2px; }
+  .groups button.on, .groups button.on:hover:not(:disabled) { background: var(--control); color: var(--text); font-weight: 660; }
+  .gname { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .count { color: var(--faint); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .on .count { color: var(--muted); }
+  .viewtools { display: flex; gap: 2px; margin-right: 6px; }
+  .viewtools .on { color: var(--accent); }
   .rename { display: flex; gap: 7px; flex: 1; max-width: 460px; }
   .rename input { flex: 1; }
 
-  .collection { padding: 6px 0 14px; min-width: 0; }
-  .collection + .collection { margin-top: 4px; }
-  .collection-header { display: flex; align-items: center; gap: 8px; padding: 0 4px 12px; font-size: 13px; letter-spacing: 0; color: var(--muted); }
-  .collection-header b { color: var(--text); font-weight: 600; }
-  .collection-header .count {
-    min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--control); color: var(--muted);
-    font-size: 11px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums;
+  .library { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 10px var(--gutter) 32px; }
+
+  /* Los grupos pequeños comparten fila en vez de dejar media ventana vacía */
+  .shelves { --tile: clamp(128px, 9vw, 172px); --gap: 20px; display: flex; flex-wrap: wrap; gap: 28px 44px; }
+  .shelf { width: calc(var(--n) * (var(--tile) + var(--gap)) - var(--gap)); max-width: 100%; min-width: 0; }
+  .shelf h3 { margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 680; font-stretch: 112%; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, var(--tile)); gap: 24px var(--gap); }
+
+  .tile { position: relative; min-width: 0; }
+  .pick, .pick:hover:not(:disabled) { background: transparent; }
+  .pick {
+    flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0;
+    border-radius: 10px; text-align: left; white-space: normal; font-weight: 400;
   }
-  .collection-header .rule { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; align-items: stretch; }
-  .tile {
-    position: relative; flex-direction: column; justify-content: flex-start; gap: 7px; min-width: 0; min-height: 166px;
-    padding: 18px 10px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-    text-align: center; white-space: normal; font-weight: 400;
-    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+  .art {
+    position: relative; display: block; width: 100%; aspect-ratio: 1; margin-bottom: 9px; border-radius: 10px; overflow: hidden;
+    background: var(--surface); transition: box-shadow 0.12s;
   }
-  .tile:hover:not(:disabled) { background: var(--control); border-color: var(--faint); transform: translateY(-2px); box-shadow: 0 6px 16px #0006; }
-  .tile.on, .tile.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 6px 16px #0006; }
-  .art { position: relative; display: grid; border-radius: 11px; }
-  .art :global(img), .art :global(svg:not(.ico)) { box-shadow: 0 3px 10px #0007; }
-  .live-ring { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ok); }
-  .quick {
-    position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px; color: #fff;
-    background: #000a; opacity: 0; transition: opacity 0.12s ease; cursor: pointer;
-  }
-  .quick :global(svg) { fill: currentColor; padding: 8px; box-sizing: content-box; border-radius: 50%; background: var(--accent); color: var(--accent-ink); width: 18px; height: 18px; }
-  .tile:hover .quick, .tile:focus-visible .quick { opacity: 1; }
+  .art :global(img) { display: block; width: 100%; height: 100%; }
+  .tile:hover .art { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--control-hover); }
+  .tile.on .art { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
   .tile-name {
-    font-size: 13px; font-weight: 600; line-height: 1.25; max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+    max-width: 100%; overflow: hidden; overflow-wrap: anywhere; font-size: 13.5px; font-weight: 640; line-height: 1.25;
     display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
   }
-  .chips, .strip-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: var(--control);
-    border: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap;
+  .fav { display: inline-block; height: 12px; margin-left: 5px; color: var(--accent); line-height: 1; vertical-align: -1px; }
+  .row-name .fav { margin-left: -4px; }
+  .meta { color: var(--muted); font-size: 12px; line-height: 1.35; }
+  .meta.when { color: var(--faint); }
+  .tag {
+    position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 7px; padding: 7px 10px 9px;
+    background: #000000c9; color: #fff; font-size: 11.5px; font-weight: 600;
   }
-  .tile:hover .chip { background: var(--bg); }
-  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-  .meta { color: var(--faint); font-size: 11px; line-height: 1.2; margin-top: auto; }
-  .fav { position: absolute; right: 9px; top: 9px; color: var(--accent); display: grid; }
-  .fav :global(svg), .fav-inline :global(svg), .active :global(svg) { fill: currentColor; }
-  .fav-inline { color: var(--accent); display: grid; }
-  .live-badge {
-    position: absolute; left: 9px; top: 9px; display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px;
-    border-radius: 999px; background: #8fd19e22; color: var(--ok); font-size: 10px; font-weight: 600;
+  .tag.live { color: var(--ok); }
+  .load { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #000; }
+  .load i { display: block; height: 100%; background: var(--accent); transition: width 0.25s; }
+
+  .quick, .quick:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+  .quick {
+    position: absolute; right: 9px; top: calc(var(--tile) - 49px); width: 40px; min-height: 40px; padding: 0; border-radius: 8px;
+    opacity: 0; box-shadow: 0 4px 14px #0009; transition: opacity 0.12s;
   }
-  .live-badge i, .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: 0.35; } }
-  .bar.mini { width: 75%; height: 4px; margin-top: 4px; }
+  .tile:hover .quick, .tile:has(:focus-visible) .quick { opacity: 1; }
 
-  .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: auto; padding: 40px 16px; text-align: center; max-width: 380px; }
-  .empty h2 { font-size: 17px; }
-  .empty p { color: var(--muted); margin: 0 0 6px; }
-  .empty-art { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: var(--surface); border: 1px dashed var(--faint); color: var(--accent); margin-bottom: 6px; }
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: auto; padding: 32px 16px; max-width: 420px; }
+  .empty h2 { color: var(--text); }
+  .empty p { color: var(--muted); margin: 0 0 8px; }
+  .empty-art { display: flex; margin-bottom: 14px; }
 
-  .list-table { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; min-width: 0; }
+  .list-table { min-width: 0; }
   .list-header, .list-row {
-    display: grid; grid-template-columns: minmax(0, 2fr) minmax(75px, 0.8fr) minmax(80px, 0.9fr) minmax(70px, 0.8fr);
-    align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 9px 12px; text-align: left; font-size: 12px;
+    display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(75px, 0.7fr) minmax(80px, 0.8fr) minmax(70px, 1fr);
+    align-items: center; gap: 14px; width: 100%; min-width: 0; padding: 7px 12px; text-align: left;
   }
-  .list-header { background: var(--surface); border-bottom: 1px solid var(--line); }
   .list-header button {
     justify-content: flex-start; gap: 5px; min-height: 0; padding: 0; border: 0; background: transparent;
-    color: var(--muted); font-size: 11px; font-weight: 500;
+    color: var(--muted); font-size: 12px; font-weight: 560;
   }
   .list-header button:hover:not(:disabled) { background: transparent; color: var(--text); }
-  .list-row { min-height: 43px; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; }
-  .list-row:last-child { border-bottom: 0; }
+  .list-row { min-height: 50px; background: transparent; border: 0; border-radius: var(--radius); font-size: 13px; font-weight: 400; }
   .list-row:hover:not(:disabled) { background: var(--surface); }
-  .list-row.on, .list-row.on:hover:not(:disabled) { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
-  .row-name { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 500; }
-  .row-name > span:not(.fav-inline) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .col { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-row:focus-visible { outline-offset: -2px; }
+  .list-row.on, .list-row.on:hover:not(:disabled) { background: var(--selected); }
+  .row-name { display: flex; align-items: center; gap: 12px; min-width: 0; font-weight: 620; }
+  .rname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .col { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .list-row.on .col { color: var(--text); }
 
-  .launchstrip {
-    display: flex; align-items: center; gap: 13px; padding: 14px 19px; flex: none; min-width: 0;
-    background: var(--surface); border-top: 1px solid var(--line);
+  .message { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+
+  @media (max-height: 760px) {
+    .hero { padding-block: 18px; }
+    .shelfbar { padding-top: 12px; }
   }
-  .selected-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .selected-info h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .strip-meta { justify-content: flex-start; }
-  .played { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; color: var(--muted); font-size: 11px; }
-  .played.on { color: var(--ok); }
-  .selected-info .secondary { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .selected-info .bar { max-width: 320px; }
-  .play { min-width: 106px; min-height: 37px; padding: 8px 15px; }
-
-  .message { display: flex; align-items: center; gap: 8px; font-size: 12px; overflow-wrap: anywhere; }
 </style>

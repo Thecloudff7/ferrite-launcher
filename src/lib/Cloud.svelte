@@ -291,7 +291,7 @@
   .cloud { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; max-width: 900px; }
   .cloud > p { font-size: 12px; line-height: 1.5; margin: 0; }
   .ch { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-  .ch h2 { font-size: 15px; letter-spacing: -0.2px; color: var(--text); }
+  .ch h2 { font-size: 16px; color: var(--text); }
   .grow { flex: 1; }
   .who { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: 11px; }
