@@ -4,7 +4,8 @@
   import InstanceJava from "$lib/InstanceJava.svelte";
   import InstanceServers from "$lib/InstanceServers.svelte";
   import Icon from "$lib/Icon.svelte";
-    import { bytes, date, instLoader } from "$lib/format";
+  import { islands } from "$lib/islands.svelte";
+  import { bytes, date, instLoader } from "$lib/format";
   import {
     backupApi,
     contentApi,
@@ -204,9 +205,8 @@
   <div class="dialog editor" role="dialog" aria-modal="true" aria-label="Editar instancia">
     <form class="contents" onsubmit={save}>
       <header>
-        <span class="brand-mark"><Icon name="blocks" size={16} stroke={2.2} /></span>
+        <InstanceIcon id={instance.id} size={34} radius={9} />
         <strong>{instance.name}</strong>
-        <span class="sep"></span>
         <span class="what">Editar instancia</span>
         <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose}><Icon name="close" /></button>
       </header>
@@ -225,14 +225,15 @@
             <div class="identity">
               <div class="iconwrap">
                 <button type="button" class="pick" onclick={openIconMenu} aria-haspopup="menu" aria-expanded={iconMenu} title="Cambiar icono">
-                  <InstanceIcon id={instance.id} size={60} radius={5} />
+                  <InstanceIcon id={instance.id} size={104} radius={18} />
                   <span class="pen"><Icon name="edit" size={12} /></span>
                 </button>
                 {#if iconMenu}
                   <div class="menu" role="menu">
                     <button type="button" role="menuitem" onclick={() => fileInput?.click()}><Icon name="image" />Elegir imagen…</button>
                     {#if hasOriginal}<button type="button" role="menuitem" onclick={() => applyIcon("original")}><Icon name="history" />{originLabel}</button>{/if}
-                    <button type="button" role="menuitem" onclick={() => applyIcon(null)}><Icon name="blocks" />Predeterminado</button>
+                    <button type="button" role="menuitem" onclick={() => applyIcon(null)}><Icon name="blocks" />Usar su isla</button>
+                    <button type="button" role="menuitem" onclick={() => islands.reroll(instance.id)}><Icon name="refresh" />Otra isla</button>
                   </div>
                 {/if}
                 <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickImage} />
@@ -309,7 +310,7 @@
                 {/each}
               </ul>
             {/if}
-            <p class="tiny">Para copias de seguridad en la nube, usa «Copias» en la barra de herramientas.</p>
+            <p class="tiny">Para copias de seguridad en la nube, usa «Copias» en la ficha de la instancia.</p>
           {:else if current === "screenshots"}
             <div class="bar-row">
               <h3>Capturas</h3>
@@ -375,36 +376,35 @@
 </div>
 
 <style>
-  .editor { width: min(860px, 100%); height: min(600px, calc(100vh - 40px)); overflow: hidden; }
-  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 188px minmax(0, 1fr); }
-  .nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); }
+  .editor { width: min(940px, 100%); height: min(660px, calc(100vh - 40px)); overflow: hidden; }
+  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 206px minmax(0, 1fr); }
+  .nav { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px 14px 16px; overflow-y: auto; }
   .nav button {
-    justify-content: flex-start; gap: 9px; min-height: 0; padding: 9px 8px; border: 0; border-radius: 4px;
+    justify-content: flex-start; gap: 11px; min-height: 0; padding: 9px 11px; border: 0;
     background: transparent; color: var(--muted); font-weight: 400; text-align: left;
   }
   .nav button:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .nav button.on, .nav button.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 550; }
+  .nav button.on, .nav button.on:hover:not(:disabled) { background: var(--control); color: var(--text); font-weight: 500; }
   .nav button.on :global(svg) { color: var(--accent); }
-  .panel-body { min-width: 0; min-height: 0; overflow-y: auto; padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
+  .panel-body { min-width: 0; min-height: 0; overflow-y: auto; padding: 2px 22px 20px 12px; display: flex; flex-direction: column; gap: 16px; }
 
   .identity { display: flex; align-items: flex-start; gap: 17px; }
   .iconwrap { position: relative; flex: none; }
-  .pick { position: relative; display: grid; place-items: center; width: 78px; height: 78px; min-height: 0; padding: 0; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
-  .pick:hover { border-color: var(--accent); }
-  .pen { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
-  .menu { position: absolute; z-index: 5; top: 84px; left: 0; display: flex; flex-direction: column; min-width: 200px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px #0006; }
+  .pick { position: relative; display: grid; place-items: center; width: 104px; height: 104px; min-height: 0; padding: 0; border: 0; border-radius: 18px; }
+  .pick:hover .pen { background: var(--text); }
+  .pen { position: absolute; right: 7px; bottom: 7px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
+  .menu { position: absolute; z-index: 5; top: 112px; left: 0; display: flex; flex-direction: column; min-width: 200px; padding: 6px; background: var(--control); border-radius: 14px; box-shadow: var(--shadow); }
   .menu button { justify-content: flex-start; gap: 9px; min-height: 0; padding: 8px 9px; border: 0; background: transparent; font-weight: 400; text-align: left; white-space: nowrap; }
-  .menu button:hover { background: var(--control); }
-  .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
-  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 18px; margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; }
+  .menu button:hover { background: var(--control-hover); }
+  .fields { flex: 1; min-width: 0; display: grid; gap: 10px; }
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 26px; margin: 0; padding: 16px 18px; background: var(--surface); border-radius: 14px; }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; overflow-wrap: anywhere; }
 
   .bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .items { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-  .items li { display: flex; align-items: center; gap: 10px; padding: 7px 11px; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 12px; }
-  .items li:last-child { border-bottom: 0; }
-  .items li:hover { background: var(--surface); }
+  .items { list-style: none; margin: 0; padding: 6px; background: var(--surface); border-radius: 14px; }
+  .items li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px; }
+  .items li:hover { background: var(--control); }
   .items li.off .iname { color: var(--muted); text-decoration: line-through; }
   .items label { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
   .iname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-weight: 500; }
@@ -413,17 +413,17 @@
 
   .grow-col { flex: 1; min-height: 0; }
   .notes { flex: 1; min-height: 260px; resize: none; line-height: 1.6; }
-  .log { flex: 1; min-height: 240px; margin: 0; padding: 10px 12px; overflow: auto; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .log { flex: 1; min-height: 240px; margin: 0; padding: 10px 12px; overflow: auto; background: var(--side); border-radius: 12px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
   .mem { display: flex; flex-direction: column; gap: 9px; }
   .memhead { display: flex; align-items: baseline; justify-content: space-between; }
-  .val { font-size: 13px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .minrow { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .val { font-size: 16px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .minrow { display: flex; align-items: center; gap: 8px; color: var(--muted); }
   .minrow input { width: 90px; }
   .grow { flex: 1; }
   textarea { line-height: 1.6; }
   .save { min-width: 120px; }
-  .message { display: flex; align-items: center; gap: 8px; font-size: 12px; overflow-wrap: anywhere; }
+  .message { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 
   @media (max-width: 700px) {
     .split { grid-template-columns: 150px minmax(0, 1fr); }

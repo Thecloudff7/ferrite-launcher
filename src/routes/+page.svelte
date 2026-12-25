@@ -4,8 +4,9 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import Accounts from "$lib/Accounts.svelte";
   import Instances from "$lib/Instances.svelte";
-    import Console from "$lib/Console.svelte";
+  import Console from "$lib/Console.svelte";
   import Settings from "$lib/Settings.svelte";
+  import { islands } from "$lib/islands.svelte";
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
   import ContentManager from "$lib/ContentManager.svelte";
@@ -18,8 +19,8 @@
   import Avatar from "$lib/Avatar.svelte";
   import WindowControls from "$lib/WindowControls.svelte";
   import { api, type AccountsView, type Instance } from "$lib/api";
-  import { lib, ALL, FAVORITES } from "$lib/library.svelte";
-  import { THEMES, applyTheme, savedTheme, type ThemeId } from "$lib/theme";
+  import { lib } from "$lib/library.svelte";
+  import { applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
   type Page = "library" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
   let page = $state<Page>("library");
@@ -31,24 +32,38 @@
   let editing = $state<Instance | null>(null);
   let editSection = $state("version");
   let theme = $state<ThemeId>(savedTheme());
-  let paletteOpen = $state(false);
   let searchBox = $state<HTMLInputElement>();
 
   const active = $derived(accounts.accounts.find((a) => a.active));
   // Microsoft primero; las offline también se pueden elegir, pero van después.
   const switchable = $derived([...accounts.accounts].sort((a, b) => Number(b.kind === "microsoft") - Number(a.kind === "microsoft")));
   const current = $derived(lib.selected);
-  const currentTheme = $derived(THEMES.find((t) => t.id === theme)!);
   const act = $derived(lib.activity);
   // macOS conserva los semáforos nativos sobre la barra; Windows y Linux usan los botones propios.
   const isMac = /Mac/i.test(navigator.userAgent);
 
-  const NAV: [Page, string][] = [
-    ["library", "Biblioteca"],
-    ["console", "Consola"],
-    ["stats", "Estadísticas"],
-    ["settings", "Ajustes"],
-  ];
+  const NAV = [
+    ["library", "Biblioteca", "grid"],
+    ["console", "Consola", "terminal"],
+    ["stats", "Estadísticas", "chart"],
+    ["settings", "Ajustes", "settings"],
+  ] as const;
+  /** Mods y Copias cuelgan de la biblioteca. */
+  const section = $derived(page === "content" || page === "backups" ? "library" : page);
+
+  // Los avisos de `lib.status` salen unos segundos y se van
+  let toast = $state("");
+  $effect(() => {
+    const text = lib.status;
+    if (text === "Preparado") return;
+    toast = text;
+    const t = setTimeout(() => (toast = ""), 4000);
+    return () => clearTimeout(t);
+  });
+
+  $effect(() => {
+    if (lib.loaded) islands.sync(lib.instances.map((i) => i.id));
+  });
 
   $effect(() => applyTheme(theme));
 
@@ -83,11 +98,6 @@
     if (lib.launches) page = "console";
   });
 
-  function goGroup(g: string) {
-    lib.group = g;
-    page = "library";
-  }
-
   async function switchAccount(uuid: string) {
     accountMenuOpen = false;
     accountError = "";
@@ -109,51 +119,28 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       page = "library";
-      searchBox?.focus();
-    } else if (e.key === "Escape" && (paletteOpen || accountMenuOpen)) {
-      paletteOpen = false;
+      tick().then(() => searchBox?.focus());
+    } else if (e.key === "Escape" && accountMenuOpen) {
       accountMenuOpen = false;
     }
   }
 </script>
 
-<svelte:window onkeydown={onkey} onclick={() => { paletteOpen = false; accountMenuOpen = false; }} />
+<svelte:window onkeydown={onkey} onclick={() => (accountMenuOpen = false)} />
 
 <div class="app">
   <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
   <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
     <div class="brand"><img class="brand-logo" src="/brand/ferrite-logo.png" alt="Ferrite Launcher" draggable="false" /></div>
-    <span class="sep"></span>
     <nav class="mainnav" aria-label="Navegación principal">
-      {#each NAV as [id, label] (id)}
-        <button class:on={page === id} aria-current={page === id ? "page" : undefined} onclick={() => (page = id)}>
-          {label}
+      {#each NAV as [id, label, icon] (id)}
+        <button class:on={section === id} aria-current={section === id ? "page" : undefined} onclick={() => (page = id)}>
+          <Icon name={icon} />{label}
           {#if id === "console" && act}<span class="pulse" title={act.label}></span>{/if}
         </button>
       {/each}
     </nav>
-    <span class="grow"></span>
-    <div class="color-control">
-      <button
-        class="ghost"
-        aria-expanded={paletteOpen}
-        aria-haspopup="menu"
-        aria-label="Cambiar color de acento"
-        onclick={(e) => { e.stopPropagation(); accountMenuOpen = false; paletteOpen = !paletteOpen; }}
-      >
-        <span class="palette-dot"></span><span class="color-label">{currentTheme.name}</span><Icon name="chevron-down" size={13} />
-      </button>
-      {#if paletteOpen}
-        <div class="palette-menu" role="menu" aria-label="Color de acento" data-tauri-drag-region="false">
-          {#each THEMES as t (t.id)}
-            <button role="menuitemradio" aria-checked={t.id === theme} class:on={t.id === theme} onclick={() => { theme = t.id; paletteOpen = false; }}>
-              <span class="swatch" style:background={t.color}></span>{t.name}<span class="grow"></span>{#if t.id === theme}<Icon name="check" size={14} />{/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-    <span class="sep"></span>
+    <div class="right">
     <div class="account-control">
       <button
         class="ghost profile"
@@ -163,13 +150,12 @@
         title={accountError || undefined}
         onclick={(e) => {
           e.stopPropagation();
-          paletteOpen = false;
           if (active) accountMenuOpen = !accountMenuOpen;
           else page = "accounts";
         }}
       >
         {#if active}
-          <Avatar uuid={active.uuid} size={24} />
+          <Avatar uuid={active.uuid} size={28} />
           <span class="profile-label">{active.username}</span>
           <Icon name="chevron-down" size={13} />
         {:else}
@@ -201,40 +187,17 @@
       {/if}
     </div>
     {#if !isMac}<WindowControls />{/if}
+    </div>
   </header>
 
-  <!-- En Ajustes no hay instancia sobre la que actuar: la barra de acciones sobra -->
-  <div class="toolbar" hidden={page === "settings" || page === "stats"}>
-    <button class="primary" onclick={() => (creating = true)}><Icon name="plus" />Nueva instancia</button>
-    <button class:on={page === "backups"} onclick={() => (page = "backups")} disabled={!current}><Icon name="cloud" />Copias</button>
-    <span class="grow"></span>
-    <label class="search">
-      <Icon name="search" />
-      <span class="sr-only">Buscar instancias</span>
-      <input bind:this={searchBox} bind:value={lib.query} oninput={() => (page = "library")} placeholder="Buscar instancias" />
-      <kbd>Ctrl K</kbd>
-    </label>
-  </div>
-
-  <div class="shell">
-
-    <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
-    <div class="content">
-    {#if page === "library"}
-      <nav class="chips" aria-label="Grupos">
-        {@render groupButton(ALL, "Todas", "grid")}
-        {@render groupButton(FAVORITES, "Favoritas", "star")}
-        {#if lib.sidebarGroups.length}<span class="chips-sep"></span>{/if}
-        {#each lib.sidebarGroups as g (g)}
-          {@render groupButton(g, g, "folder")}
-        {/each}
-      </nav>
-    {/if}
+  <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
     <main>
       <div class="page" hidden={page !== "library"}>
         <Instances
           hasAccount={!!active}
           onedit={(i, section = "version") => { editSection = section; editing = i; }}
+          bind:searchBox
+          onbackups={(i) => { lib.selectedId = i.id; page = "backups"; }}
           onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
           oncreate={() => (creating = true)}
           onaccounts={() => (page = "accounts")}
@@ -243,35 +206,30 @@
       <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
       <div class="page" hidden={page !== "stats"}><Stats visible={page === "stats"} /></div>
-      <div class="page" hidden={page !== "console"}><Console onback={() => (page = "library")} /></div>
+      <div class="page" hidden={page !== "console"}><Console /></div>
       <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
       <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>
     </main>
-    </div>
-  </div>
 
   <UpdateBanner />
 
-  <footer class="statusbar">
-    <span class="status">
-      {#if act}
-        <Icon name="spinner" size={13} /><span aria-live="polite">{act.name}: {act.label}{act.pct !== null ? ` · ${act.pct}%` : ""}</span>
-      {:else}
-        <Icon name="check-circle" size={13} /><span aria-live="polite">{lib.status}</span>
-      {/if}
-    </span>
-    <span>{lib.instances.length} {lib.instances.length === 1 ? "instancia" : "instancias"}{version ? ` · v${version}` : ""}</span>
-  </footer>
+  <div class="toasts" aria-live="polite">
+    {#if act && page !== "library" && page !== "console"}
+      <button class="toast" onclick={() => { lib.consoleId = act.id; page = "console"; }}>
+        <Icon name={act.pct === null ? "play" : "spinner"} size={14} />{act.name}: {act.label}{act.pct !== null ? ` · ${act.pct}%` : ""}
+      </button>
+    {/if}
+    {#if toast}<span class="toast">{toast}</span>{/if}
+  </div>
 </div>
 
-{#snippet groupButton(id: string, label: string, icon: "grid" | "star" | "folder")}
-  <button class="chip" class:on={page === "library" && lib.group === id} onclick={() => goGroup(id)}>
-    <Icon name={icon} /><span class="label">{label}</span><span class="count">{lib.count(id)}</span>
-  </button>
-{/snippet}
-
 {#if creating}
-  <NewInstance groupNames={lib.groupNames} oncreated={(l) => { lib.adopt(l); lib.status = "Instancia creada"; page = "library"; }} onclose={() => (creating = false)} />
+  <NewInstance groupNames={lib.groupNames} oncreated={(l, island) => {
+    const fresh = lib.adopt(l);
+    if (fresh && island) islands.set(fresh.id, island);
+    lib.status = "Instancia creada";
+    page = "library";
+  }} onclose={() => (creating = false)} />
 {/if}
 
 {#if editing}
@@ -289,95 +247,53 @@
 
 <style>
   .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-  .grow { flex: 1; min-width: 0; }
 
+  /* Tres columnas para que el menú quede centrado aunque cambie el nombre de la cuenta */
   .titlebar {
-    display: flex; align-items: center; gap: 10px; height: 48px; flex: none; padding: 0 16px;
-    background: var(--side); border-bottom: 1px solid var(--line);
-    padding-right: 0; user-select: none; -webkit-user-select: none;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px;
+    height: 60px; flex: none; padding-left: 26px; user-select: none; -webkit-user-select: none;
   }
   .titlebar.mac { padding-left: 84px; padding-right: 16px; }
-  .brand-logo { height: 24px; width: auto; display: block; }
-  .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; letter-spacing: -0.55px; white-space: nowrap; }
-  .mainnav { display: flex; align-items: center; gap: 4px; }
-  .mainnav button { position: relative; min-height: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; }
-  .mainnav button:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .mainnav button.on { background: var(--control); color: var(--text); font-weight: 550; }
-  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-
-  .color-control { position: relative; }
-  .palette-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); flex: none; }
-  .palette-menu {
-    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 170px; padding: 5px;
-    display: flex; flex-direction: column; gap: 2px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+  .brand-logo { height: 30px; width: auto; display: block; }
+  .mainnav { display: flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--side); }
+  .mainnav button { min-height: 34px; padding: 6px 14px; border-radius: 10px; background: transparent; color: var(--muted); }
+  .mainnav button:hover:not(:disabled) { color: var(--text); }
+  .mainnav button.on, .mainnav button.on:hover:not(:disabled) { background: var(--control); color: var(--text); }
+  .mainnav button.on :global(svg) { color: var(--accent); }
+  @media (max-width: 1120px) {
+    .mainnav button { padding-inline: 11px; }
+    .mainnav button > :global(svg) { display: none; }
   }
-  .palette-menu button { justify-content: flex-start; gap: 8px; padding: 9px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; }
-  .palette-menu button:hover:not(:disabled), .palette-menu button.on { background: var(--selected); }
-  .swatch { width: 13px; height: 13px; border-radius: 3px; flex: none; }
-  .profile { gap: 7px; padding: 4px 8px; font-size: 11px; font-weight: 400; }
-  .profile.on { background: var(--control); color: var(--text); }
-  .profile :global(.tile), .avatar { border-radius: 4px; }
-  .account-control { position: relative; }
+  .pulse { width: 7px; height: 7px; border-radius: 2px; background: var(--ok); }
+  .right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; align-self: stretch; min-width: 0; }
+
+  .account-control { position: relative; min-width: 0; }
+  .profile { gap: 9px; max-width: 100%; padding: 4px 10px 4px 5px; color: var(--text); }
+  .profile.on { background: var(--control); }
+  .profile-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .avatar { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: var(--control); }
   .account-menu {
-    position: absolute; right: 0; top: 39px; z-index: 20; min-width: 230px; padding: 5px;
+    position: absolute; right: 0; top: 46px; z-index: 20; min-width: 250px; padding: 7px;
     display: flex; flex-direction: column; gap: 2px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+    background: var(--control); border-radius: 14px; box-shadow: var(--shadow);
   }
-  .account-menu button { justify-content: flex-start; gap: 9px; padding: 7px 8px; border: 0; border-radius: 4px; background: transparent; font-weight: 400; text-align: left; }
-  .account-menu button:hover:not(:disabled), .account-menu button.on { background: var(--selected); }
-  .account-menu button :global(svg) { flex: none; }
+  .account-menu button { justify-content: flex-start; gap: 10px; padding: 8px 9px; border-radius: 9px; background: transparent; font-weight: 400; text-align: left; }
+  .account-menu button:hover:not(:disabled) { background: var(--control-hover); }
   .account-menu button.on > :global(svg) { color: var(--accent); }
-  .menu-label { padding: 6px 8px 4px; color: var(--muted); font-size: 11px; font-weight: 550; }
-  .menu-sep { height: 1px; margin: 4px 2px; background: var(--line); }
-  .acc-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-  .acc-kind { font-size: 10px; color: var(--muted); }
+  .menu-label { padding: 6px 9px 4px; color: var(--muted); font-size: 12px; }
+  .menu-sep { height: 1px; margin: 5px 4px; background: var(--control-hover); }
+  .acc-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .acc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .acc-kind { font-size: 12px; color: var(--muted); }
   .acc-kind.ms { color: var(--ok); }
-  .add-icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; background: var(--control); color: var(--muted); flex: none; }
-  .avatar { width: 24px; height: 24px; display: grid; place-items: center; background: var(--control); border: 1px solid var(--line); }
+  .add-icon { width: 22px; height: 22px; display: grid; place-items: center; color: var(--muted); flex: none; }
 
-  .toolbar {
-    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: none; padding: 10px 15px;
-    background: var(--bg); border-bottom: 1px solid var(--line);
-  }
-  .toolbar[hidden] { display: none; }
-  .toolbar .search { flex: 1; max-width: 260px; }
-  .toolbar button.on { background: var(--selected); border-color: var(--focus); }
-  kbd { font: inherit; font-size: 10px; color: var(--faint); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
-
-  .shell { flex: 1; min-height: 0; display: flex; }
-  .content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  .content main { flex: 1; min-height: 0; }
-  .chips {
-    display: flex; align-items: center; gap: 6px; padding: 9px 14px; overflow-x: auto; flex: none;
-    background: var(--side); border-bottom: 1px solid var(--line);
-  }
-  .chips-sep { width: 1px; align-self: stretch; margin: 3px 4px; background: var(--line); flex: none; }
-  .chip {
-    flex: none; display: inline-flex; align-items: center; gap: 7px; width: auto; min-height: 0; padding: 5px 11px;
-    border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-weight: 400;
-  }
-  .chip:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .chip.on, .chip.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); color: var(--text); font-weight: 550; }
-  .chip.on :global(svg) { color: var(--accent); }
-  .chip .label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip .count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-
-  main { min-width: 0; min-height: 0; overflow: hidden; }
+  main { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
   .page { height: 100%; overflow: hidden; }
   .page[hidden] { display: none; }
 
-  .statusbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-height: 30px; padding: 6px 13px;
-    background: var(--side); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px;
-  }
-  .status { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .status :global(svg) { color: var(--accent); }
-
-  @media (max-width: 850px) {
-    .shell { grid-template-columns: 145px minmax(0, 1fr); }
-      .toolbar .search { max-width: 200px; }
-    .color-label { display: none; }
-  }
+  .toasts { position: fixed; left: 26px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+  .toast { display: flex; align-items: center; gap: 9px; min-height: 40px; max-width: 60vw; padding: 8px 16px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 500; box-shadow: var(--shadow); }
+  button.toast { pointer-events: auto; }
+  button.toast:hover:not(:disabled) { background: #fff; }
 </style>

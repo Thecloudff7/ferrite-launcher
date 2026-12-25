@@ -109,12 +109,11 @@
 <style>
   .bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .grow { flex: 1; }
-  .servers { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-  .servers li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: center; gap: 8px; padding: 7px 9px; background: var(--bg); border-bottom: 1px solid var(--line); }
-  .servers li:last-child { border-bottom: 0; }
+  .servers { list-style: none; margin: 0; padding: 6px; background: var(--surface); border-radius: 14px; }
+  .servers li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: center; gap: 8px; padding: 6px; }
   .order { display: flex; flex-direction: column; }
   .order button { min-height: 0; padding: 1px 4px; }
   input.bad { border-color: var(--danger, #e5534b); }
   .empty { padding: 30px 12px; }
-  .message { display: flex; align-items: center; gap: 8px; font-size: 12px; overflow-wrap: anywhere; }
+  .message { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 </style>

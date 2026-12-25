@@ -149,7 +149,6 @@
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Gestor de Java">
     <header>
-      <span class="brand-mark"><Icon name="terminal" size={16} stroke={2.2} /></span>
       <strong>Gestor de Java</strong>
       <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose}><Icon name="close" /></button>
     </header>
@@ -270,10 +269,10 @@
 <style>
   .wide { width: min(720px, 100%); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 9px 0; border-bottom: 1px solid var(--line); }
-  .desc h3 { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .tag { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: var(--selected); color: var(--text); }
-  .subhead { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 12px; font-weight: 600; }
-  .path-left { font-size: 11px; overflow-wrap: anywhere; }
+  .desc h3 { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--selected); color: var(--text); }
+  .subhead { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .path-left { font-size: 12px; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 6px; }
   .progress { display: flex; align-items: center; gap: 8px; width: 160px; }
   .progress .bar { flex: 1; }

@@ -198,26 +198,23 @@
 </script>
 
 <div class="content-page">
-  <div class="top">
-    <button class="ghost" onclick={onback}><Icon name="back" />Biblioteca</button>
-    <span class="grow"></span>
-    {#if drive?.connected}
-      <span class="who"><Icon name="cloud" size={14} />Google Drive{drive.email ? ` · ${drive.email}` : ""}</span>
-      <button class="ghost icon" title="Desconectar Google Drive" aria-label="Desconectar Google Drive" onclick={disconnect} disabled={!!busy}><Icon name="logout" /></button>
-    {/if}
-  </div>
-
   {#if !instance}
+    <header class="page-head"><button class="icon" aria-label="Volver a la biblioteca" title="Volver a la biblioteca" onclick={onback}><Icon name="back" /></button><h1>Copias</h1></header>
     <p class="empty">Crea una instancia para guardar copias de sus mundos.</p>
   {:else}
-    <section class="panel head" aria-label="Instancia">
-      <InstanceIcon id={instance.id} size={40} radius={5} />
+    <header class="page-head">
+      <button class="icon" aria-label="Volver a la biblioteca" title="Volver a la biblioteca" onclick={onback}><Icon name="back" /></button>
+      <InstanceIcon id={instance.id} size={56} radius={14} />
       <div class="meta">
-        <h2>{instance.name}</h2>
+        <h1>{instance.name}</h1>
         <span class="secondary">Minecraft {instance.version} · {instLoader(instance).full} · copias de mundos y configuración</span>
       </div>
       {#if running}<span class="state play">En juego</span>{/if}
-    </section>
+      {#if drive?.connected}
+        <span class="who"><Icon name="cloud" size={16} />Google Drive{drive.email ? ` · ${drive.email}` : ""}</span>
+        <button class="ghost icon" title="Desconectar Google Drive" aria-label="Desconectar Google Drive" onclick={disconnect} disabled={!!busy}><Icon name="logout" /></button>
+      {/if}
+    </header>
 
     {#if error}<p class="message error" role="alert"><Icon name="alert" /><span>{error}</span></p>{/if}
     {#if notice}<p class="message ok" role="status"><Icon name="check" /><span>{notice}</span></p>{/if}
@@ -351,50 +348,44 @@
 {/snippet}
 
 <style>
-  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; overflow-y: auto; }
-  .top { display: flex; align-items: center; gap: 8px; }
+  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 18px; padding: 14px 26px 26px; min-width: 0; overflow-y: auto; }
   .grow { flex: 1; min-width: 0; }
-  .who { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
-  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
-  .state.play { color: var(--ok); }
 
-  .message { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; overflow-wrap: anywhere; margin: 0; }
+  .message { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; margin: 0; }
   .message :global(svg) { margin-top: 1px; flex: none; }
 
-  .intro { display: flex; align-items: center; gap: 14px; padding: 16px 17px; color: var(--muted); }
-  .intro h3 { font-size: 14px; color: var(--text); margin: 0 0 4px; }
+  .intro { display: flex; align-items: center; gap: 14px; padding: 22px; color: var(--muted); }
+  .intro h3 { font-size: 16px; color: var(--text); margin: 0 0 4px; }
   .intro p { margin: 0; max-width: 560px; }
   .waiting { display: flex; align-items: center; gap: 6px; margin-top: 8px !important; }
 
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; align-items: start; }
-  .card { padding: 14px 15px; display: flex; flex-direction: column; gap: 11px; }
-  .card h3 { font-size: 13px; font-weight: 600; margin: 0; }
+  .card { padding: 20px; display: flex; flex-direction: column; gap: 13px; }
+  .card h3 { font-size: 16px; }
   .card p { margin: 0; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
   .worlds { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; max-height: 280px; overflow-y: auto; }
-  .worlds label, .cfg { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 4px; cursor: pointer; }
+  .worlds label, .cfg { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
   .worlds label:hover, .cfg:hover { background: var(--control); }
-  .wname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  .cfg { border-top: 1px solid var(--line); padding-top: 11px; font-size: 12px; }
+  .wname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cfg { border-top: 1px solid var(--line); padding-top: 13px; border-radius: 0; }
   .cfg small { margin-left: 4px; }
   .prog { display: flex; flex-direction: column; gap: 6px; }
 
   .items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
-  .items li { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); }
+  .items li { display: flex; align-items: center; gap: 8px; padding: 11px 13px; background: var(--bg); border-radius: 12px; }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .info strong { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info .bar { margin-top: 4px; height: 3px; }
-  .warn { color: var(--warn); font-size: 11px; }
+  .warn { color: var(--warn); font-size: 12px; }
   .armed { border-color: var(--focus); color: var(--text); }
   .icon.danger { background: transparent; border-color: transparent; }
   .icon.danger.armed { color: var(--danger); border-color: var(--danger); }
-  .more { align-self: flex-start; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .more { align-self: flex-start; color: var(--muted); }
 
   @media (max-width: 900px) {
     .cols { grid-template-columns: minmax(0, 1fr); }

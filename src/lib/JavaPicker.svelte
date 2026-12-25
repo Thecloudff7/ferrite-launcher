@@ -78,7 +78,7 @@
 <style>
   .pick { display: flex; gap: 6px; }
   .pick input { flex: 1; min-width: 0; }
-  .hint { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+  .hint { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); }
   .hint.ok { color: var(--ok); }
   .hint.bad { color: var(--danger, #e5534b); }
 </style>

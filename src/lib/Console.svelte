@@ -6,9 +6,7 @@
   import { gb, instLoader } from "$lib/format";
   import { lib } from "$lib/library.svelte";
 
-  let { onback }: { onback: () => void } = $props();
-
-  type Level = "info" | "warn" | "error" | "launcher";
+    type Level = "info" | "warn" | "error" | "launcher";
   type Filter = "all" | "info" | "warn" | "error";
 
   let filter = $state<Filter>("all");
@@ -67,30 +65,24 @@
 </script>
 
 <div class="console-page">
-  <div class="top">
-    <h1>Registro de ejecución</h1>
-    <span class="grow"></span>
-    {#if withLogs.length > 1}
-      <label class="pick">
-        <span class="sr-only">Instancia</span>
-        <select value={inst?.id} onchange={(e) => (lib.consoleId = e.currentTarget.value)}>
-          {#each withLogs as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    <button onclick={clear} disabled={!lines.length || running}><Icon name="trash" />Limpiar</button>
-  </div>
-
   {#if inst}
-    <section class="panel head" aria-label="Estado">
-      <InstanceIcon id={inst.id} size={40} radius={5} />
+    <header class="page-head">
+      <InstanceIcon id={inst.id} size={56} radius={14} />
       <div class="meta">
-        <h2>{inst.name}</h2>
+        <h1>{inst.name}</h1>
         <span class="secondary">Minecraft {inst.version} · {instLoader(inst).full} · {gb(inst.settings.max_memory_mb)}</span>
       </div>
       <span class={`state ${progress ? "prep" : running ? "play" : ""}`}>{stateLabel}</span>
+      {#if withLogs.length > 1}
+        <label>
+          <span class="sr-only">Instancia</span>
+          <select value={inst.id} onchange={(e) => (lib.consoleId = e.currentTarget.value)}>
+            {#each withLogs as i (i.id)}<option value={i.id}>{i.name}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <button onclick={() => lib.openFolder(inst)}><Icon name="folder-open" />Carpeta</button>
-    </section>
+    </header>
 
     {#if cur >= 0}
       <section class="progress" aria-label="Progreso">
@@ -114,6 +106,8 @@
         </ol>
       </section>
     {/if}
+  {:else}
+    <header class="page-head"><h1>Consola</h1></header>
   {/if}
 
   <section class="log" aria-label="Registro">
@@ -126,7 +120,8 @@
       </div>
       <span class="grow"></span>
       <label class="follow"><input type="checkbox" bind:checked={follow} />Seguir el final</label>
-      <button onclick={copy} disabled={!lines.length}><Icon name="copy" />{copied ? "Copiado" : "Copiar"}</button>
+      <button class="ghost" onclick={clear} disabled={!lines.length || running}><Icon name="trash" />Limpiar</button>
+      <button class="ghost" onclick={copy} disabled={!lines.length}><Icon name="copy" />{copied ? "Copiado" : "Copiar"}</button>
     </div>
     <div class="lines" bind:this={box} aria-live="polite">
       {#each shown as l (l.i)}
@@ -136,47 +131,36 @@
       {/each}
     </div>
   </section>
-
-  <div><button onclick={onback}><Icon name="grid" />Volver a la biblioteca</button></div>
 </div>
 
 <style>
-  .console-page { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; }
-  .top { display: flex; align-items: center; gap: 8px; }
+  .console-page { height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 14px 26px 22px; min-width: 0; }
   .grow { flex: 1; }
-  .pick select { min-width: 200px; }
 
-  .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
-  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
-  .state.prep { color: var(--accent); border-color: var(--focus); background: var(--selected); }
-  .state.play { color: var(--ok); }
 
   .progress { display: flex; flex-direction: column; gap: 8px; }
   .headline { display: flex; align-items: baseline; gap: 10px; }
   .count { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--muted); }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; color: var(--muted); }
   .steps li { display: flex; align-items: center; gap: 5px; }
   .steps li.done { color: var(--text); }
   .steps li.done :global(svg) { color: var(--accent); }
   .steps li.now { color: var(--accent); font-weight: 600; }
   .n { font-variant-numeric: tabular-nums; }
 
-  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  .logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border-radius: var(--radius-lg); overflow: hidden; }
+  .logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px; background: var(--surface); }
   .chips { display: flex; gap: 3px; }
-  .chips button { min-height: 28px; padding: 4px 9px; background: transparent; border-color: transparent; color: var(--muted); font-weight: 500; }
-  .chips button.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
+  .chips button { padding: 8px 12px; background: transparent; color: var(--muted); }
+  .chips button.on { background: var(--control); color: var(--text); }
   .chips .w { color: var(--warn); }
   .chips .e { color: var(--danger); }
-  .follow { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
-  .logbar > button { min-height: 28px; padding: 4px 9px; }
+  .follow { display: flex; align-items: center; gap: 8px; margin-right: 8px; color: var(--muted); }
 
-  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: #cdd5c9; }
+  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: #d3d9ea; }
   .l { padding: 0 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .l:hover { background: #ffffff06; }
-  .pre { color: #7d8285; }
+  .pre { color: var(--faint); }
   .l.warn .msg { color: var(--warn); }
   .l.error .msg { color: var(--danger); }
   .l.launcher .msg { color: var(--accent); }

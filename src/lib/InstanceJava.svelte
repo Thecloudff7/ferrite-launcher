@@ -125,13 +125,13 @@
 <style>
   .java { display: flex; flex-direction: column; gap: 11px; }
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  .modes button { justify-content: flex-start; align-items: flex-start; gap: 10px; min-height: 0; padding: 10px 11px; text-align: left; font-weight: 400; }
-  .modes button.on { border-color: var(--accent); background: var(--selected); }
+  .modes button { justify-content: flex-start; align-items: flex-start; gap: 10px; min-height: 0; padding: 13px 14px; text-align: left; font-weight: 400; }
+  .modes button.on { box-shadow: 0 0 0 2px var(--accent); background: var(--selected); }
   .dot { flex: none; width: 13px; height: 13px; margin-top: 2px; border: 2px solid var(--muted); border-radius: 50%; }
   .on .dot { border-color: var(--accent); background: radial-gradient(var(--accent) 38%, transparent 42%); }
   .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .txt small { color: var(--muted); font-size: 11px; line-height: 1.35; }
-  .hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+  .txt small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+  .hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .hint.ok { color: var(--ok); }
   .hint.bad { color: var(--danger, #e5534b); }
   select, input { width: 100%; }

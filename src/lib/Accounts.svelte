@@ -176,30 +176,30 @@
 </div>
 
 <style>
-  .page { height: 100%; overflow-y: auto; padding: 25px 24px 40px; display: flex; flex-direction: column; gap: 18px; }
+  .page { height: 100%; overflow-y: auto; padding: 14px max(26px, calc((100% - 980px) / 2)) 40px; display: flex; flex-direction: column; gap: 18px; }
   header { display: flex; flex-direction: column; gap: 4px; }
   .empty { display: flex; align-items: center; gap: 12px; padding: 16px; color: var(--muted); text-align: left; }
 
-  .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 7px; max-width: 900px; }
-  .accounts li { display: flex; align-items: center; gap: 12px; padding: 9px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-  .accounts li.active { background: var(--selected); border-color: var(--focus); }
-  .accounts li :global(.tile) { border-radius: 5px; }
-  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
-  .who strong { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-  .tag { font-size: 11px; font-weight: 600; color: var(--accent); padding: 3px 7px; border: 1px solid var(--focus); border-radius: 4px; }
+  .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 10px; }
+  .accounts li { display: flex; align-items: center; gap: 14px; padding: 13px 14px; background: var(--surface); border: 2px solid transparent; border-radius: 14px; }
+  .accounts li.active { border-color: var(--accent); }
+  
+  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+  .who strong { font-size: 15px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; }
+  .tag { font-size: 12.5px; font-weight: 500; color: var(--accent); }
   .icon.danger { background: transparent; border-color: transparent; }
 
-  .cards { scroll-margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; max-width: 900px; }
-  .card { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
-  .card > p { font-size: 12px; line-height: 1.5; }
+  .cards { scroll-margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; }
+  .card { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .card > p { line-height: 1.5; }
   .ch { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-  .ch h2 { font-size: 15px; letter-spacing: -0.2px; color: var(--text); }
+  .ch h2 { font-size: 17px; color: var(--text); }
   .ms { width: 18px; height: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .ms span:nth-child(1) { background: #f25022; }
   .ms span:nth-child(2) { background: #7fba00; }
   .ms span:nth-child(3) { background: #00a4ef; }
   .ms span:nth-child(4) { background: #ffb900; }
-  .small { font-size: 11px; }
+  .small { font-size: 12px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
   .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
@@ -215,8 +215,8 @@
     font: 600 24px/1 var(--font-mono); letter-spacing: 0.14em; color: var(--accent); user-select: all;
   }
   .copy { min-width: 48px; }
-  .waiting { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: var(--radius); background: var(--side); border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .waiting { display: flex; align-items: center; gap: 9px; padding: 12px 14px; border-radius: var(--radius); background: var(--side); font-size: 13px; color: var(--muted); }
   .waiting :global(svg) { color: var(--accent); }
   .waiting .mono { margin-left: auto; }
-  footer { font-size: 11px; overflow-wrap: anywhere; }
+  footer { font-size: 12px; overflow-wrap: anywhere; }
 </style>
