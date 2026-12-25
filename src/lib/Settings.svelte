@@ -283,7 +283,7 @@
   .path { max-width: 380px; overflow-wrap: anywhere; text-align: right; font-size: 12px; }
   .section { display: flex; flex-direction: column; gap: 6px; padding: 20px 22px; background: var(--surface); border-radius: var(--radius-lg); }
   .section-title { display: flex; align-items: baseline; gap: 8px; font-size: 17px; padding-bottom: 4px; }
-  .samples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+  .samples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
   .sample {
     flex-direction: column; align-items: stretch; gap: 11px; padding: 10px 10px 12px; border-radius: 14px; text-align: left; white-space: normal;
     background: var(--bg); font-weight: 400;

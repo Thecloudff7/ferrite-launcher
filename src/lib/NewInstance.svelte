@@ -708,7 +708,7 @@
   .identity { display: flex; align-items: center; gap: 18px; padding: 2px 22px 18px; flex: none; }
   .pick { position: relative; width: 150px; height: 108px; flex: none; overflow: hidden; border-radius: 16px; }
   .pick img { width: 100%; height: 100%; object-fit: cover; }
-  .reroll, .reroll:hover:not(:disabled) { position: absolute; right: 7px; bottom: 7px; min-width: 30px; min-height: 30px; padding: 6px; border-radius: 9px; background: #0d1220a6; color: #fff; }
+  .reroll, .reroll:hover:not(:disabled) { position: absolute; right: 7px; bottom: 7px; min-width: 30px; min-height: 30px; padding: 6px; border-radius: 9px; background: #0009; color: #fff; }
   .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
 
   .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 194px minmax(0, 1fr); }
@@ -739,7 +739,7 @@
   .version-row:hover:not(:disabled) { background: var(--control); }
   .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); }
   .version-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; overflow: hidden; }
-  .star { display: grid; color: var(--accent); }
+  .star { display: grid; color: var(--gold); }
   .star :global(svg) { fill: currentColor; }
   .col { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .version-row.on .col { color: var(--text); }

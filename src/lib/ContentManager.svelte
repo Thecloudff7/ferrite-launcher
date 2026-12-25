@@ -438,7 +438,7 @@
 
   .drop {
     position: absolute; inset: 12px; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px;
-    border: 2px dashed var(--focus); border-radius: var(--radius-lg); background: #0d1220d9; color: var(--accent); font-weight: 600; pointer-events: none;
+    border: 2px dashed var(--focus); border-radius: var(--radius-lg); background: #000c; color: var(--accent); font-weight: 600; pointer-events: none;
   }
 
   @media (max-width: 980px) {

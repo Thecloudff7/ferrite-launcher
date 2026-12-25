@@ -1,39 +1,51 @@
 /* Archipiélago: cada instancia es una isla con su cielo. El color lo ponen ellas;
-   la interfaz es noche tranquila alrededor. Las superficies se separan por luminosidad, no por bordes.
+   la interfaz es tierra oscura y hierba alrededor. Las superficies se separan por luminosidad, no por bordes.
    Las paletas cambian acento y tono de las superficies (ver src/lib/theme.ts). */
 :root {
   color-scheme: dark;
-  /* Ámbar sobre azul noche (por defecto) */
-  --bg: #171c2b;
-  --side: #121622;
-  --surface: #1f2639;
-  --control: #2a334a;
-  --control-hover: #36415d;
-  --line: #2b344b;
-  --text: #f2f4fb;
-  --muted: #abb4cd;
-  --faint: #8b95b1;
-  --accent: #f4b860;
-  --accent-ink: #2a1c05;
+  /* Hierba sobre tierra (por defecto): los colores de los bloques, sin sus formas */
+  --bg: #231b15;
+  --side: #19130e;
+  --surface: #32271f;
+  --control: #463729;
+  --control-hover: #594736;
+  --line: #46382c;
+  --text: #f7f3ec;
+  --muted: #c4b8aa;
+  --faint: #a19486;
+  --accent: #7fce56;
+  --accent-ink: #14270b;
+  /* Botón principal: más profundo que el acento para llevar texto blanco */
+  --primary: #3f8529;
+  --primary-ink: #ffffff;
+  /* Materiales: marcan qué es cada cosa, igual en todas las paletas */
+  --gold: #fbd043;
+  --diamond: #6fe0dc;
+  --lapis: #86a8ff;
+  --oak: #d6a566;
   --radius: 10px;
   --radius-sm: 8px;
   --radius-lg: 18px;
-  --ok: #7fdca0;
+  --ok: #8fe06a;
   --warn: #f5cd7a;
   --danger: #ff9d9d;
-  --shadow: 0 18px 50px #05070fb0;
+  --shadow: 0 18px 50px #0009;
   --font-ui: "Rubik Variable", Rubik, "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
-  --selected: var(--control-hover);
+  --selected: color-mix(in srgb, var(--primary) 34%, var(--surface));
   --focus: color-mix(in srgb, var(--accent) 75%, var(--bg));
+}
+:root[data-theme="amber"] {
+  --bg: #171c2b; --side: #121622; --surface: #1f2639; --control: #2a334a; --control-hover: #36415d; --line: #2b344b;
+  --text: #f2f4fb; --muted: #abb4cd; --faint: #8b95b1; --accent: #f4b860; --accent-ink: #2a1c05; --primary: #f4b860; --primary-ink: #2a1c05;
 }
 :root[data-theme="steel"] {
   --bg: #14212b; --side: #0f1a22; --surface: #1b2c38; --control: #263a49; --control-hover: #314a5c; --line: #273c4b;
-  --muted: #a9bcc9; --faint: #869cab; --accent: #8cc4ff; --accent-ink: #0a2036;
+  --muted: #a9bcc9; --faint: #869cab; --accent: #8cc4ff; --accent-ink: #0a2036; --primary: #8cc4ff; --primary-ink: #0a2036;
 }
 :root[data-theme="graphite"] {
   --bg: #1d1e20; --side: #17181a; --surface: #27282b; --control: #333538; --control-hover: #404246; --line: #35373a;
-  --muted: #b3b4b7; --faint: #929498; --accent: #e6e6e3; --accent-ink: #1f2022;
+  --muted: #b3b4b7; --faint: #929498; --accent: #e6e6e3; --accent-ink: #1f2022; --primary: #e6e6e3; --primary-ink: #1f2022;
 }
 
 * { box-sizing: border-box; }
@@ -77,8 +89,8 @@ button {
 }
 button:hover:not(:disabled) { background: var(--control-hover); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.07); }
+button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--primary); filter: brightness(1.1); }
 button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 button.ghost:hover:not(:disabled) { background: var(--control); color: var(--text); }
 button.icon { min-width: 38px; padding: 8px; }
@@ -86,7 +98,7 @@ button.active { background: var(--selected); border-color: var(--focus); color: 
 button.danger { color: var(--danger); }
 button.danger.armed, button.danger.armed:hover:not(:disabled) { background: #4a2a2a; border-color: #8a4b4b; color: #ffd6d6; }
 
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--diamond); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .error { color: var(--danger); }
 .ok { color: var(--ok); }
@@ -108,7 +120,7 @@ a:hover { text-decoration: underline; }
 /* Ventanas (crear, editar) */
 .backdrop {
   position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
-  padding: 20px; background: #090c15c7; overflow: auto;
+  padding: 20px; background: #0c0907c7; overflow: auto;
 }
 .dialog {
   width: min(640px, 100%); max-height: calc(100vh - 40px); overflow: auto; display: flex; flex-direction: column;
@@ -155,7 +167,7 @@ a:hover { text-decoration: underline; }
 .pills { display: flex; flex-wrap: wrap; gap: 4px; }
 .pills button { min-height: 34px; padding: 6px 13px; border-radius: 999px; background: transparent; color: var(--muted); }
 .pills button:hover:not(:disabled) { background: var(--surface); color: var(--text); }
-.pills button.on, .pills button.on:hover:not(:disabled) { background: var(--text); color: var(--bg); }
+.pills button.on, .pills button.on:hover:not(:disabled) { background: var(--primary); color: var(--primary-ink); }
 .pills .count { opacity: 0.7; font-variant-numeric: tabular-nums; }
 
 .empty { padding: 44px 12px; text-align: center; color: var(--muted); line-height: 1.5; }

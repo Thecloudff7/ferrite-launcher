@@ -326,11 +326,11 @@
   .tile.on .scene { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
   .logo { position: absolute; left: 10px; bottom: 10px; display: flex; }
   .logo :global(img) { box-shadow: 0 3px 12px #0008; }
-  .fav { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #0d1220a6; color: var(--accent); }
+  .fav { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #0009; color: var(--gold); }
   .fav :global(svg), .fav-inline :global(svg) { fill: currentColor; }
-  .tag { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9px; background: #0d1220d9; color: var(--ok); font-size: 12px; font-weight: 500; }
+  .tag { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9px; background: #000b; color: var(--ok); font-size: 12px; font-weight: 500; }
   .tag i { width: 7px; height: 7px; border-radius: 2px; background: currentColor; }
-  .scene .bar { position: absolute; inset: auto 10px 10px; height: 8px; background: #0d1220b3; }
+  .scene .bar { position: absolute; inset: auto 10px 10px; height: 8px; background: #000a; }
   .name {
     max-width: 100%; font-size: 14.5px; font-weight: 550; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
@@ -359,7 +359,7 @@
   .th button:hover:not(:disabled) { background: transparent; color: var(--text); }
   .row-name { display: flex; align-items: center; gap: 13px; min-width: 0; font-size: 14px; font-weight: 500; }
   .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fav-inline { color: var(--accent); display: grid; }
+  .fav-inline { color: var(--gold); display: grid; }
   .col { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   @media (max-width: 1120px) {

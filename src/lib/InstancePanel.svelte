@@ -97,10 +97,10 @@
     {/if}
 
     <div class="actions">
-      <button onclick={onmods}><Icon name="box" size={19} />Mods</button>
-      <button onclick={() => onedit()}><Icon name="edit" size={19} />Editar</button>
-      <button onclick={onbackups}><Icon name="cloud" size={19} />Copias</button>
-      <button onclick={() => lib.openFolder(inst)}><Icon name="folder-open" size={19} />Carpeta</button>
+      <button class="diamond" onclick={onmods}><Icon name="box" size={19} />Mods</button>
+      <button class="gold" onclick={() => onedit()}><Icon name="edit" size={19} />Editar</button>
+      <button class="lapis" onclick={onbackups}><Icon name="cloud" size={19} />Copias</button>
+      <button class="oak" onclick={() => lib.openFolder(inst)}><Icon name="folder-open" size={19} />Carpeta</button>
     </div>
 
     <dl>
@@ -135,9 +135,9 @@
   .card { height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border-radius: var(--radius-lg); }
   .scene { position: relative; flex: none; height: clamp(170px, 32vh, 330px); overflow: hidden; }
   .corner { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
-  .glass, .glass:hover:not(:disabled) { background: #0d1220a6; color: #fff; }
-  .glass:hover:not(:disabled) { background: #0d1220e0; }
-  .fav :global(svg) { fill: var(--accent); color: var(--accent); }
+  .glass, .glass:hover:not(:disabled) { background: #0009; color: #fff; }
+  .glass:hover:not(:disabled) { background: #000c; }
+  .fav :global(svg) { fill: var(--gold); color: var(--gold); }
 
   .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 22px; }
   .who { display: flex; align-items: center; gap: 13px; min-width: 0; }
@@ -162,8 +162,11 @@
 
   .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .actions button { flex-direction: column; gap: 6px; padding: 11px 4px 9px; border-radius: 12px; font-size: 12px; }
-  .actions :global(svg) { color: var(--muted); }
-  .actions button:hover :global(svg) { color: var(--accent); }
+  .actions :global(svg) { color: var(--tone); }
+  .diamond { --tone: var(--diamond); }
+  .gold { --tone: var(--gold); }
+  .lapis { --tone: var(--lapis); }
+  .oak { --tone: var(--oak); }
 
   .body > * { flex: none; }
   dl { margin: 0; display: flex; flex-direction: column; gap: 9px; }
