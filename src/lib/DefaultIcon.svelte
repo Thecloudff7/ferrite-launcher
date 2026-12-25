@@ -1,33 +1,27 @@
 <script lang="ts">
-  import Icon from "$lib/Icon.svelte";
+  import { dyeOf } from "$lib/tint.svelte";
 
-  // Icono por defecto de una instancia sin logo: un degradado suave cuyo color sale
-  // de la semilla (el id), con un bloque encima.
+  // Icono por defecto: un bloque en isométrica con el tinte de la semilla (el id).
   let { seed, size = 48, radius = 6 }: { seed: string; size?: number; radius?: number } = $props();
-
-  const hue = $derived.by(() => {
-    let h = 2166136261;
-    for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-    return h % 360;
-  });
 </script>
 
-<span
+<svg
   class="tile"
-  style:width={`${size}px`}
-  style:height={`${size}px`}
+  viewBox="0 0 48 48"
+  width={size}
+  height={size}
   style:border-radius={`${radius}px`}
-  style:--a={`hsl(${hue} 55% 48%)`}
-  style:--b={`hsl(${(hue + 40) % 360} 60% 32%)`}
+  style:--c={dyeOf(seed).bg}
   aria-hidden="true"
 >
-  <Icon name="box" size={Math.round(size * 0.52)} stroke={1.8} />
-</span>
+  <path class="top" d="M24 8 39 16.5 24 25 9 16.5Z" />
+  <path class="left" d="M9 16.5 24 25V41L9 32.5Z" />
+  <path class="right" d="M39 16.5 24 25V41L39 32.5Z" />
+</svg>
 
 <style>
-  .tile {
-    flex: none; display: grid; place-items: center; color: #ffffffd9;
-    background: linear-gradient(145deg, var(--a), var(--b));
-    box-shadow: inset 0 0 0 1px #ffffff1f, inset 0 1px 0 #ffffff33;
-  }
+  .tile { flex: none; display: block; background: color-mix(in srgb, var(--c) 38%, #0d0b0a); }
+  .top { fill: color-mix(in srgb, var(--c) 62%, #fff); }
+  .left { fill: var(--c); }
+  .right { fill: color-mix(in srgb, var(--c) 66%, #0d0b0a); }
 </style>

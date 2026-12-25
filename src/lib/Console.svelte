@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import InstanceIcon from "$lib/InstanceIcon.svelte";
+  import { tintVars } from "$lib/tint.svelte";
   import Icon from "$lib/Icon.svelte";
   import { STAGES, STAGE_ORDER, STEP_TITLES, percent } from "$lib/stages";
   import { gb, instLoader } from "$lib/format";
@@ -82,8 +83,8 @@
   </div>
 
   {#if inst}
-    <section class="panel head" aria-label="Estado">
-      <InstanceIcon id={inst.id} size={40} radius={5} />
+    <section class="panel head tinted" style={tintVars(inst.id)} aria-label="Estado">
+      <InstanceIcon id={inst.id} size={72} radius={2} />
       <div class="meta">
         <h2>{inst.name}</h2>
         <span class="secondary">Minecraft {inst.version} · {instLoader(inst).full} · {gb(inst.settings.max_memory_mb)}</span>
@@ -141,29 +142,28 @@
 </div>
 
 <style>
-  .console-page { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; }
+  .console-page { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 10px 20px 20px; min-width: 0; }
   .top { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; }
   .pick select { min-width: 200px; }
 
-  .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
+  .head { display: flex; align-items: center; gap: 16px; padding: 0 18px 0 0; overflow: hidden; flex: none; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
-  .state.prep { color: var(--accent); border-color: var(--focus); background: var(--selected); }
+  .meta h2 { font-size: 34px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state { font-size: 13px; font-weight: 650; color: var(--muted); }
   .state.play { color: var(--ok); }
 
   .progress { display: flex; flex-direction: column; gap: 8px; }
   .headline { display: flex; align-items: baseline; gap: 10px; }
   .count { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--muted); }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
   .steps li { display: flex; align-items: center; gap: 5px; }
   .steps li.done { color: var(--text); }
   .steps li.done :global(svg) { color: var(--accent); }
   .steps li.now { color: var(--accent); font-weight: 600; }
   .n { font-variant-numeric: tabular-nums; }
 
-  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border-radius: var(--radius); overflow: hidden; }
   .logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .chips { display: flex; gap: 3px; }
   .chips button { min-height: 28px; padding: 4px 9px; background: transparent; border-color: transparent; color: var(--muted); font-weight: 500; }
@@ -173,10 +173,10 @@
   .follow { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
   .logbar > button { min-height: 28px; padding: 4px 9px; }
 
-  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: #cdd5c9; }
+  .lines { flex: 1; overflow: auto; padding: 12px 0; font: 12px/1.75 var(--font-mono); color: var(--text); }
   .l { padding: 0 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .l:hover { background: #ffffff06; }
-  .pre { color: #7d8285; }
+  .pre { color: var(--faint); }
   .l.warn .msg { color: var(--warn); }
   .l.error .msg { color: var(--danger); }
   .l.launcher .msg { color: var(--accent); }

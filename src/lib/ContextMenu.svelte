@@ -104,7 +104,7 @@
 <style>
   .menu {
     position: fixed; z-index: 80; min-width: 210px; padding: 5px; display: flex; flex-direction: column; gap: 1px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 24px #0006;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   }
   .entry { position: relative; display: flex; flex-direction: column; }
   .menu button {

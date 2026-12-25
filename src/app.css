@@ -1,56 +1,83 @@
-/* Colección: software de escritorio sobrio y compacto, pensado para bibliotecas grandes.
-   Grafito neutro, paneles planos, bordes de 1 px y radios pequeños.
-   Las paletas solo cambian los tokens de acento (ver src/lib/theme.ts). */
+/* Estantería: cada instancia es un lomo de color a toda la altura de la ventana.
+   Colores planos, sin sombras ni degradados; el fondo queda callado para que manden los lomos.
+   Las paletas cambian fondo y acento (ver src/lib/theme.ts). */
 :root {
   color-scheme: dark;
-  --bg: #202224;
-  --surface: #282a2d;
-  --side: #1b1d1f;
-  --control: #303336;
-  --control-hover: #3a3d40;
-  --line: #393c3f;
-  --text: #f0f0ef;
-  --muted: #a7a9ac;
-  --faint: #8d9093;
-  --radius: 5px;
-  --radius-sm: 4px;
-  --ok: #8fd19e;
-  --warn: #e8c37f;
-  --danger: #efa6a6;
-  --font-ui: "Inter Variable", Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius: 3px;
+  --radius-sm: 3px;
+  --ok: #9ad9a4;
+  --warn: #f0cb7c;
+  --danger: #ffa79c;
+  --font-ui: "Sofia Sans Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Sofia Sans Extra Condensed Variable", "Arial Narrow", var(--font-ui);
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
 
-  /* Ámbar (original) */
-  --accent: #e4b66e;
-  --accent-ink: #292013;
-  --selected: #3b3326;
-  --focus: #bc945c;
+  /* Óxido */
+  --bg: #10272d;
+  --side: #0b1d22;
+  --surface: #17333a;
+  --control: #204149;
+  --control-hover: #2b525b;
+  --line: #2c4e56;
+  --text: #f5efe4;
+  --muted: #a9bdbe;
+  --faint: #8ba3a5;
+  --accent: #ff8552;
+  --accent-ink: #2b0f04;
+  --selected: #3d3a37;
+  --focus: #e07a50;
 }
-:root[data-theme="steel"] { --accent: #9ebbdc; --accent-ink: #1a293a; --selected: #303a48; --focus: #7499c1; }
-:root[data-theme="graphite"] { --accent: #dddeda; --accent-ink: #232627; --selected: #3a3b3b; --focus: #a7abaa; }
+:root[data-theme="garnet"] {
+  --bg: #2b1119; --side: #210b12; --surface: #3a1a24; --control: #4c2531; --control-hover: #5f313f; --line: #5b303c;
+  --text: #fbefe6; --muted: #d0aeb0; --faint: #b8928f; --accent: #f3bd4e; --accent-ink: #2a1a02; --selected: #573422; --focus: #d3a244;
+}
+:root[data-theme="basalt"] {
+  --bg: #1c1c1e; --side: #141416; --surface: #28282a; --control: #343437; --control-hover: #424246; --line: #3f3f43;
+  --text: #f3f1ec; --muted: #b0aeab; --faint: #94928f; --accent: #efece4; --accent-ink: #1c1c1e; --selected: #444347; --focus: #b9b6af;
+}
+
+/* Zona pintada con el color de una instancia. Redefine los tokens, así que los botones
+   y textos normales funcionan dentro sin estilos propios. Necesita `tintVars()` en el style. */
+.tinted, .panel.tinted {
+  background: var(--tint); color: var(--ink); border-color: var(--tint);
+  --text: var(--ink);
+  --muted: color-mix(in srgb, var(--ink) 86%, var(--tint));
+  --faint: var(--muted);
+  --control: color-mix(in srgb, var(--ink) 13%, var(--tint));
+  --control-hover: color-mix(in srgb, var(--ink) 23%, var(--tint));
+  --selected: var(--control-hover);
+  --line: transparent;
+  --focus: var(--ink);
+  --accent: var(--ink);
+  --accent-ink: var(--tint);
+  --ok: var(--ink);
+  --warn: var(--ink);
+  --danger: var(--ink);
+}
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
   margin: 0;
-  font: 13px/1.45 var(--font-ui);
+  font: 14px/1.45 var(--font-ui);
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, p { margin: 0; }
-h1 { font-size: 23px; line-height: 1.25; font-weight: 650; letter-spacing: -0.65px; }
-h2 { font-size: 19px; line-height: 1.3; font-weight: 650; letter-spacing: -0.5px; }
-h3 { font-size: 13px; font-weight: 600; }
+h1, h2 { font-family: var(--font-display); font-weight: 750; line-height: 1; letter-spacing: 0; text-wrap: balance; }
+h1 { font-size: 44px; }
+h2 { font-size: 28px; }
+h3 { font-size: 15px; font-weight: 650; }
 small, .muted { color: var(--muted); }
-.secondary { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.tiny { color: var(--muted); font-size: 11px; }
+.secondary { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.tiny { color: var(--muted); font-size: 12px; }
 .mono { font-family: var(--font-mono); }
 .label { color: var(--muted); font-size: 11px; font-weight: 550; }
 
 input, select, textarea {
-  min-height: 33px; padding: 7px 9px; font: inherit; font-size: 12px; color: var(--text);
+  min-height: 36px; padding: 7px 10px; font: inherit; font-size: 13px; color: var(--text);
   background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); outline: 0;
   text-overflow: ellipsis;
 }
@@ -64,8 +91,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  min-height: 33px; padding: 7px 11px; font: inherit; font-size: 12px; font-weight: 550; line-height: 1.35;
-  color: var(--text); background: var(--control); border: 1px solid var(--line); border-radius: var(--radius);
+  min-height: 36px; padding: 7px 13px; font: inherit; font-size: 13px; font-weight: 550; line-height: 1.35;
+  color: var(--text); background: var(--control); border: 1px solid transparent; border-radius: var(--radius);
   white-space: nowrap; cursor: pointer; transition: background 0.12s, border-color 0.12s;
 }
 button:hover:not(:disabled) { background: var(--control-hover); }
@@ -74,10 +101,10 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.07); }
 button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 button.ghost:hover:not(:disabled) { background: var(--control); color: var(--text); }
-button.icon { min-width: 33px; padding: 7px; }
+button.icon { min-width: 36px; padding: 7px; }
 button.active { background: var(--selected); border-color: var(--focus); color: var(--accent); }
 button.danger { color: var(--danger); }
-button.danger.armed, button.danger.armed:hover:not(:disabled) { background: #4a2a2a; border-color: #8a4b4b; color: #ffd6d6; }
+button.danger.armed, button.danger.armed:hover:not(:disabled) { background: #7a2720; border-color: transparent; color: #ffe9e5; }
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -90,37 +117,34 @@ a:hover { text-decoration: underline; }
 /* Miniatura de instancia: el icono es la portada */
 .thumb {
   display: grid; place-items: center; flex: none; overflow: hidden;
-  background: var(--control); border-radius: var(--radius); box-shadow: inset 0 0 0 1px #ffffff12; color: var(--muted);
+  background: var(--control); border-radius: var(--radius); color: var(--muted);
 }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.panel { background: var(--surface); border: 1px solid transparent; border-radius: var(--radius); }
 
-.bar { height: 6px; background: var(--control); border-radius: 3px; overflow: hidden; }
+.bar { height: 6px; background: var(--control); overflow: hidden; }
 .bar > div { height: 100%; background: var(--accent); transition: width 0.25s; }
 
-/* Ventanas (crear, editar) */
-.backdrop {
-  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
-  padding: 20px; background: #0009; backdrop-filter: blur(2px); overflow: auto;
-}
+/* Crear y editar: panel a toda altura que entra por la derecha */
+.backdrop { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: flex-end; background: #0009; }
 .dialog {
-  width: min(640px, 100%); max-height: calc(100vh - 40px); overflow: auto; display: flex; flex-direction: column;
-  background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 25px 75px #0009;
+  width: min(640px, 100%); height: 100%; overflow: auto; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text); animation: drawer 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+@keyframes drawer { from { transform: translateX(48px); opacity: 0; } }
 .dialog > header, .dialog > form > header {
-  display: flex; align-items: center; gap: 10px; min-height: 45px; padding: 6px 10px 6px 15px;
-  background: var(--side); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 14px 8px 20px; flex: none;
 }
-.dialog header strong { font-size: 14px; font-weight: 650; letter-spacing: -0.3px; }
-.dialog header .what { color: var(--muted); font-size: 12px; }
+.dialog header strong { font: 750 30px/1 var(--font-display); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog header .what { color: var(--muted); font-size: 13px; }
 .dialog header .close { margin-left: auto; }
 .dialog .body { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; }
 .dialog > footer, .dialog > form > footer {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 11px 15px;
-  background: var(--surface); border-top: 1px solid var(--line);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 14px 20px; flex: none;
+  background: var(--side);
 }
-.field { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 11px; font-weight: 500; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 500; min-width: 0; }
 .field input, .field select, .field textarea { width: 100%; }
 
 .brand-mark {
@@ -148,7 +172,7 @@ a:hover { text-decoration: underline; }
 .contents { display: contents; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #3a3d40; border: 3px solid transparent; border-radius: 6px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: var(--control-hover); border: 3px solid transparent; border-radius: 6px; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0.01s !important; } }

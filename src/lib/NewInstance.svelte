@@ -418,10 +418,7 @@
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && !busy && onclose()}>
   <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Nueva instancia">
     <header>
-      <span class="brand-mark"><Icon name="blocks" size={16} stroke={2.2} /></span>
-      <strong>Nexus</strong>
-      <span class="sep"></span>
-      <span class="what">Nueva instancia</span>
+      <strong>Nueva instancia</strong>
       <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose} disabled={busy}><Icon name="close" /></button>
     </header>
 
@@ -701,7 +698,7 @@
 </div>
 
 <style>
-  .wide { width: min(920px, 100%); height: min(700px, 100%); }
+  .wide { width: min(920px, 100%); }
 
   .identity { display: flex; align-items: flex-start; gap: 17px; padding: 15px 17px; background: var(--surface); border-bottom: 1px solid var(--line); flex: none; }
   .pick { display: grid; place-items: center; width: 78px; height: 78px; flex: none; background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
@@ -709,7 +706,7 @@
 
   .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 177px minmax(0, 1fr); }
   .sources { display: flex; flex-direction: column; gap: 3px; padding: 12px 8px; background: var(--side); border-right: 1px solid var(--line); min-width: 0; }
-  .source-heading { color: var(--muted); font-size: 11px; font-weight: 550; padding: 8px 8px 4px; margin-top: 3px; }
+  .source-heading { color: var(--muted); font-size: 12px; font-weight: 550; padding: 8px 8px 4px; margin-top: 3px; }
   .source { justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 8px 7px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
   .source:hover:not(:disabled) { background: var(--control); color: var(--text); }
   .source.on, .source.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 600; }
@@ -730,16 +727,16 @@
     display: grid; grid-template-columns: minmax(78px, 1.1fr) minmax(70px, 0.8fr) minmax(55px, 0.65fr);
     align-items: center; gap: 7px; width: 100%; padding: 7px 9px; white-space: nowrap; text-align: left;
   }
-  .version-header { background: var(--surface); border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  .version-header { background: var(--surface); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
   .version-row { min-height: 31px; background: var(--bg); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; }
   .version-row:hover:not(:disabled) { background: var(--surface); }
   .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); box-shadow: inset 2px 0 var(--focus); }
   .version-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; overflow: hidden; }
   .star { display: grid; color: var(--accent); }
   .star :global(svg) { fill: currentColor; }
-  .col { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .col { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .version-row.on .col { color: var(--text); }
-  .table-foot { color: var(--muted); font-size: 11px; }
+  .table-foot { color: var(--muted); font-size: 12px; }
   .pane .search { background: var(--surface); flex: none; }
 
   .filters { display: flex; flex-direction: column; gap: 12px; padding: 11px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
@@ -755,7 +752,7 @@
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); font-size: 12px;
   }
   .radio.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
-  .loader-version { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+  .loader-version { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .loader-version select { max-width: 240px; }
 
   .drop {
@@ -786,7 +783,7 @@
   .prism-path { display: flex; gap: 6px; flex: none; }
   .prism-path .search { flex: 1; min-width: 0; }
   .installs { display: flex; flex-wrap: wrap; gap: 5px; flex: none; }
-  .install { min-height: 0; padding: 4px 8px; font-size: 11px; font-weight: 400; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .install { min-height: 0; padding: 4px 8px; font-size: 12px; font-weight: 400; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .install.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
   .prism-table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   .prism-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -813,5 +810,5 @@
   }
   .bname { display: flex; align-items: baseline; gap: 10px; }
   .bname a:first-child { display: inline-flex; align-items: center; gap: 5px; }
-  .bpage { font-size: 11px; color: var(--muted); }
+  .bpage { font-size: 12px; color: var(--muted); }
 </style>

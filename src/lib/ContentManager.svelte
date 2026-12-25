@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import InstanceIcon from "$lib/InstanceIcon.svelte";
+  import { tintVars } from "$lib/tint.svelte";
   import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { instLoader } from "$lib/format";
@@ -247,8 +248,8 @@
   {#if !instance}
     <p class="empty">Crea una instancia para gestionar sus mods.</p>
   {:else}
-    <section class="panel head" aria-label="Instancia">
-      <InstanceIcon id={instance.id} size={40} radius={5} />
+    <section class="panel head tinted" style={tintVars(instance.id)} aria-label="Instancia">
+      <InstanceIcon id={instance.id} size={72} radius={2} />
       <div class="meta">
         <h2>{instance.name}</h2>
         <span class="secondary">
@@ -376,14 +377,14 @@
 </div>
 
 <style>
-  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; }
+  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 10px 20px 20px; min-width: 0; }
   .top { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; min-width: 0; }
 
-  .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
+  .head { display: flex; align-items: center; gap: 16px; padding: 0 18px 0 0; overflow: hidden; flex: none; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
+  .meta h2 { font-size: 34px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state { font-size: 13px; font-weight: 650; color: var(--muted); }
   .state.play { color: var(--ok); }
 
   .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: -6px; }
@@ -393,14 +394,14 @@
   }
   .tabs button:hover:not(:disabled) { background: var(--control); color: var(--text); }
   .tabs button.on { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
-  .tabs .count { color: var(--faint); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .tabs .count { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .tabs .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
   .message { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
   .message.warn { color: var(--warn); }
   .message :global(svg) { margin-top: 1px; }
 
-  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--side); border-radius: var(--radius); overflow: hidden; }
   .tablebar, .tablefoot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface); }
   .tablebar { border-bottom: 1px solid var(--line); }
   .tablefoot { border-top: 1px solid var(--line); }
@@ -412,18 +413,18 @@
   .chips button.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
   .chips .n { color: var(--faint); font-variant-numeric: tabular-nums; }
   .chips .n.up { color: var(--accent); }
-  .status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
   .status.ok :global(svg) { color: var(--accent); }
 
   .rows { flex: 1; min-height: 0; overflow-y: auto; }
   .row {
     display: grid; grid-template-columns: 34px 32px minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 128px;
-    align-items: center; gap: 10px; min-height: 46px; padding: 5px 10px; border-bottom: 1px solid #ffffff08;
+    align-items: center; gap: 10px; min-height: 46px; padding: 5px 10px; border-bottom: 1px solid var(--line);
   }
-  .row:hover:not(.header) { background: #ffffff05; }
+  .row:hover:not(.header) { background: var(--surface); }
   .row.header {
     position: sticky; top: 0; z-index: 1; min-height: 0; padding-top: 7px; padding-bottom: 7px;
-    background: var(--side); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 550;
+    background: var(--side); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 550;
   }
   .row.off .ic, .row.off .what, .row.off .ver { opacity: 0.5; }
   .row.off .what strong { text-decoration: line-through; text-decoration-color: #ffffff40; }
@@ -440,17 +441,17 @@
   .ic { width: 30px; height: 30px; border-radius: 4px; }
   .ic img { image-rendering: pixelated; }
   .what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .what strong { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ver { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; font-size: 11px; }
+  .what strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ver { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; font-size: 12px; }
   .ver > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .new { display: flex; align-items: center; gap: 2px; min-width: 0; color: var(--accent); }
   .new > span { overflow: hidden; text-overflow: ellipsis; }
-  .file { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .file > span { overflow: hidden; text-overflow: ellipsis; }
-  .file small { font-family: var(--font-ui); color: var(--faint); font-size: 10.5px; }
+  .file small { font-family: var(--font-ui); color: var(--faint); font-size: 12px; }
   .acts { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
-  .acts .small { min-height: 27px; padding: 4px 8px; font-size: 11.5px; }
+  .acts .small { min-height: 27px; padding: 4px 8px; font-size: 12px; }
   .acts .icon.small { min-width: 27px; padding: 5px; }
 
   .empty-rows { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 44px 12px; color: var(--muted); text-align: center; }

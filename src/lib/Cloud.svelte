@@ -291,14 +291,14 @@
   .cloud { padding: 16px 17px; display: flex; flex-direction: column; gap: 14px; max-width: 900px; }
   .cloud > p { font-size: 12px; line-height: 1.5; margin: 0; }
   .ch { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-  .ch h2 { font-size: 15px; letter-spacing: -0.2px; color: var(--text); }
+  .ch h2 { font-size: 26px; color: var(--text); }
   .grow { flex: 1; }
-  .who { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .small { font-size: 11px; }
+  .who { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { font-size: 12px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
   .tabs { display: flex; gap: 4px; }
-  .link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
+  .link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
   .link:hover:not(:disabled) { background: transparent; color: var(--text); }
   .tabs button { min-height: 0; padding: 6px 10px; border: 0; background: transparent; color: var(--muted); font-weight: 400; }
   .tabs button.on { background: var(--control); color: var(--text); font-weight: 550; }

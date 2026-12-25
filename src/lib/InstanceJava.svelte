@@ -130,8 +130,8 @@
   .dot { flex: none; width: 13px; height: 13px; margin-top: 2px; border: 2px solid var(--muted); border-radius: 50%; }
   .on .dot { border-color: var(--accent); background: radial-gradient(var(--accent) 38%, transparent 42%); }
   .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .txt small { color: var(--muted); font-size: 11px; line-height: 1.35; }
-  .hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+  .txt small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+  .hint { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
   .hint.ok { color: var(--ok); }
   .hint.bad { color: var(--danger, #e5534b); }
   select, input { width: 100%; }

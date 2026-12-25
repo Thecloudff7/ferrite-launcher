@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { instancesApi } from "$lib/api";
+  import { readIconTint } from "$lib/tint.svelte";
 
   // Se pide una sola vez por instancia; `iconChanged` lo renueva al editarlo.
   const cache = new Map<string, Promise<string | null>>();
@@ -9,12 +10,14 @@
   export function iconChanged(id: string, url: string | null) {
     cache.set(id, Promise.resolve(url));
     rev[id] = (rev[id] ?? 0) + 1;
+    readIconTint(id, url);
   }
   function load(id: string) {
     let p = cache.get(id);
     if (!p) {
       p = instancesApi.icon(id).catch(() => null);
       cache.set(id, p);
+      p.then((url) => readIconTint(id, url));
     }
     return p;
   }
@@ -44,5 +47,5 @@
 {/if}
 
 <style>
-  img { flex: none; object-fit: cover; background: var(--control); box-shadow: inset 0 0 0 1px #ffffff12; }
+  img { flex: none; object-fit: cover; background: var(--control); }
 </style>

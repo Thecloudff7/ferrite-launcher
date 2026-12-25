@@ -1,17 +1,18 @@
-// Paletas de Colección: solo cambian los tokens de acento, nunca el layout.
-export type ThemeId = "amber" | "steel" | "graphite";
+// Paletas de Estantería: cambian el fondo de la aplicación y el acento. El color de
+// cada instancia no depende de la paleta (ver tint.svelte.ts).
+export type ThemeId = "oxide" | "garnet" | "basalt";
 
-export const THEMES: { id: ThemeId; name: string; color: string; selection: string }[] = [
-  { id: "amber", name: "Ámbar", color: "#e4b66e", selection: "#3b3326" },
-  { id: "steel", name: "Azul acero", color: "#9ebbdc", selection: "#303a48" },
-  { id: "graphite", name: "Grafito", color: "#dddeda", selection: "#3a3b3b" },
+export const THEMES: { id: ThemeId; name: string; color: string; ground: string }[] = [
+  { id: "oxide", name: "Óxido", color: "#ff8552", ground: "#10272d" },
+  { id: "garnet", name: "Granate", color: "#f3bd4e", ground: "#2b1119" },
+  { id: "basalt", name: "Basalto", color: "#efece4", ground: "#1c1c1e" },
 ];
 
 const KEY = "theme";
 
 export function savedTheme(): ThemeId {
   const v = localStorage.getItem(KEY);
-  return THEMES.some((t) => t.id === v) ? (v as ThemeId) : "amber";
+  return THEMES.some((t) => t.id === v) ? (v as ThemeId) : "oxide";
 }
 
 /** Aplica la paleta a toda la app (diálogos incluidos) y la recuerda. */

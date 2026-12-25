@@ -1,5 +1,6 @@
 <script lang="ts">
-  import "@fontsource-variable/inter";
+  import "@fontsource-variable/sofia-sans";
+  import "@fontsource-variable/sofia-sans-extra-condensed";
   import "../app.css";
   let { children } = $props();
 

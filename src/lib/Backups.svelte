@@ -4,6 +4,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import InstanceIcon from "$lib/InstanceIcon.svelte";
+  import { tintVars } from "$lib/tint.svelte";
   import Icon from "$lib/Icon.svelte";
   import { ago, bytes, instLoader } from "$lib/format";
   import {
@@ -210,8 +211,8 @@
   {#if !instance}
     <p class="empty">Crea una instancia para guardar copias de sus mundos.</p>
   {:else}
-    <section class="panel head" aria-label="Instancia">
-      <InstanceIcon id={instance.id} size={40} radius={5} />
+    <section class="panel head tinted" style={tintVars(instance.id)} aria-label="Instancia">
+      <InstanceIcon id={instance.id} size={72} radius={2} />
       <div class="meta">
         <h2>{instance.name}</h2>
         <span class="secondary">Minecraft {instance.version} · {instLoader(instance).full} · copias de mundos y configuración</span>
@@ -351,15 +352,15 @@
 {/snippet}
 
 <style>
-  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 25px 24px; min-width: 0; overflow-y: auto; }
+  .content-page { position: relative; height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 10px 20px 20px; min-width: 0; overflow-y: auto; }
   .top { display: flex; align-items: center; gap: 8px; }
   .grow { flex: 1; min-width: 0; }
-  .who { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .head { display: flex; align-items: center; gap: 12px; padding: 11px 13px; }
+  .head { display: flex; align-items: center; gap: 16px; padding: 0 18px 0 0; overflow: hidden; flex: none; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .meta h2 { font-size: 15px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .state { font-size: 11px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
+  .meta h2 { font-size: 34px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state { font-size: 13px; font-weight: 650; color: var(--muted); }
   .state.play { color: var(--ok); }
 
   .message { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; overflow-wrap: anywhere; margin: 0; }
@@ -390,7 +391,7 @@
   .info strong { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info .bar { margin-top: 4px; height: 3px; }
-  .warn { color: var(--warn); font-size: 11px; }
+  .warn { color: var(--warn); font-size: 12px; }
   .armed { border-color: var(--focus); color: var(--text); }
   .icon.danger { background: transparent; border-color: transparent; }
   .icon.danger.armed { color: var(--danger); border-color: var(--danger); }

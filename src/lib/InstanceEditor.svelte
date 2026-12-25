@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import InstanceIcon, { iconChanged } from "$lib/InstanceIcon.svelte";
+  import { tintVars } from "$lib/tint.svelte";
   import InstanceJava from "$lib/InstanceJava.svelte";
   import InstanceServers from "$lib/InstanceServers.svelte";
   import Icon from "$lib/Icon.svelte";
@@ -203,10 +204,8 @@
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="dialog editor" role="dialog" aria-modal="true" aria-label="Editar instancia">
     <form class="contents" onsubmit={save}>
-      <header>
-        <span class="brand-mark"><Icon name="blocks" size={16} stroke={2.2} /></span>
+      <header class="tinted" style={tintVars(instance.id)}>
         <strong>{instance.name}</strong>
-        <span class="sep"></span>
         <span class="what">Editar instancia</span>
         <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose}><Icon name="close" /></button>
       </header>
@@ -309,7 +308,7 @@
                 {/each}
               </ul>
             {/if}
-            <p class="tiny">Para copias de seguridad en la nube, usa «Copias» en la barra de herramientas.</p>
+            <p class="tiny">Para copias de seguridad en la nube, usa «Copias» en la ficha de la instancia.</p>
           {:else if current === "screenshots"}
             <div class="bar-row">
               <h3>Capturas</h3>
@@ -375,7 +374,7 @@
 </div>
 
 <style>
-  .editor { width: min(860px, 100%); height: min(600px, calc(100vh - 40px)); overflow: hidden; }
+  .editor { width: min(860px, 100%); overflow: hidden; }
   .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 188px minmax(0, 1fr); }
   .nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); }
   .nav button {
@@ -413,7 +412,7 @@
 
   .grow-col { flex: 1; min-height: 0; }
   .notes { flex: 1; min-height: 260px; resize: none; line-height: 1.6; }
-  .log { flex: 1; min-height: 240px; margin: 0; padding: 10px 12px; overflow: auto; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .log { flex: 1; min-height: 240px; margin: 0; padding: 10px 12px; overflow: auto; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
   .mem { display: flex; flex-direction: column; gap: 9px; }
   .memhead { display: flex; align-items: baseline; justify-content: space-between; }

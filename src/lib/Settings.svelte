@@ -16,12 +16,12 @@
 
   type Section = "appearance" | "java" | "curseforge" | "about";
   type IconName = "circle-dot" | "terminal" | "flame" | "info";
-  // Submenús agrupados; cada sección se ve sola para que Ajustes no sea una lista infinita.
-  const MENU: { group: string; items: { id: Section; label: string; icon: IconName }[] }[] = [
-    { group: "Launcher", items: [{ id: "appearance", label: "Apariencia", icon: "circle-dot" }] },
-    { group: "Juego", items: [{ id: "java", label: "Java y memoria", icon: "terminal" }] },
-    { group: "Integraciones", items: [{ id: "curseforge", label: "CurseForge", icon: "flame" }] },
-    { group: "", items: [{ id: "about", label: "Acerca de", icon: "info" }] },
+  // Cada sección es un lomo, como en la Biblioteca: se abre una cada vez.
+  const MENU: { id: Section; label: string; icon: IconName }[] = [
+    { id: "appearance", label: "Apariencia", icon: "circle-dot" },
+    { id: "java", label: "Java y memoria", icon: "terminal" },
+    { id: "curseforge", label: "CurseForge", icon: "flame" },
+    { id: "about", label: "Acerca de", icon: "info" },
   ];
   let section = $state<Section>("appearance");
   let version = $state("");
@@ -108,23 +108,15 @@
 </script>
 
 <div class="settings">
-  <nav class="subnav" aria-label="Secciones de Ajustes">
-    <h1>Ajustes</h1>
-    {#each MENU as m, i (i)}
-      {#if m.group}<div class="sublabel">{m.group}</div>{:else}<span class="subsep"></span>{/if}
-      {#each m.items as it (it.id)}
-        <button class="subitem" class:on={section === it.id} aria-current={section === it.id ? "page" : undefined} onclick={() => (section = it.id)}>
-          <Icon name={it.icon} size={15} /><span>{it.label}</span>
-        </button>
-      {/each}
-    {/each}
-  </nav>
-
+  {#each MENU as it (it.id)}
+    {#if section !== it.id}
+      <button class="tab" onclick={() => (section = it.id)}><Icon name={it.icon} size={22} /><span>{it.label}</span></button>
+    {:else}
   <div class="content">
+  <h1>{it.label}</h1>
   {#if section === "appearance"}
   <section class="section">
-    <h2 class="section-title">Apariencia</h2>
-    <span class="secondary">Color de acento</span>
+    <h3 class="section-title">Color de la aplicación</h3>
     <div class="samples">
       {#each THEMES as t (t.id)}
         <button
@@ -132,13 +124,10 @@
           class:on={theme === t.id}
           aria-pressed={theme === t.id}
           style:--sample-color={t.color}
-          style:--sample-selection={t.selection}
+          style:--sample-ground={t.ground}
           onclick={() => (theme = t.id)}
         >
-          <span class="preview" aria-hidden="true">
-            <span class="phead"><span class="mark"></span><span class="pline"></span></span>
-            <span class="pbody"><span class="psel"></span><span class="pbtn"></span></span>
-          </span>
+          <span class="preview" aria-hidden="true"><i></i><i></i><i class="wide"></i><i></i></span>
           <span class="slabel">{t.name}{#if theme === t.id}<Icon name="check" size={14} />{/if}</span>
         </button>
       {/each}
@@ -146,7 +135,7 @@
   </section>
   {:else if section === "java"}
   <section class="section">
-    <h2 class="section-title">Java y memoria <span class="tiny">para instancias nuevas</span></h2>
+    <h3 class="section-title">Para instancias nuevas</h3>
     {#if defaults}
       <div class="row">
         <div class="desc">
@@ -168,7 +157,7 @@
   </section>
 
   <section class="section">
-    <h2 class="section-title">Gestión de Java <span class="tiny">descargas automáticas</span></h2>
+    <h3 class="section-title">Descargas automáticas de Java</h3>
     {#if java}
       <div class="row">
         <div class="desc">
@@ -209,7 +198,6 @@
   {/if}
   {:else if section === "curseforge"}
   <section class="section">
-    <h2 class="section-title">CurseForge <span class="tiny">clave de la API</span></h2>
     <div class="row">
       <div class="desc">
         <h3><label for="cf-key">Clave de la API</label></h3>
@@ -245,9 +233,8 @@
   </section>
   {:else}
   <section class="section">
-    <h2 class="section-title">Acerca de</h2>
     <div class="row">
-      <div class="desc"><h3>Versión</h3><span class="secondary">Nexus, launcher de Minecraft hecho en Rust</span></div>
+      <div class="desc"><h3>Versión</h3><span class="secondary">Ferrite, launcher de Minecraft hecho en Rust</span></div>
       <span class="mono">{version ? `v${version}` : "—"}</span>
     </div>
     <div class="row">
@@ -275,47 +262,41 @@
   </section>
   {/if}
   </div>
+    {/if}
+  {/each}
 </div>
 
 <style>
-  .settings { height: 100%; display: grid; grid-template-columns: 190px minmax(0, 1fr); }
-  .subnav { display: flex; flex-direction: column; gap: 2px; padding: 25px 10px; overflow-y: auto; border-right: 1px solid var(--line); }
-  .subnav h1 { padding: 0 8px 10px; }
-  .sublabel { color: var(--muted); padding: 12px 8px 5px; font-size: 11px; font-weight: 550; }
-  .subsep { height: 1px; margin: 10px 4px; background: var(--line); }
-  .subitem {
-    justify-content: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 8px; border: 0; border-radius: 4px;
-    background: transparent; color: var(--muted); font-weight: 400; text-align: left;
+  .settings { height: 100%; display: flex; gap: 4px; padding: 10px 20px 0; }
+  .tab {
+    flex: 0 0 76px; flex-direction: column; justify-content: space-between; padding: 18px 6px; border: 0;
+    border-radius: var(--radius) var(--radius) 0 0; background: var(--control); color: var(--muted);
   }
-  .subitem:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .subitem.on, .subitem.on:hover:not(:disabled) { background: var(--selected); color: var(--text); box-shadow: inset 2px 0 var(--focus); font-weight: 550; }
-  .subitem.on :global(svg) { color: var(--accent); }
-  .content { min-width: 0; overflow-y: auto; padding: 25px 24px; }
+  .tab:hover:not(:disabled) { color: var(--text); }
+  .tab:focus-visible { outline-offset: -4px; }
+  .tab span { writing-mode: vertical-rl; transform: rotate(180deg); font: 750 40px/1.1 var(--font-display); }
+  .content {
+    flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 30px; padding: 24px 28px 40px;
+    background: var(--surface); border-radius: var(--radius) var(--radius) 0 0;
+  }
+  h1 { font-size: 84px; line-height: 0.9; font-weight: 800; }
   .path { max-width: 380px; overflow-wrap: anywhere; text-align: right; font-size: 12px; }
   .section { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
-  .section-title { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
-  .samples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 3px; }
-  .sample {
-    flex-direction: column; align-items: stretch; gap: 11px; padding: 10px; text-align: left; white-space: normal;
-    background: var(--surface); font-weight: 400;
-  }
+  .section-title { font: 700 24px/1.2 var(--font-display); }
+  .samples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 3px; }
+  .sample { flex-direction: column; align-items: stretch; gap: 10px; padding: 8px; text-align: left; white-space: normal; }
   .sample.on, .sample.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
-  .preview { display: flex; flex-direction: column; height: 58px; overflow: hidden; background: var(--side); border: 1px solid var(--line); border-radius: 4px; }
-  .phead { display: flex; align-items: center; gap: 4px; padding: 6px; background: #282a2d; border-bottom: 1px solid #393c3f; }
-  .mark { width: 9px; height: 9px; border-radius: 2px; background: var(--sample-color); }
-  .pline { width: 29px; height: 4px; border-radius: 3px; background: #85888a; }
-  .pbody { flex: 1; display: flex; align-items: center; gap: 5px; padding: 5px; }
-  .psel { width: 35%; height: 22px; border-radius: 3px; background: var(--sample-selection); border-left: 2px solid var(--sample-color); }
-  .pbtn { width: 38%; height: 15px; margin-left: auto; border-radius: 3px; background: var(--sample-color); }
-  .slabel { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 550; }
+  .preview { display: flex; gap: 4px; height: 96px; padding: 14px 12px 0; background: var(--sample-ground); border-radius: 2px; }
+  .preview i { flex: 1; background: color-mix(in srgb, var(--sample-color) 28%, var(--sample-ground)); }
+  .preview i.wide { flex: 5; background: var(--sample-color); }
+  .slabel { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 15px; font-weight: 650; }
   .slabel :global(svg) { color: var(--accent); }
 
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .desc { display: flex; flex-direction: column; gap: 5px; }
   .desc h3 { font-weight: 550; }
   .java { width: 280px; }
   .cf { display: flex; align-items: center; gap: 8px; }
   .cf-input { width: 280px; }
 
-  @media (max-width: 850px) { .samples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
