@@ -455,7 +455,7 @@
             aria-pressed={pane === p.id}
             onclick={() => switchPane(p.id)}
             disabled={busy || !!blocked || (p.id === "curseforge" && !cfAvailable)}
-            title={p.id === "curseforge" && !cfAvailable ? "Falta la clave de CurseForge: añádela en Ajustes" : ""}
+            title={p.id === "curseforge" && !cfAvailable ? "CurseForge no está disponible en esta compilación" : ""}
           >
             <span class="source-icon" style:--source-color={p.color}><Icon name={p.icon} size={14} /></span>
             <span class="source-name">{p.label}</span>

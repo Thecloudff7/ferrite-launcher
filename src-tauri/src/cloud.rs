@@ -289,7 +289,7 @@ pub async fn cloud_restore(
             (inst, vec![])
         }
         Some(PackSource::Curseforge { mod_id, file_id }) => {
-            let cf = cf(&state).await?;
+            let cf = cf(&state)?;
             let file = cf.file(*mod_id, *file_id).await.map_err(err)?;
             let bytes = cf.download_pack(&file).await.map_err(err)?;
             let report = cf

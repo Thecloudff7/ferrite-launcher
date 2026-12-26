@@ -186,7 +186,6 @@ export type CfFile = {
   fileDate: string;
 };
 
-export type CfKeyStatus = { source: "user" | "builtin" | "none"; builtin: boolean };
 
 export const modpacksApi = {
   search: (query: string, offset = 0) => invoke<SearchHit[]>("modrinth_search", { query, offset }),
@@ -195,8 +194,6 @@ export const modpacksApi = {
   importFile: (bytes: Uint8Array) => invoke<PackResult>("import_pack", bytes),
   importPath: (path: string) => invoke<PackResult>("import_pack_file", { path }),
   cfAvailable: () => invoke<boolean>("curseforge_available"),
-  cfKeyStatus: () => invoke<CfKeyStatus>("curseforge_key_status"),
-  setCfKey: (key: string | null) => invoke<CfKeyStatus>("set_curseforge_key", { key }),
   cfSearch: (query: string, offset = 0) => invoke<CfMod[]>("curseforge_search", { query, offset }),
   cfFiles: (modId: number) => invoke<CfFile[]>("curseforge_files", { modId }),
   cfInstall: (file: CfFile) => invoke<PackResult>("curseforge_install", { file }),

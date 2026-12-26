@@ -167,3 +167,9 @@ Sin secreto, la página **Copias** dice que Drive no está configurado.
 
 Para publicar la app, Google pide una página principal y una política de privacidad:
 están en [`docs/`](docs/) listas para GitHub Pages.
+
+## Clave de CurseForge
+
+La clave de la API se incrusta al compilar con la variable `CURSEFORGE_API_KEY`. En el CI sale del
+secreto del repositorio con ese mismo nombre; en local puede ir en `.env.local`. Sin clave, el resto
+del launcher funciona igual y la opción CurseForge aparece desactivada en **Nueva instancia**.
