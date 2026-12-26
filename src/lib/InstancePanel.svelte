@@ -1,12 +1,10 @@
 <script lang="ts">
-  // Ficha de la instancia elegida: su isla, Jugar y lo que se suele querer saber de ella.
+  // Ficha de la instancia elegida: su logo, Jugar y lo que se suele querer saber de ella.
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import Icon from "$lib/Icon.svelte";
-  import InstanceIcon from "$lib/InstanceIcon.svelte";
-  import Island from "$lib/Island.svelte";
-  import { BIOMES } from "$lib/island";
-  import { islands } from "$lib/islands.svelte";
+  import LogoScene from "$lib/LogoScene.svelte";
+  import { logos } from "$lib/logos.svelte";
   import { backupApi, statsApi, type Instance, type StatsItem, type WorldInfo } from "$lib/api";
   import { ago, bytes, duration, gb, instLoader } from "$lib/format";
   import { STAGES, percent } from "$lib/stages";
@@ -34,8 +32,6 @@
 
   const p = $derived(lib.progress[inst.id]);
   const running = $derived(!!lib.running[inst.id]);
-  const island = $derived(islands.of(inst.id));
-  const biome = $derived(BIOMES.find((b) => b.id === island.biome)?.name ?? "");
   const played = $derived(stats.find((s) => s.key === (inst.cloud_id ?? inst.id))?.total_secs ?? 0);
 
   const id = $derived(inst.id);
@@ -57,9 +53,8 @@
 
 <aside class="card" aria-label={`Instancia elegida: ${inst.name}`}>
   <div class="scene">
-    <Island {island} width={340} height={260} />
+    <LogoScene logo={logos.of(inst.id)} onerror={() => logos.set(inst.id, null)} />
     <div class="corner">
-      <button class="icon glass" aria-label="Otra isla" title={`${biome}. Pulsa para cambiar de isla`} onclick={() => islands.reroll(inst.id)}><Icon name="refresh" /></button>
       <button
         class="icon glass"
         class:fav={inst.favorite}
@@ -72,12 +67,9 @@
   </div>
 
   <div class="body">
-    <div class="who">
-      <span class="logo"><InstanceIcon id={inst.id} size={60} radius={14} logoOnly /></span>
-      <div class="names">
-        <h2 title={inst.name}>{inst.name}</h2>
-        <span class="secondary">Minecraft {inst.version} · {instLoader(inst).full}</span>
-      </div>
+    <div class="names">
+      <h2 title={inst.name}>{inst.name}</h2>
+      <span class="secondary">Minecraft {inst.version} · {instLoader(inst).full}</span>
     </div>
 
     {#if !hasAccount}
@@ -140,9 +132,6 @@
   .fav :global(svg) { fill: var(--gold); color: var(--gold); }
 
   .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 22px; }
-  .who { display: flex; align-items: center; gap: 13px; min-width: 0; }
-  .logo { flex: none; display: flex; }
-  .logo:empty { display: none; }
   .names { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   h2 {
     font-size: 21px; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere;

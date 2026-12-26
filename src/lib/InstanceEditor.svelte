@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import InstanceIcon, { iconChanged } from "$lib/InstanceIcon.svelte";
+  import InstanceIcon from "$lib/InstanceIcon.svelte";
   import InstanceJava from "$lib/InstanceJava.svelte";
   import InstanceServers from "$lib/InstanceServers.svelte";
   import Icon from "$lib/Icon.svelte";
-  import { islands } from "$lib/islands.svelte";
+  import { logos } from "$lib/logos.svelte";
   import { bytes, date, instLoader } from "$lib/format";
   import {
     backupApi,
@@ -115,7 +115,7 @@
 
   async function applyIcon(data: string | null) {
     iconMenu = false;
-    await guard(async () => iconChanged(instance.id, await api.setIcon(instance.id, data)));
+    await guard(async () => logos.set(instance.id, await api.setIcon(instance.id, data)));
   }
 
   /** Reduce la imagen a 256 px y la pasa a PNG: pesa poco y siempre es un formato válido. */
@@ -232,8 +232,7 @@
                   <div class="menu" role="menu">
                     <button type="button" role="menuitem" onclick={() => fileInput?.click()}><Icon name="image" />Elegir imagen…</button>
                     {#if hasOriginal}<button type="button" role="menuitem" onclick={() => applyIcon("original")}><Icon name="history" />{originLabel}</button>{/if}
-                    <button type="button" role="menuitem" onclick={() => applyIcon(null)}><Icon name="blocks" />Usar su isla</button>
-                    <button type="button" role="menuitem" onclick={() => islands.reroll(instance.id)}><Icon name="refresh" />Otra isla</button>
+                    <button type="button" role="menuitem" onclick={() => applyIcon(null)}><Icon name="blocks" />{instLoader(instance).cls === "vanilla" ? "Usar el bloque de Minecraft" : `Usar el bloque de ${instLoader(instance).name}`}</button>
                   </div>
                 {/if}
                 <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickImage} />

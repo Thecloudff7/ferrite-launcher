@@ -6,7 +6,6 @@
   import Instances from "$lib/Instances.svelte";
   import Console from "$lib/Console.svelte";
   import Settings from "$lib/Settings.svelte";
-  import { islands } from "$lib/islands.svelte";
   import NewInstance from "$lib/NewInstance.svelte";
   import InstanceEditor from "$lib/InstanceEditor.svelte";
   import ContentManager from "$lib/ContentManager.svelte";
@@ -59,10 +58,6 @@
     toast = text;
     const t = setTimeout(() => (toast = ""), 4000);
     return () => clearTimeout(t);
-  });
-
-  $effect(() => {
-    if (lib.loaded) islands.sync(lib.instances.map((i) => i.id));
   });
 
   $effect(() => applyTheme(theme));
@@ -224,9 +219,8 @@
 </div>
 
 {#if creating}
-  <NewInstance groupNames={lib.groupNames} oncreated={(l, island) => {
-    const fresh = lib.adopt(l);
-    if (fresh && island) islands.set(fresh.id, island);
+  <NewInstance groupNames={lib.groupNames} oncreated={(l) => {
+    lib.adopt(l);
     lib.status = "Instancia creada";
     page = "library";
   }} onclose={() => (creating = false)} />
