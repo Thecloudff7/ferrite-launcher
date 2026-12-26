@@ -2,8 +2,8 @@
   // Tiempo jugado por instancia. Se mide al lanzar y se suma con los demás PCs de la cuenta del launcher.
   import { listen } from "@tauri-apps/api/event";
   import { onMount } from "svelte";
-  import IslandThumb from "$lib/IslandThumb.svelte";
-  import { islands } from "$lib/islands.svelte";
+  import LogoImage from "$lib/LogoImage.svelte";
+  import { defaultLogo } from "$lib/logos.svelte";
   import InstanceIcon from "$lib/InstanceIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import { statsApi, type StatsItem, type StatsView } from "$lib/api";
@@ -93,7 +93,7 @@
           {@const pct = most ? Math.max(2, Math.round((i.total_secs / most) * 100)) : 0}
           <li>
             <button class="row" aria-expanded={open === i.key} onclick={() => (open = open === i.key ? null : i.key)}>
-              {#if inst}<InstanceIcon id={inst.id} size={56} radius={14} />{:else}<IslandThumb island={islands.of(i.key)} size={56} radius={14} />{/if}
+              {#if inst}<InstanceIcon id={inst.id} size={56} radius={14} />{:else}<LogoImage logo={defaultLogo(null)} size={56} radius={14} />{/if}
               <span class="info">
                 <strong>{inst?.name ?? i.name ?? i.key}</strong>
                 <small class="tiny">

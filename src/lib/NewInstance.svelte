@@ -4,9 +4,9 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
-  import IslandPicture from "$lib/Island.svelte";
-  import IslandThumb from "$lib/IslandThumb.svelte";
-  import { islands, randomIsland, type Island } from "$lib/islands.svelte";
+  import LogoImage from "$lib/LogoImage.svelte";
+  import LogoScene from "$lib/LogoScene.svelte";
+  import { defaultLogo } from "$lib/logos.svelte";
   import { compact } from "$lib/format";
   import { baseName, isPack, onFileDrop, packName, pickFolder, pickPack } from "$lib/files";
   import {
@@ -29,7 +29,7 @@
     groupNames,
     oncreated,
     onclose,
-  }: { groupNames: string[]; oncreated: (list: Instance[], island: Island | null) => void; onclose: () => void } = $props();
+  }: { groupNames: string[]; oncreated: (list: Instance[]) => void; onclose: () => void } = $props();
 
   type Pane = "custom" | "prism" | "import" | "modrinth" | "curseforge";
   type Hit = { id: string; title: string; author: string; description: string; icon: string | null; downloads: number };
@@ -58,8 +58,6 @@
   };
 
   let pane = $state<Pane>("custom");
-  /** La isla que tendrá la instancia: la que se ve en el diálogo es la que se queda. */
-  let island = $state(randomIsland());
   let name = $state("");
   let group = $state("");
   let busy = $state(false);
@@ -292,7 +290,7 @@
       }
     }
     prismCurrent = null;
-    oncreated(await api.list(), chosen.length === 1 ? $state.snapshot(island) : null);
+    oncreated(await api.list());
     if (failed.length) {
       // Quedan marcadas solo las que fallaron, para reintentar
       prismSelected = failedPaths;
@@ -335,10 +333,13 @@
             : ""
           : (openHit?.title ?? ""),
   );
-  /** Con una sola instancia de Prism marcada, su icono real en la vista previa. */
-  const prismPreviewIcon = $derived(
-    pane === "prism" && prismChosen.length === 1 ? (prismChosen[0].icon ?? null) : null,
-  );
+  /** El logo que tendrá la instancia, hasta donde se sabe antes de crearla. */
+  const preview = $derived.by(() => {
+    if (pane === "custom") return defaultLogo(loader);
+    const one = pane === "prism" && prismChosen.length === 1 ? prismChosen[0] : null;
+    const src = one ? one.icon : pane === "modrinth" || pane === "curseforge" ? openHit?.icon : null;
+    return src ? { src, own: true } : defaultLogo(one?.loader);
+  });
   const canSubmit = $derived(
     !busy &&
       (pane === "custom"
@@ -366,7 +367,7 @@
     // El nombre y el grupo del diálogo mandan sobre los del modpack
     const finalName = name.trim() || fallbackName || res.instance.name;
     const list = await api.update(res.instance.id, { name: finalName, group: group.trim() });
-    oncreated(list, $state.snapshot(island));
+    oncreated(list);
     if (res.blocked.length) blocked = { instanceId: res.instance.id, files: res.blocked };
     else onclose();
   }
@@ -379,7 +380,7 @@
     progress = null;
     try {
       if (pane === "custom") {
-        oncreated(await api.create(name.trim() || version, version, loader || null, group.trim() || null, loader ? loaderVersion : null), $state.snapshot(island));
+        oncreated(await api.create(name.trim() || version, version, loader || null, group.trim() || null, loader ? loaderVersion : null));
         onclose();
       } else if (pane === "import") {
         // Al importar, el nombre sale del archivo (el que se ve en el campo)
@@ -428,12 +429,7 @@
 
     <div class="identity">
       <span class="pick">
-        {#if prismPreviewIcon}
-          <img src={prismPreviewIcon} alt="" />
-        {:else}
-          <IslandPicture {island} width={150} height={120} />
-          <button type="button" class="icon reroll" aria-label="Otra isla" title="Otra isla" onclick={() => (island = randomIsland(island.biome))}><Icon name="refresh" size={15} /></button>
-        {/if}
+        <LogoScene logo={preview} />
       </span>
       <div class="fields">
         <label class="field">Nombre<input bind:value={name} maxlength="70" placeholder={suggested || (pane === "custom" ? "Mi instancia" : pane === "prism" ? "El de Prism" : "El del modpack")} /></label>
@@ -602,7 +598,7 @@
                     {#if inst.icon}
                       <img class="prism-icon" src={inst.icon} alt="" width="40" height="40" />
                     {:else}
-                      <IslandThumb island={islands.of(inst.name)} size={40} radius={10} />
+                      <LogoImage logo={defaultLogo(inst.loader)} size={40} radius={10} />
                     {/if}
                     <span class="desc">
                       <strong>{inst.name}</strong>
@@ -707,8 +703,6 @@
 
   .identity { display: flex; align-items: center; gap: 18px; padding: 2px 22px 18px; flex: none; }
   .pick { position: relative; width: 150px; height: 108px; flex: none; overflow: hidden; border-radius: 16px; }
-  .pick img { width: 100%; height: 100%; object-fit: cover; }
-  .reroll, .reroll:hover:not(:disabled) { position: absolute; right: 7px; bottom: 7px; min-width: 30px; min-height: 30px; padding: 6px; border-radius: 9px; background: #0009; color: #fff; }
   .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
 
   .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 194px minmax(0, 1fr); }

@@ -139,7 +139,10 @@ pub async fn fetch_icon(http: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
 pub async fn project_icon(http: &reqwest::Client, project: &str) -> Option<Vec<u8>> {
     #[derive(Deserialize)]
     struct P {
+        /// Reducido a 96 px.
         icon_url: Option<String>,
+        /// Tal como lo subió el autor.
+        raw_icon_url: Option<String>,
     }
     let p: P = http
         .get(format!("{API}/project/{project}"))
@@ -151,7 +154,31 @@ pub async fn project_icon(http: &reqwest::Client, project: &str) -> Option<Vec<u
         .json()
         .await
         .ok()?;
+    if let Some(raw) = &p.raw_icon_url
+        && let Some(icon) = fetch_icon(http, raw).await
+    {
+        return Some(icon);
+    }
     fetch_icon(http, &p.icon_url?).await
+}
+
+/// Proyecto al que pertenece un archivo publicado en Modrinth, por su SHA-1.
+pub async fn project_of_file(http: &reqwest::Client, sha1: &str) -> Option<String> {
+    #[derive(Deserialize)]
+    struct V {
+        project_id: String,
+    }
+    let v: V = http
+        .get(format!("{API}/version_file/{sha1}?algorithm=sha1"))
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+    Some(v.project_id)
 }
 
 /// Una versión concreta por su id.

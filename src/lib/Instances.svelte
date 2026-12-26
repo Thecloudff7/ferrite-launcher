@@ -1,9 +1,9 @@
 <script lang="ts">
   import InstanceIcon from "$lib/InstanceIcon.svelte";
+  import LogoScene from "$lib/LogoScene.svelte";
+  import { defaultLogo, logos } from "$lib/logos.svelte";
   import Icon from "$lib/Icon.svelte";
   import InstancePanel from "$lib/InstancePanel.svelte";
-  import Island from "$lib/Island.svelte";
-  import { islands } from "$lib/islands.svelte";
   import { percent, STAGES } from "$lib/stages";
   import { ago, instLoader } from "$lib/format";
   import { instancesApi as api, type Instance } from "$lib/api";
@@ -113,7 +113,6 @@
       },
       "sep",
       { label: "Carpeta de la instancia", icon: "folder-open", onclick: () => lib.openFolder(inst) },
-      { label: "Otra isla", icon: "refresh", onclick: () => islands.reroll(inst.id) },
       { label: "Copiar instancia", icon: "copy", disabled: running, onclick: () => lib.duplicate(inst) },
       "sep",
       confirmDelete
@@ -123,7 +122,7 @@
   });
 
   const current = $derived(lib.selected);
-  // Columnas de la cuadrícula: con pocas instancias las islas son más grandes, y los grupos
+  // Columnas de la cuadrícula: con pocas instancias los logos son más grandes, y los grupos
   // pequeños comparten fila en vez de dejarla medio vacía.
   const GAP = 18;
   let width = $state(0);
@@ -171,7 +170,7 @@
       {/if}
       <span class="grow"></span>
       <div class="viewtools" role="group" aria-label="Vista">
-        <button class="ghost icon" class:on={lib.layout === "grid"} aria-pressed={lib.layout === "grid"} aria-label="Islas" title="Islas" onclick={() => lib.setLayout("grid")}><Icon name="grid" /></button>
+        <button class="ghost icon" class:on={lib.layout === "grid"} aria-pressed={lib.layout === "grid"} aria-label="Cuadrícula" title="Cuadrícula" onclick={() => lib.setLayout("grid")}><Icon name="grid" /></button>
         <button class="ghost icon" class:on={lib.layout === "list"} aria-pressed={lib.layout === "list"} aria-label="Lista" title="Lista" onclick={() => lib.setLayout("list")}><Icon name="list" /></button>
       </div>
     </div>
@@ -181,8 +180,8 @@
     <div class="scroll">
     {#if lib.instances.length === 0}
       <div class="empty">
-        <span class="empty-art"><Island island={{ biome: "plains", seed: "primera" }} width={260} height={200} /></span>
-        <h2>Aún no tienes ninguna isla</h2>
+        <span class="empty-art"><LogoScene logo={defaultLogo(null)} /></span>
+        <h2>Aún no tienes ninguna instancia</h2>
         <p>Crea una instancia desde cero o importa un modpack de Modrinth, CurseForge o Prism.</p>
         <button class="primary" onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
       </div>
@@ -215,8 +214,7 @@
                   ondblclick={() => canPlay(inst) && lib.play(inst)}
                 >
                   <span class="scene">
-                    <Island island={islands.of(inst.id)} />
-                    <span class="logo"><InstanceIcon id={inst.id} size={56} radius={12} logoOnly /></span>
+                    <LogoScene logo={logos.of(inst.id)} onerror={() => logos.set(inst.id, null)} />
                     {#if inst.favorite}<span class="fav"><Icon name="star" size={15} /><span class="sr-only">Favorita</span></span>{/if}
                     {#if live}<span class="tag"><i></i>En juego</span>{/if}
                     {#if busy}<span class="bar"><div style:width={`${percent(busy)}%`}></div></span>{/if}
@@ -322,10 +320,8 @@
     position: relative; display: block; width: 100%; aspect-ratio: 5 / 4; margin-bottom: 9px; overflow: hidden; border-radius: 16px;
     transition: box-shadow 0.15s;
   }
-  .tile:hover .scene :global(canvas) { transform: translateY(-5%); }
+  .tile:hover .scene :global(img) { transform: translateY(-4%); }
   .tile.on .scene { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
-  .logo { position: absolute; left: 10px; bottom: 10px; display: flex; }
-  .logo :global(img) { box-shadow: 0 3px 12px #0008; }
   .fav { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #0009; color: var(--gold); }
   .fav :global(svg), .fav-inline :global(svg) { fill: currentColor; }
   .tag { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9px; background: #000b; color: var(--ok); font-size: 12px; font-weight: 500; }

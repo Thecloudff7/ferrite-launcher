@@ -282,6 +282,13 @@ async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdR
     let instance = modrinth::import(&state.http, &state.instances, &bytes, group, &progress(app))
         .await
         .map_err(err)?;
+    // Un .mrpack suelto no trae logo, pero si es de Modrinth se reconoce por su contenido
+    let sha1 = launcher_core::download::sha1_hex(&bytes);
+    if let Some(project) = modrinth::project_of_file(&state.http, &sha1).await
+        && let Some(icon) = modrinth::project_icon(&state.http, &project).await
+    {
+        let _ = state.instances.set_icon(&instance.id, &icon).await;
+    }
     Ok(PackResult {
         instance,
         blocked: vec![],
