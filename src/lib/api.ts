@@ -90,6 +90,8 @@ export const instancesApi = {
   list: () => invoke<Instance[]>("list_instances"),
   /** Logo del modpack como data URL; `null` = usa el icono por defecto. */
   icon: (id: string) => invoke<string | null>("instance_icon", { id }),
+  /** Busca el logo del modpack para una instancia sin icono; `null` si no se reconoce. */
+  findIcon: (id: string) => invoke<string | null>("find_instance_icon", { id }),
   /** Icono con el que llegó la instancia (modpack o Prism); `null` si no trajo ninguno. */
   originalIcon: (id: string) => invoke<string | null>("instance_original_icon", { id }),
   /** Imagen en base64/data URL = icono propio; `"original"` = el que traía; `null` = predeterminado. Devuelve el icono resultante. */

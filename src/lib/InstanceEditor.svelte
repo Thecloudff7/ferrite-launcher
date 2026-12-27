@@ -232,7 +232,7 @@
                   <div class="menu" role="menu">
                     <button type="button" role="menuitem" onclick={() => fileInput?.click()}><Icon name="image" />Elegir imagen…</button>
                     {#if hasOriginal}<button type="button" role="menuitem" onclick={() => applyIcon("original")}><Icon name="history" />{originLabel}</button>{/if}
-                    <button type="button" role="menuitem" onclick={() => applyIcon(null)}><Icon name="blocks" />{instLoader(instance).cls === "vanilla" ? "Usar el bloque de Minecraft" : `Usar el bloque de ${instLoader(instance).name}`}</button>
+                    <button type="button" role="menuitem" onclick={() => applyIcon(null)}><Icon name="blocks" />Usar un bloque de Minecraft</button>
                   </div>
                 {/if}
                 <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickImage} />

@@ -2,12 +2,12 @@
 
 use launcher_core::auth::{Account, MicrosoftAuth};
 use launcher_core::install::{Installer, Progress};
-use launcher_core::instance::{Instance, InstancePatch, InstanceSettings};
+use launcher_core::instance::{Instance, InstancePatch, InstanceSettings, PackSource};
 use launcher_core::loader::{self, LoaderKind, LoaderSpec, LoaderVersion};
 use launcher_core::meta::{VersionManifest, VersionSummary, VersionType};
 use launcher_core::os::Env;
 use launcher_core::servers::{self, Server, ServerInput};
-use launcher_core::{Error, launch};
+use launcher_core::{Error, launch, modrinth, packs};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -56,6 +56,45 @@ pub async fn list_instances(state: State<'_, AppState>) -> CmdResult<Vec<Instanc
 #[tauri::command]
 pub async fn instance_icon(state: State<'_, AppState>, id: String) -> CmdResult<Option<String>> {
     Ok(state.instances.icon_data_url(&id).await)
+}
+
+/// Busca el logo de una instancia que no tiene: el de otra del mismo modpack o, si no hay,
+/// el que publica la plataforma. A internet solo va el id del modpack, nunca el nombre que
+/// le haya puesto el usuario. `None` si no se reconoce o si el usuario quitó el icono.
+#[tauri::command]
+pub async fn find_instance_icon(
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<Option<String>> {
+    let inst = state.instances.get(&id).await.map_err(err)?;
+    if state.instances.wants_icon(&id).await {
+        let icon = match packs::sibling_icon(&state.instances, &inst).await {
+            Some(icon) => Some(icon),
+            None => published_icon(&state, &inst).await,
+        };
+        // Mientras se descargaba, el usuario ha podido elegir otro
+        if let Some(icon) = icon
+            && state.instances.wants_icon(&id).await
+        {
+            state.instances.set_icon(&id, &icon).await.map_err(err)?;
+        }
+    }
+    Ok(state.instances.icon_data_url(&id).await)
+}
+
+async fn published_icon(state: &AppState, inst: &Instance) -> Option<Vec<u8>> {
+    match &inst.source {
+        Some(PackSource::Modrinth { project_id, .. }) => {
+            modrinth::project_icon(&state.http, project_id).await
+        }
+        Some(PackSource::Curseforge { mod_id, .. }) => {
+            state.curseforge.as_ref()?.mod_icon(*mod_id).await
+        }
+        None => {
+            let slug = packs::known_slug(&inst.name)?;
+            state.curseforge.as_ref()?.icon_by_slug(slug).await
+        }
+    }
 }
 
 /// Icono con el que llegó la instancia (modpack o Prism), si lo hay.

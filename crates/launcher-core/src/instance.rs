@@ -120,6 +120,8 @@ impl Default for InstanceSettings {
 const ICON_FILE: &str = "icon";
 /// Copia del icono con el que llegó la instancia (modpack o Prism), para poder volver a él.
 const ICON_ORIGIN_FILE: &str = "icon.orig";
+/// Marca de que el usuario quitó el icono: no hay que buscarle otro.
+const ICON_NONE_FILE: &str = "icon.none";
 const MAX_ICON_BYTES: usize = 2 * 1024 * 1024;
 
 /// Tipo MIME de una imagen por sus primeros bytes (PNG, JPEG, WebP o GIF).
@@ -182,7 +184,7 @@ impl InstanceManager {
     pub async fn set_icon(&self, id: &str, bytes: &[u8]) -> Result<()> {
         Self::check_icon(bytes)?;
         crate::download::write_atomic(&self.icon_origin_path(id), bytes).await?;
-        crate::download::write_atomic(&self.icon_path(id), bytes).await
+        self.write_icon(id, bytes).await
     }
 
     /// Icono elegido por el usuario. Si la instancia traía uno propio y aún no estaba
@@ -194,13 +196,35 @@ impl InstanceManager {
         {
             crate::download::write_atomic(&self.icon_origin_path(id), &current).await?;
         }
-        crate::download::write_atomic(&self.icon_path(id), bytes).await
+        self.write_icon(id, bytes).await
+    }
+
+    async fn write_icon(&self, id: &str, bytes: &[u8]) -> Result<()> {
+        crate::download::write_atomic(&self.icon_path(id), bytes).await?;
+        remove_if_exists(&self.icon_none_path(id)).await
+    }
+
+    fn icon_none_path(&self, id: &str) -> PathBuf {
+        self.dir(id).join(ICON_NONE_FILE)
+    }
+
+    /// No tiene icono y el usuario no lo ha quitado a propósito: se le puede buscar uno.
+    pub async fn wants_icon(&self, id: &str) -> bool {
+        !exists(&self.icon_path(id)).await && !exists(&self.icon_none_path(id)).await
+    }
+
+    /// Icono con el que llegó la instancia o, sin copia guardada, el actual.
+    pub async fn original_icon(&self, id: &str) -> Option<Vec<u8>> {
+        match tokio::fs::read(self.icon_origin_path(id)).await {
+            Ok(bytes) => Some(bytes),
+            Err(_) => tokio::fs::read(self.icon_path(id)).await.ok(),
+        }
     }
 
     /// Vuelve al icono con el que llegó la instancia.
     pub async fn restore_icon(&self, id: &str) -> Result<()> {
         match tokio::fs::read(self.icon_origin_path(id)).await {
-            Ok(orig) => crate::download::write_atomic(&self.icon_path(id), &orig).await,
+            Ok(orig) => self.write_icon(id, &orig).await,
             // Instancias anteriores a esta copia: mientras no se cambie, el actual es el original.
             Err(_) if exists(&self.icon_path(id)).await => Ok(()),
             Err(_) => Err(Error::Other(
@@ -211,11 +235,8 @@ impl InstanceManager {
 
     /// Quita el icono: se muestra el predeterminado.
     pub async fn clear_icon(&self, id: &str) -> Result<()> {
-        match tokio::fs::remove_file(self.icon_path(id)).await {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.into()),
-        }
+        crate::download::write_atomic(&self.icon_none_path(id), b"").await?;
+        remove_if_exists(&self.icon_path(id)).await
     }
 
     /// Icono original (modpack/Prism) como `data:` URL, para ofrecerlo en el selector.
@@ -445,6 +466,13 @@ async fn data_url(path: &Path, id: &str) -> Option<String> {
     ))
 }
 
+async fn remove_if_exists(p: &Path) -> Result<()> {
+    match tokio::fs::remove_file(p).await {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
 async fn exists(p: &Path) -> bool {
     tokio::fs::try_exists(p).await.unwrap_or(false)
 }
@@ -465,6 +493,23 @@ pub fn slugify(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn removed_icon_is_not_searched_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = InstanceManager::new(tmp.path());
+        let id = m.create("Pack", "1.21.1", None, None).await.unwrap().id;
+        let png = b"\x89PNG\r\n\x1a\n0000";
+        assert!(m.wants_icon(&id).await);
+        m.set_icon(&id, png).await.unwrap();
+        assert!(!m.wants_icon(&id).await);
+        m.clear_icon(&id).await.unwrap();
+        assert_eq!(m.icon_data_url(&id).await, None);
+        assert!(!m.wants_icon(&id).await);
+        // El original sigue ahí para volver a él
+        m.restore_icon(&id).await.unwrap();
+        assert!(m.icon_data_url(&id).await.is_some());
+    }
 
     #[tokio::test]
     async fn icon_roundtrip_and_rejects_non_images() {
