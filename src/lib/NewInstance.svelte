@@ -597,7 +597,7 @@
                     {#if inst.icon}
                       <img class="prism-icon" src={inst.icon} alt="" width="40" height="40" />
                     {:else}
-                      <LogoImage logo={defaultLogo(inst.loader)} size={40} radius={10} />
+                      <LogoImage logo={defaultLogo(inst.loader)} size={40} />
                     {/if}
                     <span class="desc">
                       <strong>{inst.name}</strong>
@@ -633,7 +633,7 @@
                 {#each hits as hit (hit.id)}
                   <li>
                     <button type="button" class="catalog-row" class:on={openHit?.id === hit.id} aria-pressed={openHit?.id === hit.id} onclick={() => chooseHit(hit)}>
-                      <span class="thumb cat">{#if hit.icon}<img src={hit.icon} alt="" />{:else}<DefaultIcon seed={hit.id} size={48} radius={10} />{/if}</span>
+                      <span class="thumb cat">{#if hit.icon}<img src={hit.icon} alt="" />{:else}<DefaultIcon seed={hit.id} size={48} />{/if}</span>
                       <span class="desc">
                         <strong>{hit.title}</strong>
                         <span class="tiny">{hit.author ? `${hit.author} · ` : ""}{compact(hit.downloads)} descargas</span>
@@ -688,10 +688,10 @@
         {/if}
       </div>
       {#if blocked}
-        <button type="button" class="primary act" onclick={onclose}><Icon name="check" />Hecho</button>
+        <button type="button" class="primary act" onclick={onclose}>Hecho</button>
       {:else}
-        <button type="button" onclick={onclose} disabled={busy}><Icon name="close" />Cancelar</button>
-        <button type="button" class="primary act" onclick={() => submit()} disabled={!canSubmit}>{#if busy}<Icon name="spinner" />{:else}<Icon name="check" />{/if}{submitLabel}</button>
+        <button type="button" onclick={onclose} disabled={busy}>Cancelar</button>
+        <button type="button" class="primary act" onclick={() => submit()} disabled={!canSubmit}>{#if busy}<Icon name="spinner" />{/if}{submitLabel}</button>
       {/if}
     </footer>
   </div>
@@ -701,7 +701,7 @@
   .wide { width: min(980px, 100%); height: min(760px, 100%); }
 
   .identity { display: flex; align-items: center; gap: 18px; padding: 2px 22px 18px; flex: none; }
-  .pick { position: relative; width: 150px; height: 108px; flex: none; overflow: hidden; border-radius: 16px; }
+  .pick { position: relative; width: 150px; height: 108px; flex: none; overflow: hidden; border-radius: var(--radius); }
   .fields { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px 12px; }
 
   .content { flex: 1; min-height: 0; display: grid; grid-template-columns: 194px minmax(0, 1fr); }
@@ -709,10 +709,10 @@
   .source-heading { color: var(--muted); font-size: 12px; padding: 8px 10px 4px; }
   .source { justify-content: flex-start; gap: 10px; width: 100%; min-height: 0; padding: 8px 9px; border: 0; background: transparent; color: var(--muted); font-weight: 400; text-align: left; }
   .source:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .source.on, .source.on:hover:not(:disabled) { background: var(--control); color: var(--text); font-weight: 500; }
+  .source.on, .source.on:hover:not(:disabled) { background: var(--pick); color: var(--text); font-weight: 500; }
   .source-icon {
-    display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 8px;
-    color: var(--source-color); background: color-mix(in srgb, var(--source-color) 13%, transparent);
+    display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: var(--radius);
+    color: var(--source-color);
   }
   .source-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
@@ -721,7 +721,7 @@
 
   .version-area { flex: 1 0 230px; height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 155px; gap: 12px; align-items: start; }
   .version-list { min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-  .version-table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; overflow: hidden; }
+  .version-table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   .tbody { flex: 1; overflow-y: auto; }
   .version-header, .version-row {
     display: grid; grid-template-columns: minmax(78px, 1.1fr) minmax(70px, 0.8fr) minmax(55px, 0.65fr);
@@ -730,16 +730,16 @@
   .version-header { font-size: 12px; color: var(--faint); }
   .version-row { min-height: 34px; background: transparent; border: 0; border-radius: 0; font-weight: 400; }
   .version-row:hover:not(:disabled) { background: var(--control); }
-  .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--selected); }
+  .version-row.on, .version-row.on:hover:not(:disabled) { background: var(--pick); color: var(--text); }
   .version-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; overflow: hidden; }
   .star { display: grid; color: var(--gold); }
   .star :global(svg) { fill: currentColor; }
   .col { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .version-row.on .col { color: var(--text); }
   .table-foot { color: var(--muted); font-size: 12px; }
-  .pane .search { background: var(--surface); flex: none; }
+  .pane .search { flex: none; }
 
-  .filters { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--surface); border-radius: 14px; min-width: 0; }
+  .filters { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 0 4px; min-width: 0; }
   .filter-list { display: flex; flex-direction: column; gap: 10px; }
   .check { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; line-height: 1.3; }
   .check:has(input:checked) { color: var(--text); }
@@ -749,15 +749,15 @@
   .loaders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
   .radio {
     display: flex; align-items: center; gap: 7px; min-width: 0; padding: 10px 11px; line-height: 1.2; cursor: pointer;
-    background: var(--surface); border: 1px solid transparent; border-radius: var(--radius); color: var(--muted);
+    border: 1px solid var(--edge); border-radius: var(--radius); color: var(--muted);
   }
-  .radio.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
+  .radio.on { background: var(--pick); border-color: var(--focus); color: var(--text); }
   .loader-version { display: flex; align-items: center; gap: 10px; color: var(--muted); }
   .loader-version select { max-width: 240px; }
 
   .drop {
     flex: 1; flex-direction: column; gap: 10px; padding: 24px; text-align: center; white-space: normal; font-weight: 400;
-    background: var(--surface); border: 2px dashed var(--control-hover); border-radius: 16px; color: var(--text);
+    border: 2px dashed var(--edge); border-radius: var(--radius); color: var(--text);
   }
   .drop :global(svg) { color: var(--accent); }
   .drop:hover:not(:disabled), .drop.dragging { background: var(--selected); border-color: var(--focus); }
@@ -768,9 +768,9 @@
   .catalog { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
   .catalog-row {
     justify-content: flex-start; gap: 11px; width: 100%; padding: 8px; text-align: left; white-space: normal; font-weight: 400;
-    background: var(--surface);
+    border-color: var(--line);
   }
-  .catalog-row.on, .catalog-row.on:hover:not(:disabled) { background: var(--selected); border-color: var(--focus); }
+  .catalog-row.on, .catalog-row.on:hover:not(:disabled) { background: var(--pick); color: var(--text); border-color: var(--focus); }
   .thumb.cat { width: 48px; height: 48px; }
   .desc { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .desc strong { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -784,13 +784,13 @@
   .prism-path .search { flex: 1; min-width: 0; }
   .installs { display: flex; flex-wrap: wrap; gap: 5px; flex: none; }
   .install { min-height: 0; padding: 6px 10px; font-size: 12px; font-weight: 400; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .install.on { background: var(--selected); border-color: var(--focus); color: var(--text); }
-  .prism-table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; overflow: hidden; }
+  .install.on { background: var(--pick); border-color: var(--focus); color: var(--text); }
+  .prism-table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   .prism-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
   .prism-row { display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; }
   .prism-row:hover { background: var(--control); }
-  .prism-row.on { background: var(--selected); }
-  .prism-icon { border-radius: 10px; object-fit: cover; flex: none; image-rendering: auto; }
+  .prism-row.on { background: var(--pick); color: var(--text); }
+  .prism-icon { border-radius: var(--radius); object-fit: cover; flex: none; image-rendering: auto; }
   .prism-row .desc strong { font-size: 13px; }
 
   .blocked { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
@@ -805,7 +805,7 @@
   /* Ventana baja: la cabecera cede sitio a la lista */
   @media (max-height: 720px) {
     .identity { padding-bottom: 12px; }
-    .pick { width: 96px; height: 68px; border-radius: 12px; }
+    .pick { width: 96px; height: 68px; border-radius: var(--radius); }
     .heading { display: none; }
   }
   @media (max-width: 850px) {

@@ -205,7 +205,7 @@
   <div class="dialog editor" role="dialog" aria-modal="true" aria-label="Editar instancia">
     <form class="contents" onsubmit={save}>
       <header>
-        <InstanceIcon id={instance.id} size={34} radius={9} />
+        <InstanceIcon id={instance.id} size={34} />
         <strong>{instance.name}</strong>
         <span class="what">Editar instancia</span>
         <button type="button" class="ghost icon close" aria-label="Cerrar" onclick={onclose}><Icon name="close" /></button>
@@ -225,7 +225,7 @@
             <div class="identity">
               <div class="iconwrap">
                 <button type="button" class="pick" onclick={openIconMenu} aria-haspopup="menu" aria-expanded={iconMenu} title="Cambiar icono">
-                  <InstanceIcon id={instance.id} size={104} radius={18} />
+                  <InstanceIcon id={instance.id} size={104} />
                   <span class="pen"><Icon name="edit" size={12} /></span>
                 </button>
                 {#if iconMenu}
@@ -367,8 +367,8 @@
           <Icon name="trash" />{armed ? "Pulsa otra vez para borrar" : "Borrar instancia"}
         </button>
         <span class="grow"></span>
-        <button type="button" onclick={onclose}><Icon name="close" />Cancelar</button>
-        <button type="submit" class="primary save"><Icon name="check" />Guardar cambios</button>
+        <button type="button" onclick={onclose}>Cancelar</button>
+        <button type="submit" class="primary save">Guardar cambios</button>
       </footer>
     </form>
   </div>
@@ -383,26 +383,26 @@
     background: transparent; color: var(--muted); font-weight: 400; text-align: left;
   }
   .nav button:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .nav button.on, .nav button.on:hover:not(:disabled) { background: var(--control); color: var(--text); font-weight: 500; }
+  .nav button.on, .nav button.on:hover:not(:disabled) { background: var(--pick); color: var(--text); font-weight: 500; }
   .nav button.on :global(svg) { color: var(--accent); }
   .panel-body { min-width: 0; min-height: 0; overflow-y: auto; padding: 2px 22px 20px 12px; display: flex; flex-direction: column; gap: 16px; }
 
   .identity { display: flex; align-items: flex-start; gap: 17px; }
   .iconwrap { position: relative; flex: none; }
-  .pick { position: relative; display: grid; place-items: center; width: 104px; height: 104px; min-height: 0; padding: 0; border: 0; border-radius: 18px; }
+  .pick { position: relative; display: grid; place-items: center; width: 104px; height: 104px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius); }
   .pick:hover .pen { background: var(--text); }
-  .pen { position: absolute; right: 7px; bottom: 7px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
-  .menu { position: absolute; z-index: 5; top: 112px; left: 0; display: flex; flex-direction: column; min-width: 200px; padding: 6px; background: var(--control); border-radius: 14px; box-shadow: var(--shadow); }
+  .pen { position: absolute; right: 7px; bottom: 7px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius); background: var(--accent); color: var(--accent-ink); }
+  .menu { position: absolute; z-index: 5; top: 112px; left: 0; display: flex; flex-direction: column; min-width: 200px; padding: 6px; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--shadow); }
   .menu button { justify-content: flex-start; gap: 9px; min-height: 0; padding: 8px 9px; border: 0; background: transparent; font-weight: 400; text-align: left; white-space: nowrap; }
   .menu button:hover { background: var(--control-hover); }
   .fields { flex: 1; min-width: 0; display: grid; gap: 10px; }
-  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 26px; margin: 0; padding: 16px 18px; background: var(--surface); border-radius: 14px; }
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 26px; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--line); }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; overflow-wrap: anywhere; }
 
   .bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .items { list-style: none; margin: 0; padding: 6px; background: var(--surface); border-radius: 14px; }
-  .items li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px; }
+  .items { list-style: none; margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); }
+  .items li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: var(--radius); }
   .items li:hover { background: var(--control); }
   .items li.off .iname { color: var(--muted); text-decoration: line-through; }
   .items label { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
@@ -412,7 +412,7 @@
 
   .grow-col { flex: 1; min-height: 0; }
   .notes { flex: 1; min-height: 260px; resize: none; line-height: 1.6; }
-  .log { flex: 1; min-height: 240px; margin: 0; padding: 10px 12px; overflow: auto; background: var(--side); border-radius: 12px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .log { flex: 1; min-height: 240px; margin: 0; padding: 10px 12px; overflow: auto; background: var(--side); border-radius: var(--radius); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
   .mem { display: flex; flex-direction: column; gap: 9px; }
   .memhead { display: flex; align-items: baseline; justify-content: space-between; }

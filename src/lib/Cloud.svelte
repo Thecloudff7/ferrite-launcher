@@ -297,14 +297,11 @@
   .small { font-size: 12px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
-  .tabs { display: flex; gap: 4px; }
   .link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
   .link:hover:not(:disabled) { background: transparent; color: var(--text); }
-  .tabs button { min-height: 0; padding: 8px 13px; border: 0; background: transparent; color: var(--muted); font-weight: 400; }
-  .tabs button.on { background: var(--control); color: var(--text); font-weight: 550; }
   h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0; }
   .items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
-  .items li { display: flex; align-items: center; gap: 10px; padding: 11px 13px; background: var(--bg); border-radius: 12px; }
+  .items li { display: flex; align-items: center; gap: 10px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .info strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { height: 3px; background: var(--control); border-radius: 2px; overflow: hidden; margin-top: 3px; }

@@ -93,7 +93,7 @@
           {@const pct = most ? Math.max(2, Math.round((i.total_secs / most) * 100)) : 0}
           <li>
             <button class="row" aria-expanded={open === i.key} onclick={() => (open = open === i.key ? null : i.key)}>
-              {#if inst}<InstanceIcon id={inst.id} size={56} radius={14} />{:else}<LogoImage logo={defaultLogo(null)} size={56} radius={14} />{/if}
+              {#if inst}<InstanceIcon id={inst.id} size={56} />{:else}<LogoImage logo={defaultLogo(null)} size={56} />{/if}
               <span class="info">
                 <strong>{inst?.name ?? i.name ?? i.key}</strong>
                 <small class="tiny">
@@ -152,18 +152,18 @@
   .message :global(svg) { margin-top: 1px; flex: none; }
 
 
-  .list { background: transparent; margin: 0 -12px; }
+  .list { border: 0; margin: 0 -12px; }
   .list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-  .row { display: flex; align-items: center; gap: 16px; width: 100%; padding: 11px 12px; border: 0; border-radius: 16px; background: transparent; color: var(--text); text-align: left; font-weight: 400; }
+  .row { display: flex; align-items: center; gap: 16px; width: 100%; padding: 11px 12px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); text-align: left; font-weight: 400; }
   .row:hover:not(:disabled) { background: var(--surface); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .info strong { font-size: 15px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar { display: block; height: 8px; background: var(--side); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+  .bar { display: block; height: 8px; background: var(--side); overflow: hidden; margin-top: 2px; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
   .time { font-size: 15px; font-weight: 550; white-space: nowrap; min-width: 92px; text-align: right; }
 
-  .sessions { display: flex; flex-direction: column; gap: 6px; margin: 2px 12px 10px 84px; padding: 14px 16px; background: var(--surface); border-radius: 14px; }
+  .sessions { display: flex; flex-direction: column; gap: 6px; margin: 2px 12px 10px 84px; padding: 4px 0 4px 16px; border-left: 2px solid var(--line); }
   .sessions ul { gap: 0; }
   .sessions li { display: flex; justify-content: space-between; padding: 4px 0; }
   .sessions p { margin: 0; }
@@ -171,9 +171,9 @@
 
   .summary { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 20px 56px; padding: 8px 0 14px; }
   .total { display: flex; flex-direction: column; gap: 4px; }
-  .total strong { font-size: 54px; line-height: 1; font-weight: 600; letter-spacing: -1.5px; color: var(--accent); }
+  .total strong { font: 700 64px/1 var(--font-title); color: var(--accent); }
   .total span, .summary dt { color: var(--muted); }
   .summary dl { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 0; }
   .summary dl div { display: flex; flex-direction: column; gap: 3px; }
-  .summary dd { margin: 0; font-size: 22px; line-height: 1.1; font-weight: 500; }
+  .summary dd { margin: 0; font: 600 26px/1.1 var(--font-title); }
 </style>

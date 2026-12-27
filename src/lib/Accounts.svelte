@@ -181,8 +181,8 @@
   .empty { display: flex; align-items: center; gap: 12px; padding: 16px; color: var(--muted); text-align: left; }
 
   .accounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 10px; }
-  .accounts li { display: flex; align-items: center; gap: 14px; padding: 13px 14px; background: var(--surface); border: 2px solid transparent; border-radius: 14px; }
-  .accounts li.active { border-color: var(--accent); }
+  .accounts li { display: flex; align-items: center; gap: 14px; padding: 13px 14px; border: 1px solid var(--line); border-radius: var(--radius); }
+  .accounts li.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
   .who strong { font-size: 15px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; }

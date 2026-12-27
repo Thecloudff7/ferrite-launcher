@@ -85,14 +85,14 @@
         <button class="stop" onclick={() => lib.kill(inst)} title="Cierra Minecraft a la fuerza; lo no guardado se pierde"><Icon name="stop" size={14} />Matar</button>
       </div>
     {:else}
-      <button class="primary play" onclick={() => lib.play(inst)}><Icon name="play" size={20} />Jugar</button>
+      <button class="primary play cut" onclick={() => lib.play(inst)}>Jugar<Icon name="play" size={22} /></button>
     {/if}
 
     <div class="actions">
-      <button onclick={onmods}><Icon name="box" size={19} />Mods</button>
-      <button onclick={() => onedit()}><Icon name="edit" size={19} />Editar</button>
-      <button onclick={onbackups}><Icon name="cloud" size={19} />Copias</button>
-      <button onclick={() => lib.openFolder(inst)}><Icon name="folder-open" size={19} />Carpeta</button>
+      <button onclick={onmods}>Mods</button>
+      <button onclick={() => onedit()}>Editar</button>
+      <button onclick={onbackups}>Copias</button>
+      <button onclick={() => lib.openFolder(inst)}>Carpeta</button>
     </div>
 
     <dl>
@@ -124,7 +124,7 @@
 </aside>
 
 <style>
-  .card { height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border-radius: var(--radius-lg); }
+  .card { height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--side); }
   .scene { position: relative; flex: none; height: clamp(170px, 32vh, 330px); overflow: hidden; }
   .corner { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
   .glass, .glass:hover:not(:disabled) { background: #0009; color: #fff; }
@@ -134,11 +134,14 @@
   .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 22px; }
   .names { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   h2 {
-    font-size: 21px; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere;
+    font-size: 28px; line-height: 1.1; overflow: hidden; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
   }
 
-  .play { width: 100%; min-height: 54px; border-radius: 14px; font-size: 17px; font-weight: 600; gap: 10px; }
+  .play { width: 100%; min-height: 56px; border-radius: 0; font-size: 16px; font-weight: 600; gap: 10px; }
+  /* La esquina va cortada como la F del logo */
+  .cut { justify-content: space-between; padding-inline: 18px 26px; border: 0; font: 700 26px/1 var(--font-title); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 25px) 100%, 0 100%); }
+  .cut:focus-visible { outline: 2px solid var(--primary-ink); outline-offset: -5px; }
   .loading { position: relative; overflow: hidden; background: var(--control); font-size: 14px; font-weight: 500; }
   .fill { position: absolute; inset: 0 auto 0 0; background: var(--control-hover); border-bottom: 5px solid var(--accent); transition: width 0.25s; }
   .over { position: relative; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 9px; }
@@ -146,12 +149,13 @@
   .live { display: flex; gap: 8px; }
   .play.on { flex: 1; width: auto; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ok) 18%, var(--surface)); color: var(--ok); font-size: 15px; }
   .play.on i { width: 9px; height: 9px; border-radius: 2px; background: var(--ok); animation: blink 1.6s ease-in-out infinite; }
-  .stop { border-radius: 14px; color: var(--danger); }
+  .stop { border-radius: var(--radius); color: var(--danger); }
   @keyframes blink { 50% { opacity: 0.35; } }
 
-  .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .actions button { flex-direction: column; gap: 6px; padding: 11px 4px 9px; border-radius: 12px; font-size: 12px; }
-  .actions :global(svg) { color: var(--muted); }
+  .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--edge); border-radius: var(--radius); }
+  .actions button { min-height: 38px; padding: 6px 2px; border: 0; border-radius: 0; }
+  .actions button + button { border-left: 1px solid var(--edge); }
+  .actions button:focus-visible { outline-offset: -3px; }
 
   .body > * { flex: none; }
   dl { margin: 0; display: flex; flex-direction: column; gap: 9px; }

@@ -2,7 +2,7 @@
   import LogoImage from "$lib/LogoImage.svelte";
   import { logos } from "$lib/logos.svelte";
 
-  let { id, size = 48, radius = 10 }: { id: string; size?: number; radius?: number } = $props();
+  let { id, size = 48 }: { id: string; size?: number } = $props();
 </script>
 
-<LogoImage logo={logos.of(id)} {size} {radius} onerror={() => logos.set(id, null)} />
+<LogoImage logo={logos.of(id)} {size} onerror={() => logos.set(id, null)} />

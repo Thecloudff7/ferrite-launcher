@@ -104,11 +104,11 @@
 <style>
   .menu {
     position: fixed; z-index: 80; min-width: 210px; padding: 7px; display: flex; flex-direction: column; gap: 1px;
-    background: var(--control); border-radius: 14px; box-shadow: var(--shadow);
+    background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--shadow);
   }
   .entry { position: relative; display: flex; flex-direction: column; }
   .menu button {
-    justify-content: flex-start; gap: 9px; width: 100%; min-height: 0; padding: 8px 9px; border: 0; border-radius: 9px;
+    justify-content: flex-start; gap: 9px; width: 100%; min-height: 0; padding: 8px 9px; border: 0; border-radius: var(--radius);
     background: transparent; font-weight: 400; text-align: left;
   }
   .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--control-hover); outline: 0; }

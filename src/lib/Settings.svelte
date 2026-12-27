@@ -77,10 +77,10 @@
 <div class="settings">
   <div class="column">
   <h1>Ajustes</h1>
-  <nav class="pills" aria-label="Secciones de Ajustes">
+  <nav class="tabs" aria-label="Secciones de Ajustes">
     {#each MENU as it (it.id)}
       <button class:on={section === it.id} aria-current={section === it.id ? "page" : undefined} onclick={() => (section = it.id)}>
-        <Icon name={it.icon} />{it.label}
+        {it.label}
       </button>
     {/each}
   </nav>
@@ -210,22 +210,22 @@
 <style>
   .settings { height: 100%; overflow-y: auto; padding: 14px 26px 30px; }
   .column { display: flex; flex-direction: column; gap: 16px; max-width: 860px; margin: 0 auto; }
-  .column > .pills { margin-left: -6px; }
   .content { display: flex; flex-direction: column; gap: 14px; }
   .path { max-width: 380px; overflow-wrap: anywhere; text-align: right; font-size: 12px; }
-  .section { display: flex; flex-direction: column; gap: 6px; padding: 20px 22px; background: var(--surface); border-radius: var(--radius-lg); }
-  .section-title { display: flex; align-items: baseline; gap: 8px; font-size: 17px; padding-bottom: 4px; }
+  .section { display: flex; flex-direction: column; gap: 6px; padding: 18px 0 8px; border-top: 1px solid var(--line); }
+  .section-title { display: flex; align-items: baseline; gap: 8px; padding-bottom: 4px; }
+  .section-title .tiny { font: 400 13px var(--font-ui); }
   .samples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
   .sample {
-    flex-direction: column; align-items: stretch; gap: 11px; padding: 10px 10px 12px; border-radius: 14px; text-align: left; white-space: normal;
-    background: var(--bg); font-weight: 400;
+    flex-direction: column; align-items: stretch; gap: 11px; padding: 10px 10px 12px; border-radius: var(--radius); text-align: left; white-space: normal;
+    font-weight: 400;
   }
-  .sample.on, .sample.on:hover:not(:disabled) { background: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
-  .preview { display: grid; grid-template-columns: 1fr 34%; gap: 8px; height: 92px; padding: 10px; border-radius: 9px; background: color-mix(in srgb, var(--sample-selection) 70%, #000); }
+  .sample.on, .sample.on:hover:not(:disabled) { background: transparent; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .preview { display: grid; grid-template-columns: 1fr 34%; gap: 8px; height: 92px; padding: 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--sample-selection) 70%, #000); }
   .pcards { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  .pcards i { border-radius: 6px; background: color-mix(in srgb, var(--sample-selection) 82%, #fff); }
+  .pcards i { border-radius: var(--radius); background: color-mix(in srgb, var(--sample-selection) 82%, #fff); }
   .pcards i:first-child { box-shadow: 0 0 0 2px var(--sample-color); }
-  .pside { display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; border-radius: 6px; background: var(--sample-selection); }
+  .pside { display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; border-radius: var(--radius); background: var(--sample-selection); }
   .pside i { height: 13px; border-radius: 4px; background: var(--sample-color); }
   .slabel { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 3px; font-size: 14px; font-weight: 500; }
   .slabel :global(svg) { color: var(--accent); }

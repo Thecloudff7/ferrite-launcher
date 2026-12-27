@@ -67,7 +67,7 @@
 <div class="console-page">
   {#if inst}
     <header class="page-head">
-      <InstanceIcon id={inst.id} size={56} radius={14} />
+      <InstanceIcon id={inst.id} size={56} />
       <div class="meta">
         <h1>{inst.name}</h1>
         <span class="secondary">Minecraft {inst.version} · {instLoader(inst).full} · {gb(inst.settings.max_memory_mb)}</span>
@@ -81,7 +81,7 @@
           </select>
         </label>
       {/if}
-      <button onclick={() => lib.openFolder(inst)}><Icon name="folder-open" />Carpeta</button>
+      <button onclick={() => lib.openFolder(inst)}>Carpeta</button>
     </header>
 
     {#if cur >= 0}
@@ -148,11 +148,11 @@
   .steps li.now { color: var(--accent); font-weight: 600; }
   .n { font-variant-numeric: tabular-nums; }
 
-  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border-radius: var(--radius-lg); overflow: hidden; }
-  .logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px; background: var(--surface); }
+  .log { flex: 1; min-height: 200px; display: flex; flex-direction: column; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .logbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   .chips { display: flex; gap: 3px; }
-  .chips button { padding: 8px 12px; background: transparent; color: var(--muted); }
-  .chips button.on { background: var(--control); color: var(--text); }
+  .chips button { padding: 8px 10px; border: 0; background: transparent; color: var(--muted); }
+  .chips button.on { background: transparent; color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
   .chips .w { color: var(--warn); }
   .chips .e { color: var(--danger); }
   .follow { display: flex; align-items: center; gap: 8px; margin-right: 8px; color: var(--muted); }

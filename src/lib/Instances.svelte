@@ -17,7 +17,6 @@
     onbackups,
     oncreate,
     onaccounts,
-    searchBox = $bindable(),
   }: {
     hasAccount: boolean;
     onedit: (inst: Instance, section?: string) => void;
@@ -25,7 +24,6 @@
     onbackups: (inst: Instance) => void;
     oncreate: () => void;
     onaccounts: () => void;
-    searchBox?: HTMLInputElement;
   } = $props();
 
   type SortKey = "name" | "version" | "loader" | "group";
@@ -124,10 +122,10 @@
   const current = $derived(lib.selected);
   // Columnas de la cuadrícula: con pocas instancias los logos son más grandes, y los grupos
   // pequeños comparten fila en vez de dejarla medio vacía.
-  const GAP = 18;
+  const GAP = 24;
   let width = $state(0);
   const cols = $derived.by(() => {
-    const min = width < 700 ? 160 : lib.visible.length <= 8 && width > 1000 ? 280 : 200;
+    const min = width < 700 ? 160 : lib.visible.length <= 8 && width > 1000 ? 236 : 184;
     return Math.max(1, Math.floor((width + GAP) / (min + GAP)));
   });
 
@@ -137,18 +135,7 @@
 <div class="view">
   <section class="library" aria-label="Biblioteca">
     <div class="top">
-      <h1>Mi biblioteca</h1>
-      <span class="grow"></span>
-      <label class="search">
-        <Icon name="search" />
-        <span class="sr-only">Buscar instancias</span>
-        <input bind:this={searchBox} bind:value={lib.query} placeholder="Buscar instancias" />
-        <kbd>Ctrl K</kbd>
-      </label>
-      <button class="primary" onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
-    </div>
-
-    <div class="filters">
+      <h1 class="sr-only">Biblioteca</h1>
       {#if renaming}
         <form class="rename" onsubmit={saveGroupName}>
           <!-- svelte-ignore a11y_autofocus -->
@@ -157,7 +144,7 @@
           <button type="button" onclick={() => (renaming = false)}>Cancelar</button>
         </form>
       {:else}
-        <nav class="pills" aria-label="Grupos">
+        <nav class="tabs" aria-label="Grupos">
           {#each [[ALL, "Todas"], [FAVORITES, "Favoritas"], ...lib.filterGroups.map((g) => [g, g])] as [id, label] (id)}
             <button class:on={lib.group === id} aria-pressed={lib.group === id} onclick={() => (lib.group = id)}>
               <span class="gname">{label}</span><span class="count">{lib.count(id)}</span>
@@ -173,6 +160,7 @@
         <button class="ghost icon" class:on={lib.layout === "grid"} aria-pressed={lib.layout === "grid"} aria-label="Cuadrícula" title="Cuadrícula" onclick={() => lib.setLayout("grid")}><Icon name="grid" /></button>
         <button class="ghost icon" class:on={lib.layout === "list"} aria-pressed={lib.layout === "list"} aria-label="Lista" title="Lista" onclick={() => lib.setLayout("list")}><Icon name="list" /></button>
       </div>
+      <button onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
     </div>
 
     {#if lib.error}<p class="message error" role="alert"><Icon name="alert" />{lib.error}</p>{/if}
@@ -251,7 +239,7 @@
             ondblclick={() => canPlay(inst) && lib.play(inst)}
           >
             <span class="row-name">
-              <InstanceIcon id={inst.id} size={44} radius={10} />
+              <InstanceIcon id={inst.id} size={44} />
               <span class="ellipsis">{inst.name}</span>
               {#if inst.favorite}<span class="fav-inline"><Icon name="star" size={14} /></span>{/if}
             </span>
@@ -285,18 +273,13 @@
 
 <style>
   .view { height: 100%; display: flex; min-width: 0; }
-  .library { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 0 0 26px; }
-  .side { flex: none; width: clamp(300px, 27vw, 400px); padding: 8px 14px 14px 0; }
+  .library { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 16px 0 0 26px; }
+  .side { flex: none; width: clamp(300px, 27vw, 400px); border-left: 1px solid var(--line); }
   .grow { flex: 1; }
-  .top, .filters { display: flex; align-items: center; gap: 10px; padding-right: 26px; }
-  .top { padding-bottom: 14px; }
-  .top h1 { white-space: nowrap; }
-  .search { width: 270px; flex: 0 1 270px; }
-  kbd { font: inherit; font-size: 11px; color: var(--faint); white-space: nowrap; }
-  .filters { padding-bottom: 14px; align-items: flex-start; }
-  .pills { margin-left: -6px; min-width: 0; }
+  .top { display: flex; align-items: flex-start; gap: 10px; padding: 0 26px 14px 0; }
+  .top > button { flex: none; }
+  .tabs { min-width: 0; }
   .gname { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
-  .pencil { padding: 6px 9px; }
   .viewtools { display: flex; gap: 2px; }
   .viewtools button { min-height: 34px; min-width: 34px; padding: 6px; }
   .viewtools .on { color: var(--accent); }
@@ -305,60 +288,56 @@
   .message { display: flex; align-items: center; gap: 8px; padding: 0 26px 12px 0; overflow-wrap: anywhere; }
 
   /* El margen negativo deja sitio al anillo de selección sin recortarlo */
-  .scroll { flex: 1; min-height: 0; overflow-y: auto; margin-left: -6px; padding: 6px 16px 26px 6px; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 26px; }
-  .group h2 { margin-bottom: 13px; font-size: 16px; }
-  .groups { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 26px var(--gap); }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; margin-left: -10px; padding: 8px 16px 26px 10px; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 26px; }
+  .group h2 { margin-bottom: 14px; font: 600 15px/1.3 var(--font-ui); color: var(--muted); }
+  .groups { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 30px var(--gap); }
   .group { grid-column: span var(--span); min-width: 0; }
-  .tiles { display: grid; grid-template-columns: repeat(var(--span), minmax(0, 1fr)); gap: 22px var(--gap); }
+  .tiles { display: grid; grid-template-columns: repeat(var(--span), minmax(0, 1fr)); gap: 26px var(--gap); }
   .tile { position: relative; min-width: 0; }
+  /* La elegida lleva un marco macizo que recoge también el nombre */
+  .tile.on { background: var(--pick); box-shadow: 0 0 0 8px var(--pick); border-radius: 1px; }
   .pick, .pick:hover:not(:disabled) {
-    width: 100%; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; min-height: 0; border: 0; border-radius: 16px;
+    width: 100%; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0; min-height: 0; border: 0; border-radius: var(--radius);
     background: transparent; text-align: left; font-weight: 400; white-space: normal;
   }
-  .pick:focus-visible { outline-offset: 5px; }
+  .pick:focus-visible { outline-offset: 9px; }
   .scene {
-    position: relative; display: block; width: 100%; aspect-ratio: 5 / 4; margin-bottom: 9px; overflow: hidden; border-radius: 16px;
-    transition: box-shadow 0.15s;
+    position: relative; display: block; width: 100%; aspect-ratio: 1; margin-bottom: 9px; overflow: hidden;
   }
-  .tile:hover .scene :global(img) { transform: scale(1.04); }
-  .tile.on .scene { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
-  .fav { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #0009; color: var(--gold); }
+  .fav { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius); background: #0009; color: var(--gold); }
   .fav :global(svg), .fav-inline :global(svg) { fill: currentColor; }
-  .tag { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9px; background: #000b; color: var(--ok); font-size: 12px; font-weight: 500; }
+  .tag { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius); background: #000b; color: var(--ok); font-size: 12px; font-weight: 500; }
   .tag i { width: 7px; height: 7px; border-radius: 2px; background: currentColor; }
   .scene .bar { position: absolute; inset: auto 10px 10px; height: 8px; background: #000a; }
   .name {
-    max-width: 100%; font-size: 14.5px; font-weight: 550; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere;
+    max-width: 100%; color: var(--text); font: 600 17px/1.25 var(--font-title); overflow: hidden; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
   }
-  .meta { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .meta { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
   .faint { color: var(--faint); }
-  /* Anclado a la escena: su alto es 4/5 del ancho de la tarjeta */
-  .quick { position: absolute; right: 10px; top: 0; margin-top: calc(80% - 54px); width: 44px; height: 44px; padding: 0; border-radius: 13px; box-shadow: 0 4px 14px #0007; opacity: 0; }
+  /* Anclado a la escena: es cuadrada, su alto es el ancho de la tarjeta */
+  .quick { position: absolute; right: 10px; top: 0; margin-top: calc(100% - 54px); width: 44px; height: 44px; padding: 0; border-radius: var(--radius); opacity: 0; }
   .tile:hover .quick, .quick:focus-visible { opacity: 1; }
 
   .empty { display: flex; flex-direction: column; align-items: center; gap: 9px; margin: auto; padding: 30px 16px; max-width: 420px; }
   .empty h2 { color: var(--text); overflow-wrap: anywhere; }
   .empty p { margin-bottom: 8px; }
-  .empty-art { position: relative; width: 280px; height: 210px; border-radius: 20px; overflow: hidden; margin-bottom: 12px; }
+  .empty-art { position: relative; width: 280px; height: 210px; border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
 
-  .table { display: flex; flex-direction: column; gap: 2px; }
+  .table { display: flex; flex-direction: column; padding-left: 0; }
   .tr {
     display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(70px, 0.7fr) minmax(80px, 0.8fr) minmax(80px, 1fr);
-    align-items: center; justify-content: stretch; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border: 0; border-radius: 14px;
+    align-items: center; justify-content: stretch; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border: 0; border-radius: var(--radius);
     background: transparent; text-align: left; font-weight: 400;
   }
   button.tr:hover:not(:disabled) { background: var(--surface); }
-  button.tr.on, button.tr.on:hover:not(:disabled) { background: var(--selected); }
+  button.tr.on, button.tr.on:hover:not(:disabled) { background: var(--pick); color: var(--text); }
   .th { padding-block: 0 6px; }
-  .th button { justify-content: flex-start; gap: 5px; min-height: 26px; padding: 0; background: transparent; color: var(--faint); font-size: 12.5px; }
+  .th button { justify-content: flex-start; gap: 5px; min-height: 26px; padding: 0; border: 0; background: transparent; color: var(--faint); font-size: 12.5px; }
   .th button:hover:not(:disabled) { background: transparent; color: var(--text); }
-  .row-name { display: flex; align-items: center; gap: 13px; min-width: 0; font-size: 14px; font-weight: 500; }
+  .row-name { display: flex; align-items: center; gap: 13px; min-width: 0; font: 600 17px/1.25 var(--font-title); }
   .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fav-inline { color: var(--gold); display: grid; }
   .col { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  @media (max-width: 1120px) {
-    kbd { display: none; }
-  }
 </style>

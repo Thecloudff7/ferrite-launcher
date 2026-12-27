@@ -244,7 +244,7 @@
   {:else}
     <header class="page-head">
       <button class="icon" aria-label="Volver a la biblioteca" title="Volver a la biblioteca" onclick={onback}><Icon name="back" /></button>
-      <InstanceIcon id={instance.id} size={56} radius={14} />
+      <InstanceIcon id={instance.id} size={56} />
       <div class="meta">
         <h1>{instance.name}</h1>
         <span class="secondary">
@@ -253,10 +253,10 @@
         </span>
       </div>
       {#if running}<span class="state play">En juego</span>{/if}
-      <button onclick={() => api.openFolder(instance.id, kind).catch((e) => (error = String(e)))}><Icon name="folder-open" />Carpeta</button>
+      <button onclick={() => api.openFolder(instance.id, kind).catch((e) => (error = String(e)))}>Carpeta</button>
     </header>
 
-    <div class="pills" role="tablist" aria-label="Tipo de contenido">
+    <div class="tabs" role="tablist" aria-label="Tipo de contenido">
       {#each KINDS as k (k.id)}
         <button role="tab" aria-selected={kind === k.id} class:on={kind === k.id} onclick={() => switchKind(k.id)}>
           {k.label}<span class="count">{items[k.id]?.length ?? "–"}</span>
@@ -316,9 +316,9 @@
               title={i.enabled ? "Activado" : "Desactivado"}
               onclick={() => toggle(i)}
               disabled={busy || locked}
-            ><span></span></button>
+            >{#if i.enabled}<Icon name="check" size={15} stroke={2.6} />{/if}</button>
             <span class="ic thumb">
-              {#if i.icon}<img src={i.icon} alt="" />{:else if r?.icon_url}<img src={r.icon_url} alt="" loading="lazy" />{:else}<DefaultIcon seed={i.file_name} size={40} radius={10} />{/if}
+              {#if i.icon}<img src={i.icon} alt="" />{:else if r?.icon_url}<img src={r.icon_url} alt="" loading="lazy" />{:else}<DefaultIcon seed={i.file_name} size={40} />{/if}
             </span>
             <span class="what">
               <strong title={i.name}>{r?.title && i.name === base(i.file_name).replace(/\.(jar|zip|litemod)$/i, "") ? r.title : i.name}</strong>
@@ -382,14 +382,14 @@
   .message.warn { color: var(--warn); }
   .message :global(svg) { margin-top: 1px; }
 
-  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-lg); overflow: hidden; }
+  .table { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   .tablebar, .tablefoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; }
   .tablebar { border-bottom: 1px solid var(--line); }
   .tablefoot { border-top: 1px solid var(--line); }
   .tablebar .search { width: 220px; }
   .chips { display: flex; gap: 3px; }
-  .chips button { padding: 8px 11px; background: transparent; color: var(--muted); }
-  .chips button.on { background: var(--control); color: var(--text); }
+  .chips button { padding: 8px 10px; border: 0; background: transparent; color: var(--muted); }
+  .chips button.on { background: transparent; color: var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
   .chips .n { color: var(--faint); font-variant-numeric: tabular-nums; }
   .chips .n.up { color: var(--accent); }
   .status { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
@@ -397,27 +397,21 @@
 
   .rows { flex: 1; min-height: 0; overflow-y: auto; }
   .row {
-    display: grid; grid-template-columns: 38px 40px minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 144px;
+    display: grid; grid-template-columns: 22px 40px minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.4fr) 144px;
     align-items: center; gap: 12px; min-height: 58px; padding: 7px 16px;
   }
-  .row:hover:not(.header) { background: color-mix(in srgb, var(--control) 45%, var(--surface)); }
+  .row:hover:not(.header) { background: color-mix(in srgb, var(--control) 45%, var(--bg)); }
   .row.header {
     position: sticky; top: 0; z-index: 1; min-height: 0; padding-block: 9px;
-    background: var(--surface); color: var(--faint); font-size: 12px;
+    background: var(--bg); color: var(--faint); font-size: 12px;
   }
   .row.off .ic, .row.off .what, .row.off .ver { opacity: 0.5; }
   .row.off .what strong { text-decoration: line-through; text-decoration-color: #ffffff40; }
 
-  .switch {
-    width: 38px; min-width: 0; height: 22px; min-height: 0; padding: 0; border-radius: 8px;
-    background: var(--control-hover); border: 0; justify-content: flex-start;
-  }
-  .switch span { width: 16px; height: 16px; margin-left: 3px; border-radius: 5px; background: var(--muted); transition: transform 0.12s; }
-  .switch[aria-checked="true"] { background: var(--accent); }
-  .switch[aria-checked="true"]:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
-  .switch[aria-checked="true"] span { background: var(--accent-ink); transform: translateX(16px); }
+  .switch { width: 22px; min-width: 0; height: 22px; min-height: 0; padding: 0; background: var(--side); }
+  .switch[aria-checked="true"], .switch[aria-checked="true"]:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
-  .ic { width: 40px; height: 40px; border-radius: 10px; }
+  .ic { width: 40px; height: 40px; border-radius: var(--radius); }
   .ic img { image-rendering: pixelated; }
   .what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .what strong { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -438,11 +432,11 @@
 
   .drop {
     position: absolute; inset: 12px; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px;
-    border: 2px dashed var(--focus); border-radius: var(--radius-lg); background: #000c; color: var(--accent); font-weight: 600; pointer-events: none;
+    border: 2px dashed var(--focus); border-radius: var(--radius); background: #000c; color: var(--accent); font-weight: 600; pointer-events: none;
   }
 
   @media (max-width: 980px) {
-    .row { grid-template-columns: 38px 40px minmax(0, 2.4fr) minmax(0, 1.1fr) 112px; }
+    .row { grid-template-columns: 22px 40px minmax(0, 2.4fr) minmax(0, 1.1fr) 112px; }
     .row > .file, .row.header > span:nth-child(5) { display: none; }
   }
 </style>

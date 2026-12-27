@@ -109,7 +109,7 @@
 <style>
   .bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .grow { flex: 1; }
-  .servers { list-style: none; margin: 0; padding: 6px; background: var(--surface); border-radius: 14px; }
+  .servers { list-style: none; margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); }
   .servers li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: center; gap: 8px; padding: 6px; }
   .order { display: flex; flex-direction: column; }
   .order button { min-height: 0; padding: 1px 4px; }

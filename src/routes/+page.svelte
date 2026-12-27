@@ -42,10 +42,10 @@
   const isMac = /Mac/i.test(navigator.userAgent);
 
   const NAV = [
-    ["library", "Biblioteca", "grid"],
-    ["console", "Consola", "terminal"],
-    ["stats", "Estadísticas", "chart"],
-    ["settings", "Ajustes", "settings"],
+    ["library", "Biblioteca"],
+    ["console", "Consola"],
+    ["stats", "Estadísticas"],
+    ["settings", "Ajustes"],
   ] as const;
   /** Mods y Copias cuelgan de la biblioteca. */
   const section = $derived(page === "content" || page === "backups" ? "library" : page);
@@ -128,14 +128,22 @@
   <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
     <div class="brand"><img class="brand-logo" src="/brand/ferrite-logo.png" alt="Ferrite Launcher" draggable="false" /></div>
     <nav class="mainnav" aria-label="Navegación principal">
-      {#each NAV as [id, label, icon] (id)}
+      {#each NAV as [id, label] (id)}
         <button class:on={section === id} aria-current={section === id ? "page" : undefined} onclick={() => (page = id)}>
-          <Icon name={icon} />{label}
+          {label}
           {#if id === "console" && act}<span class="pulse" title={act.label}></span>{/if}
         </button>
       {/each}
     </nav>
     <div class="right">
+    {#if page === "library"}
+      <label class="search" data-tauri-drag-region="false">
+        <Icon name="search" />
+        <span class="sr-only">Buscar instancias</span>
+        <input bind:this={searchBox} bind:value={lib.query} placeholder="Buscar instancias" />
+        <kbd>Ctrl K</kbd>
+      </label>
+    {/if}
     <div class="account-control">
       <button
         class="ghost profile"
@@ -191,7 +199,6 @@
         <Instances
           hasAccount={!!active}
           onedit={(i, section = "version") => { editSection = section; editing = i; }}
-          bind:searchBox
           onbackups={(i) => { lib.selectedId = i.id; page = "backups"; }}
           onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
           oncreate={() => (creating = true)}
@@ -242,36 +249,36 @@
 <style>
   .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
-  /* Tres columnas para que el menú quede centrado aunque cambie el nombre de la cuenta */
   .titlebar {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px;
-    height: 60px; flex: none; padding-left: 26px; user-select: none; -webkit-user-select: none;
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 34px;
+    height: 56px; flex: none; padding-left: 26px; border-bottom: 1px solid var(--line); user-select: none; -webkit-user-select: none;
   }
   .titlebar.mac { padding-left: 84px; padding-right: 16px; }
   .brand-logo { height: 30px; width: auto; display: block; }
-  .mainnav { display: flex; gap: 2px; padding: 4px; border-radius: 14px; background: var(--side); }
-  .mainnav button { min-height: 34px; padding: 6px 14px; border-radius: 10px; background: transparent; color: var(--muted); }
-  .mainnav button:hover:not(:disabled) { color: var(--text); }
-  .mainnav button.on, .mainnav button.on:hover:not(:disabled) { background: var(--control); color: var(--text); }
-  .mainnav button.on :global(svg) { color: var(--accent); }
-  @media (max-width: 1120px) {
-    .mainnav button { padding-inline: 11px; }
-    .mainnav button > :global(svg) { display: none; }
-  }
+  .mainnav { display: flex; gap: 24px; }
+  .mainnav button { min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted); font: 600 18px/1 var(--font-title); }
+  .mainnav button:hover:not(:disabled) { background: transparent; color: var(--text); }
+  .mainnav button.on, .mainnav button.on:hover:not(:disabled) { color: var(--accent); }
   .pulse { width: 7px; height: 7px; border-radius: 2px; background: var(--ok); }
   .right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; align-self: stretch; min-width: 0; }
 
-  .account-control { position: relative; min-width: 0; }
-  .profile { gap: 9px; max-width: 100%; padding: 4px 10px 4px 5px; color: var(--text); }
+  .search { flex: 0 1 270px; margin-right: 8px; }
+  kbd { font: inherit; font-size: 12px; color: var(--faint); white-space: nowrap; }
+  @media (max-width: 1120px) {
+    kbd { display: none; }
+  }
+
+  .account-control { position: relative; flex: none; }
+  .profile { gap: 9px; max-width: 220px; padding: 4px 10px 4px 5px; color: var(--text); }
   .profile.on { background: var(--control); }
   .profile-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .avatar { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: var(--control); }
+  .avatar { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius); background: var(--control); }
   .account-menu {
     position: absolute; right: 0; top: 46px; z-index: 20; min-width: 250px; padding: 7px;
     display: flex; flex-direction: column; gap: 2px;
-    background: var(--control); border-radius: 14px; box-shadow: var(--shadow);
+    background: var(--control); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--shadow);
   }
-  .account-menu button { justify-content: flex-start; gap: 10px; padding: 8px 9px; border-radius: 9px; background: transparent; font-weight: 400; text-align: left; }
+  .account-menu button { justify-content: flex-start; gap: 10px; padding: 8px 9px; border: 0; border-radius: var(--radius); background: transparent; font-weight: 400; text-align: left; }
   .account-menu button:hover:not(:disabled) { background: var(--control-hover); }
   .account-menu button.on > :global(svg) { color: var(--accent); }
   .menu-label { padding: 6px 9px 4px; color: var(--muted); font-size: 12px; }
@@ -287,7 +294,7 @@
   .page[hidden] { display: none; }
 
   .toasts { position: fixed; left: 26px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
-  .toast { display: flex; align-items: center; gap: 9px; min-height: 40px; max-width: 60vw; padding: 8px 16px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 500; box-shadow: var(--shadow); }
+  .toast { display: flex; align-items: center; gap: 9px; min-height: 40px; max-width: 60vw; padding: 8px 16px; border-radius: var(--radius); background: var(--text); color: var(--bg); font-weight: 500; box-shadow: var(--shadow); }
   button.toast { pointer-events: auto; }
   button.toast:hover:not(:disabled) { background: #fff; }
 </style>

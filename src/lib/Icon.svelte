@@ -67,8 +67,8 @@
   fill="none"
   stroke="currentColor"
   stroke-width={stroke}
-  stroke-linecap="round"
-  stroke-linejoin="round"
+  stroke-linecap="square"
+  stroke-linejoin="miter"
   aria-hidden="true">{@html PATHS[name]}</svg>
 
 <style>

@@ -204,7 +204,7 @@
   {:else}
     <header class="page-head">
       <button class="icon" aria-label="Volver a la biblioteca" title="Volver a la biblioteca" onclick={onback}><Icon name="back" /></button>
-      <InstanceIcon id={instance.id} size={56} radius={14} />
+      <InstanceIcon id={instance.id} size={56} />
       <div class="meta">
         <h1>{instance.name}</h1>
         <span class="secondary">Minecraft {instance.version} · {instLoader(instance).full} · copias de mundos y configuración</span>
@@ -368,7 +368,7 @@
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
   .worlds { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; max-height: 280px; overflow-y: auto; }
-  .worlds label, .cfg { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
+  .worlds label, .cfg { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: var(--radius); cursor: pointer; }
   .worlds label:hover, .cfg:hover { background: var(--control); }
   .wname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cfg { border-top: 1px solid var(--line); padding-top: 13px; border-radius: 0; }
@@ -376,7 +376,7 @@
   .prog { display: flex; flex-direction: column; gap: 6px; }
 
   .items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
-  .items li { display: flex; align-items: center; gap: 8px; padding: 11px 13px; background: var(--bg); border-radius: 12px; }
+  .items li { display: flex; align-items: center; gap: 8px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .info strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -37,7 +37,7 @@
 <style>
   .update {
     position: fixed; right: 22px; bottom: 22px; z-index: 50; display: flex; align-items: center; gap: 10px;
-    max-width: 460px; padding: 14px 16px; background: var(--control); border-radius: 16px; box-shadow: var(--shadow);
+    max-width: 460px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--shadow);
   }
   .text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
   progress { width: 120px; }

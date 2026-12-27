@@ -270,7 +270,7 @@
   .wide { width: min(720px, 100%); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .desc h3 { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .tag { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--selected); color: var(--text); }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: var(--radius); background: var(--selected); color: var(--text); }
   .subhead { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
   .path-left { font-size: 12px; overflow-wrap: anywhere; }
   .actions { display: flex; gap: 6px; }
