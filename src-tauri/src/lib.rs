@@ -202,6 +202,7 @@ pub fn run() {
             instances::list_versions,
             instances::list_instances,
             instances::instance_icon,
+            instances::find_instance_icon,
             instances::instance_original_icon,
             instances::set_instance_icon,
             instances::list_servers,

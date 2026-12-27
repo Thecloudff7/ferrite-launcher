@@ -19,6 +19,7 @@ pub mod loader;
 pub mod meta;
 pub mod modrinth;
 pub mod os;
+pub mod packs;
 pub mod paths;
 pub mod prism;
 pub mod servers;

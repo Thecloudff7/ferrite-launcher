@@ -1,14 +1,27 @@
-// Logo de las instancias que no traen uno: un bloque según con qué se juega. Son dibujos
-// propios hechos texel a texel, no los logos oficiales ni texturas del juego.
+// Bloques que hacen de logo: uno por loader y una colección para las instancias que no traen
+// el suyo. Son dibujos propios hechos texel a texel, no los logos oficiales ni texturas del juego.
 
-export type BlockKind = "vanilla" | "forge" | "neoforge" | "fabric" | "quilt";
+const LOADERS = ["vanilla", "forge", "neoforge", "fabric", "quilt"] as const;
+/** Los que se reparten entre las instancias, en este orden: los vecinos contrastan. */
+export const BLOCKS = [
+  "grass", "diamond", "pumpkin", "amethyst", "tnt", "lapis",
+  "honey", "cherry", "prismarine", "bookshelf", "melon", "magma",
+] as const;
 
-const KINDS: BlockKind[] = ["vanilla", "forge", "neoforge", "fabric", "quilt"];
+type LoaderKind = (typeof LOADERS)[number];
+export type InstanceBlock = (typeof BLOCKS)[number];
+export type BlockKind = LoaderKind | InstanceBlock;
 
 /** Bloque que le toca a un loader, por su nombre; lo desconocido va con el de Minecraft. */
-export function blockKind(loader: string | null | undefined): BlockKind {
+export function blockKind(loader: string | null | undefined): LoaderKind {
   const name = (loader ?? "").toLowerCase();
-  return KINDS.find((k) => k === name) ?? "vanilla";
+  return LOADERS.find((k) => k === name) ?? "vanilla";
+}
+
+/** El primer bloque de la colección que menos se repite en `used`. */
+export function freeBlock(used: (string | undefined)[]): InstanceBlock {
+  const times = (k: string) => used.filter((u) => u === k).length;
+  return BLOCKS.reduce((best, k) => (times(k) < times(best) ? k : best));
 }
 
 type Face = "top" | "left" | "right";
@@ -43,12 +56,85 @@ function foxFace(u: number, v: number) {
   return cheek ? pick(CREAM, "left", u, v) : fur("left", u, v);
 }
 
+const cube = (color: Box["color"]): Box[] => [{ from: [0, 0, 0], to: [16, 16, 16], color }];
+
+const grass = cube((f, u, v) => (f === "top" || v < 3 + Math.floor(rnd(u, 0, SALT[f]) * 3) ? pick(GRASS, f, u, v) : pick(DIRT, f, u, v)));
+
+const STONE = ["#7d7f83", "#74767a", "#86888c", "#6c6e72"];
+/** Piedra con vetas: manchas en rombo repartidas por la cara, con un brillo dentro. */
+const VEINS = [[3, 3], [11, 2], [7, 7], [2, 11], [12, 11], [7, 14]];
+const ore = (colors: string[], shine: string) => cube((f, u, v) => {
+  const s = f === "right" ? 15 - u : f === "top" ? (u + 5) % 16 : u;
+  const d = Math.min(...VEINS.map(([a, b]) => Math.abs(s - a) + Math.abs(v - b)));
+  return d === 0 ? shine : d <= 2 ? pick(colors, f, u, v) : pick(STONE, f, u, v);
+});
+
+/** Cara tallada de la calabaza: ojos en triángulo y boca con dientes. */
+function carved(u: number, v: number) {
+  const s = Math.min(u, 15 - u);
+  if (v >= 4 && v <= 6 && s >= 5 - (v - 4) && s <= 5) return true;
+  if (v === 10) return s >= 2 && s !== 5;
+  return (v === 11 && s >= 3) || (v === 12 && s >= 4 && s !== 6);
+}
+
+const BOOKS = ["#b5423a", "#3f6fb5", "#4f9a4b", "#c79a3a", "#8a4fa8", "#d8cdb4"];
+const PLANKS = ["#b08a52", "#a78049", "#b99259"];
+
 // u y v cuentan texeles desde la esquina de arriba a la izquierda de cada cara
 const MODELS: Record<BlockKind, Box[]> = {
-  vanilla: [{
-    from: [0, 0, 0], to: [16, 16, 16],
-    color: (f, u, v) => (f === "top" || v < 3 + Math.floor(rnd(u, 0, SALT[f]) * 3) ? pick(GRASS, f, u, v) : pick(DIRT, f, u, v)),
-  }],
+  vanilla: grass,
+  grass,
+  diamond: ore(["#4fdcd6", "#38c4c4", "#74ebe4"], "#e2fffd"),
+  pumpkin: [
+    { from: [0, 0, 0], to: [16, 16, 16], color: (f, u, v) => {
+      if (f === "left" && carved(u, v)) return v === 12 || v === 6 ? "#ffd75a" : "#4a2208";
+      if (f === "top" && Math.hypot(u - 7.5, v - 7.5) < 3) return pick(["#7f8f35", "#8c9c3d"], f, u, v);
+      return u % 4 === 3 ? "#c4650f" : pick(["#e88420", "#ef8f2b", "#e07a18"], f, u, v);
+    } },
+    { from: [7, 7, 16], to: [9, 9, 19], color: (f, u, v) => pick(["#6f7f2c", "#7f8f35"], f, u, v) },
+  ],
+  amethyst: cube((f, u, v) => {
+    const facet = (u + 2 * v + Math.floor(rnd(u >> 2, v >> 2, SALT[f]) * 5)) % 7;
+    return facet === 0 ? "#d9b6ff" : facet < 3 ? "#a873e8" : pick(["#8652cc", "#9360d8", "#7a48bd"], f, u, v);
+  }),
+  tnt: cube((f, u, v) => {
+    if (f === "top") return u % 4 > 0 && v % 4 > 0 ? (u % 4 === 2 && v % 4 === 2 ? "#3a3a3a" : "#d8d2c8") : "#a52a20";
+    if (v >= 5 && v <= 10) {
+      // T N T, en letras de 3 × 4 texeles
+      const letters = ["11101001011100", "01001101001000", "01001011001000", "01001001001000"];
+      const on = v >= 6 && v <= 9 && letters[v - 6][u - 1] === "1";
+      return on ? "#2b2625" : pick(["#ece6dc", "#f4efe6"], f, u, v);
+    }
+    return u % 4 === 3 ? "#a52a20" : pick(["#d8402f", "#e14a38", "#cf3828"], f, u, v);
+  }),
+  lapis: cube((f, u, v) => {
+    if (u === 0 || v === 0 || u === 15 || v === 15) return "#1c3f9c";
+    return rnd(u, v, SALT[f]) > 0.93 ? "#8fb0ff" : pick(["#2a5bd0", "#2450bd", "#3468e0"], f, u, v);
+  }),
+  honey: cube((f, u, v) => {
+    if (u === 0 || v === 0 || u === 15 || v === 15) return "#e08d12";
+    if (u > 3 && u < 12 && v > 3 && v < 12) return pick(["#f7b52b", "#f9bd3a"], f, u, v);
+    return pick(["#ffd257", "#ffcb47"], f, u, v);
+  }),
+  cherry: cube((f, u, v) => pick(["#f3a6cb", "#f7b9d6", "#ea8fbb", "#fbd0e3", "#e07fae"], f, u, v)),
+  prismarine: cube((f, u, v) => {
+    const row = Math.floor(v / 4);
+    return v % 4 === 3 || (u + row * 4) % 8 === 7 ? "#2b6a62" : pick(["#5fb3a1", "#55a595", "#6cc0ac", "#4c9a90"], f, u, v);
+  }),
+  bookshelf: cube((f, u, v) => {
+    if (f === "top" || v % 8 === 0 || v === 15 || u === 0 || u === 15) return f === "top" && v % 4 === 3 ? "#8b683a" : pick(PLANKS, f, u, v);
+    const book = Math.floor(u / 2) + (v > 8 ? 9 : 0);
+    if (v % 8 === 1 && rnd(book, 5, SALT[f]) > 0.5) return "#3a2816";
+    return BOOKS[Math.floor(rnd(book, 2, SALT[f]) * BOOKS.length)];
+  }),
+  melon: cube((f, u, v) => {
+    const stripe = f === "top" ? Math.floor(Math.hypot(u - 7.5, v - 7.5)) % 4 === 3 : (u + Math.floor(rnd(v, 1, SALT[f]) * 2)) % 5 < 2;
+    return stripe ? pick(["#4d7a1c", "#578722"], f, u, v) : pick(["#93bd35", "#a0c93f", "#89b22e"], f, u, v);
+  }),
+  magma: cube((f, u, v) => {
+    const crack = Math.abs(Math.sin(u * 0.9 + SALT[f]) * 3 + Math.cos(v * 0.8) * 3 + (rnd(u, v, SALT[f]) - 0.5));
+    return crack < 0.6 ? "#ffc23d" : crack < 1.4 ? "#f0691c" : pick(["#5c2015", "#4b1a12", "#6b281a"], f, u, v);
+  }),
   forge: [
     { from: [1, 2, 0], to: [15, 14, 4], color: iron },
     { from: [4, 4, 4], to: [12, 12, 6], color: iron },

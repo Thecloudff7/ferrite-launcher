@@ -283,6 +283,18 @@ impl CurseForge {
         crate::modrinth::fetch_icon(&self.http, &m.logo?.thumbnail_url).await
     }
 
+    /// Logo de un modpack por su `slug` (el nombre que lleva en la web).
+    pub async fn icon_by_slug(&self, slug: &str) -> Option<Vec<u8>> {
+        let query = [
+            ("gameId", MINECRAFT),
+            ("classId", CLASS_MODPACK),
+            ("slug", slug),
+        ];
+        let found: Vec<CfMod> = self.get("/mods/search", &query).await.ok()?;
+        let logo = found.into_iter().find(|m| m.slug == slug)?.logo?;
+        crate::modrinth::fetch_icon(&self.http, &logo.thumbnail_url).await
+    }
+
     /// Un archivo concreto de un modpack.
     pub async fn file(&self, mod_id: u64, file_id: u64) -> Result<CfFile> {
         self.get(&format!("/mods/{mod_id}/files/{file_id}"), &[])

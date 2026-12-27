@@ -89,10 +89,10 @@
     {/if}
 
     <div class="actions">
-      <button class="diamond" onclick={onmods}><Icon name="box" size={19} />Mods</button>
-      <button class="gold" onclick={() => onedit()}><Icon name="edit" size={19} />Editar</button>
-      <button class="lapis" onclick={onbackups}><Icon name="cloud" size={19} />Copias</button>
-      <button class="oak" onclick={() => lib.openFolder(inst)}><Icon name="folder-open" size={19} />Carpeta</button>
+      <button onclick={onmods}><Icon name="box" size={19} />Mods</button>
+      <button onclick={() => onedit()}><Icon name="edit" size={19} />Editar</button>
+      <button onclick={onbackups}><Icon name="cloud" size={19} />Copias</button>
+      <button onclick={() => lib.openFolder(inst)}><Icon name="folder-open" size={19} />Carpeta</button>
     </div>
 
     <dl>
@@ -151,11 +151,7 @@
 
   .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .actions button { flex-direction: column; gap: 6px; padding: 11px 4px 9px; border-radius: 12px; font-size: 12px; }
-  .actions :global(svg) { color: var(--tone); }
-  .diamond { --tone: var(--diamond); }
-  .gold { --tone: var(--gold); }
-  .lapis { --tone: var(--lapis); }
-  .oak { --tone: var(--oak); }
+  .actions :global(svg) { color: var(--muted); }
 
   .body > * { flex: none; }
   dl { margin: 0; display: flex; flex-direction: column; gap: 9px; }

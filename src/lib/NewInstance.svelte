@@ -6,7 +6,7 @@
   import Icon from "$lib/Icon.svelte";
   import LogoImage from "$lib/LogoImage.svelte";
   import LogoScene from "$lib/LogoScene.svelte";
-  import { defaultLogo } from "$lib/logos.svelte";
+  import { defaultLogo, logos } from "$lib/logos.svelte";
   import { compact } from "$lib/format";
   import { baseName, isPack, onFileDrop, packName, pickFolder, pickPack } from "$lib/files";
   import {
@@ -335,10 +335,9 @@
   );
   /** El logo que tendrá la instancia, hasta donde se sabe antes de crearla. */
   const preview = $derived.by(() => {
-    if (pane === "custom") return defaultLogo(loader);
     const one = pane === "prism" && prismChosen.length === 1 ? prismChosen[0] : null;
     const src = one ? one.icon : pane === "modrinth" || pane === "curseforge" ? openHit?.icon : null;
-    return src ? { src, own: true } : defaultLogo(one?.loader);
+    return src ? { src, own: true } : logos.next();
   });
   const canSubmit = $derived(
     !busy &&

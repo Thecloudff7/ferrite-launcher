@@ -320,7 +320,7 @@
     position: relative; display: block; width: 100%; aspect-ratio: 5 / 4; margin-bottom: 9px; overflow: hidden; border-radius: 16px;
     transition: box-shadow 0.15s;
   }
-  .tile:hover .scene :global(img) { transform: translateY(-4%); }
+  .tile:hover .scene :global(img) { transform: scale(1.04); }
   .tile.on .scene { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
   .fav { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #0009; color: var(--gold); }
   .fav :global(svg), .fav-inline :global(svg) { fill: currentColor; }
