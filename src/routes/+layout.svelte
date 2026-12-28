@@ -1,7 +1,9 @@
 <script lang="ts">
   import "@fontsource-variable/rubik";
+  import "@fontsource-variable/jetbrains-mono";
   import "../app.css";
   import "$lib/retro/retro.css";
+  import "$lib/tui/tui.css";
   let { children } = $props();
 
   // Clic derecho: sin menú nativo del webview salvo en campos de texto

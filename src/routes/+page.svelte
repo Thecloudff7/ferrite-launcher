@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { ask } from "@tauri-apps/plugin-dialog";
   import Accounts from "$lib/Accounts.svelte";
@@ -22,6 +22,9 @@
   import RetroMain from "$lib/retro/RetroMain.svelte";
   import RetroWindow from "$lib/retro/RetroWindow.svelte";
   import { retro } from "$lib/retro/retro.svelte";
+  import TuiBar from "$lib/tui/TuiBar.svelte";
+  import TuiMain from "$lib/tui/TuiMain.svelte";
+  import { busyKeyboard, tui } from "$lib/tui/tui.svelte";
   import { applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
   type Page = "library" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
@@ -35,6 +38,9 @@
   let editSection = $state("version");
   let theme = $state<ThemeId>(savedTheme());
   let searchBox = $state<HTMLInputElement>();
+
+  // Los dos modos ocultos; al salir del terminal se vuelve al que hubiera antes
+  const mode = $derived(tui.on ? "tui" : retro.on ? "retro" : "normal");
 
   const active = $derived(accounts.accounts.find((a) => a.active));
   // Microsoft primero; las offline también se pueden elegir, pero van después.
@@ -65,7 +71,8 @@
 
   $effect(() => applyTheme(theme));
   $effect(() => {
-    document.documentElement.toggleAttribute("data-retro", retro.on);
+    document.documentElement.toggleAttribute("data-retro", mode === "retro");
+    document.documentElement.toggleAttribute("data-tui", mode === "tui");
   });
 
   // Los siete clics del modo retro (ver $lib/retro)
@@ -105,9 +112,9 @@
     }
   }
 
-  // Al lanzar, la consola pasa al frente
+  // Al lanzar, la consola pasa al frente; el modo terminal ya tiene el registro a la vista
   $effect(() => {
-    if (lib.launches) page = "console";
+    if (lib.launches && !untrack(() => tui.on)) page = "console";
   });
 
   async function switchAccount(uuid: string) {
@@ -128,6 +135,11 @@
   }
 
   function onkey(e: KeyboardEvent) {
+    // La palabra secreta del modo terminal (ver $lib/tui)
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !busyKeyboard(e) && tui.key(e)) {
+      page = "library";
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
       page = "library";
@@ -142,7 +154,9 @@
 
 <div class="app">
   <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
-  {#if retro.on}
+  {#if mode === "tui"}
+  <TuiBar {page} {version} mac={isMac} onpage={(p) => (page = p)} />
+  {:else if mode === "retro"}
   <header class="retrobar" class:mac={isMac} data-tauri-drag-region="deep">
     <button class="logo" tabindex="-1" data-tauri-drag-region="false" onclick={tapLogo}><img src="/favicon.png" alt="Ferrite Launcher" width="18" height="18" draggable="false" /></button>
     <span class="retro-title">Ferrite Launcher {version}</span>
@@ -212,7 +226,21 @@
 
   <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
     <main>
-      {#if retro.on}
+      {#if mode === "tui"}
+      <div class="behind" hidden={page !== "library"}>
+        <TuiMain
+          accounts={switchable}
+          {accountError}
+          {toast}
+          visible={page === "library"}
+          bind:theme
+          onopen={(p) => (page = p)}
+          onedit={openEditor}
+          oncreate={() => (creating = true)}
+          onaccount={switchAccount}
+        />
+      </div>
+      {:else if mode === "retro"}
       <div class="behind">
         <RetroMain
           accounts={switchable}
@@ -239,7 +267,7 @@
       <RetroWindow title="Mods y packs" visible={page === "content"} onclose={closeWindow}><ContentManager instance={current} onback={() => (page = "library")} /></RetroWindow>
       <RetroWindow title="Copias en la nube" visible={page === "backups"} onclose={closeWindow}><Backups instance={current} onback={() => (page = "library")} /></RetroWindow>
       <RetroWindow title="Estadísticas" visible={page === "stats"} onclose={closeWindow}><Stats visible={page === "stats"} /></RetroWindow>
-      <RetroWindow title="Consola" visible={page === "console"} onclose={closeWindow}><Console /></RetroWindow>
+      <RetroWindow title={mode === "tui" ? "Registro" : "Consola"} visible={page === "console"} onclose={closeWindow}><Console /></RetroWindow>
       <RetroWindow title="Ajustes" visible={page === "settings"} onclose={closeWindow}><Settings bind:theme /></RetroWindow>
       <RetroWindow title="Cuentas" visible={page === "accounts"} onclose={closeWindow}><Accounts bind:view={accounts} /></RetroWindow>
     </main>
@@ -247,12 +275,12 @@
   <UpdateBanner />
 
   <div class="toasts" aria-live="polite">
-    {#if act && !retro.on && page !== "library" && page !== "console"}
+    {#if act && mode !== "retro" && page !== "library" && page !== "console"}
       <button class="toast" onclick={() => { lib.consoleId = act.id; page = "console"; }}>
         <Icon name={act.pct === null ? "play" : "spinner"} size={14} />{act.name}: {act.label}{act.pct !== null ? ` · ${act.pct}%` : ""}
       </button>
     {/if}
-    {#if toast && !retro.on}<span class="toast">{toast}</span>{/if}
+    {#if toast && (mode === "normal" || (mode === "tui" && page !== "library"))}<span class="toast">{toast}</span>{/if}
   </div>
 </div>
 
@@ -327,6 +355,7 @@
   .retrobar.mac { height: 48px; padding-left: 84px; }
   .retro-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .behind { position: absolute; inset: 0; }
+  .behind[hidden] { display: none; }
 
   main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
   .page { height: 100%; overflow: hidden; }
