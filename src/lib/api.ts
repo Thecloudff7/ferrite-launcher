@@ -194,7 +194,6 @@ export const modpacksApi = {
   search: (query: string, offset = 0) => invoke<SearchHit[]>("modrinth_search", { query, offset }),
   versions: (project: string) => invoke<ProjectVersion[]>("modrinth_versions", { project }),
   install: (version: ProjectVersion) => invoke<PackResult>("modrinth_install", { version }),
-  importFile: (bytes: Uint8Array) => invoke<PackResult>("import_pack", bytes),
   importPath: (path: string) => invoke<PackResult>("import_pack_file", { path }),
   cfAvailable: () => invoke<boolean>("curseforge_available"),
   cfSearch: (query: string, offset = 0) => invoke<CfMod[]>("curseforge_search", { query, offset }),

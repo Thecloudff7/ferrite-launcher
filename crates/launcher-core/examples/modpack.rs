@@ -11,7 +11,7 @@ use launcher_core::instance::InstanceManager;
 use launcher_core::launch;
 use launcher_core::modrinth;
 use launcher_core::os::Env;
-use launcher_core::paths::LauncherPaths;
+use launcher_core::paths::{LauncherPaths, TempFile};
 
 #[tokio::main]
 async fn main() -> launcher_core::Result<()> {
@@ -36,12 +36,14 @@ async fn main() -> launcher_core::Result<()> {
         version.version_number, version.game_versions
     );
 
-    let bytes = modrinth::download_mrpack(&http, version).await?;
-    eprintln!("{:?}", modrinth::inspect(&bytes)?);
+    let tmp = TempFile::new(&paths.pack_temp_dir())?;
+    modrinth::download_mrpack(&http, version, tmp.path()).await?;
+    let open = || std::fs::File::open(tmp.path()).map(std::io::BufReader::new);
+    eprintln!("{:?}", modrinth::inspect(open()?)?);
     let inst = modrinth::import(
         &http,
         &instances,
-        &bytes,
+        open()?,
         Some("Modpacks".into()),
         &|d, t| {
             if d == t || d % 20 == 0 {

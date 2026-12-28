@@ -3,7 +3,6 @@
 //! Los tokens del proveedor se guardan solo en este PC. Las copias llevan la clave de
 //! la instancia en la cuenta del launcher, así aparecen con ella en otro PC.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use launcher_core::backup::{
@@ -11,6 +10,7 @@ use launcher_core::backup::{
     RestoreReport, WorldInfo,
 };
 use launcher_core::instance::Instance;
+use launcher_core::paths::TempFile;
 use launcher_core::usage::Use;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
@@ -84,42 +84,29 @@ async fn forget_session(state: &AppState, kind: ProviderKind) -> CmdResult<()> {
 /// Token válido, renovado si hacía falta.
 async fn token(state: &AppState, kind: ProviderKind) -> CmdResult<String> {
     let p = provider(state, kind)?;
-    let current = state
-        .backup_sessions
-        .lock()
-        .await
-        .get(&kind)
-        .cloned()
-        .ok_or_else(|| format!("conecta {} primero", kind.label()))?;
     let now = crate::now_secs();
-    if !current.needs_refresh(now) {
-        return Ok(current.access_token);
-    }
-    match p.refresh(&current, now).await {
-        Ok(fresh) => {
-            let mut sessions = state.backup_sessions.lock().await;
-            sessions.insert(kind, fresh.clone());
-            state.backup_store.save(&sessions).await.map_err(err)?;
-            Ok(fresh.access_token)
-        }
-        Err(e) => {
-            let msg = err(e);
-            if msg == kind.expired_message() {
-                forget_session(state, kind).await?;
-            }
-            Err(msg)
-        }
-    }
+    backup::store::valid_token(
+        &state.backup_store,
+        &state.backup_sessions,
+        kind,
+        now,
+        async |s| p.refresh(s, now).await,
+    )
+    .await
+    .map_err(err)
 }
 
-/// Si el proveedor rechaza el token, la conexión guardada ya no sirve.
+/// Si el proveedor rechaza `token`, la conexión guardada ya no sirve.
 async fn forget_if_expired<T>(
     state: &AppState,
     kind: ProviderKind,
+    token: &str,
     r: CmdResult<T>,
 ) -> CmdResult<T> {
     if r.as_ref().is_err_and(|e| e == kind.expired_message()) {
-        forget_session(state, kind).await?;
+        backup::store::forget_token(&state.backup_store, &state.backup_sessions, kind, token)
+            .await
+            .map_err(err)?;
     }
     r
 }
@@ -206,7 +193,7 @@ pub async fn backup_list(
 ) -> CmdResult<Vec<RemoteBackup>> {
     let token = token(&state, kind).await?;
     let r = provider(&state, kind)?.list(&token).await.map_err(err);
-    forget_if_expired(&state, kind, r).await
+    forget_if_expired(&state, kind, &token, r).await
 }
 
 fn loader_label(inst: &Instance) -> Option<String> {
@@ -221,23 +208,6 @@ fn loader_label(inst: &Instance) -> Option<String> {
         return Some(format!("{name} {}", l.version));
     }
     inst.custom.as_ref().and_then(|c| c.loader.clone())
-}
-
-/// Zip temporal que se borra al terminar, vaya bien o mal.
-struct TempZip(PathBuf);
-
-impl Drop for TempZip {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
-fn temp_zip(state: &AppState) -> CmdResult<TempZip> {
-    let dir = state.paths.backup_temp_dir();
-    std::fs::create_dir_all(&dir).map_err(err)?;
-    Ok(TempZip(
-        dir.join(format!("{}.zip", uuid::Uuid::new_v4().simple())),
-    ))
 }
 
 fn emitter<'a>(
@@ -278,7 +248,7 @@ pub async fn backup_create(
     let busy = state.usage.claim(&id, Use::Backup).map_err(err)?;
     let token = token(&state, kind).await?;
 
-    let tmp = temp_zip(&state)?;
+    let tmp = TempFile::new(&state.paths.backup_temp_dir()).map_err(err)?;
     let mut meta = BackupMeta {
         instance_key: inst.cloud_key().to_owned(),
         instance_name: inst.name.clone(),
@@ -292,7 +262,7 @@ pub async fn backup_create(
     let meta = {
         let (game, dest, app, id) = (
             state.instances.game_dir(&id),
-            tmp.0.clone(),
+            tmp.path().to_owned(),
             app.clone(),
             id.clone(),
         );
@@ -312,14 +282,14 @@ pub async fn backup_create(
     let r = provider(&state, kind)?
         .upload(
             &token,
-            &tmp.0,
+            tmp.path(),
             &name,
             &meta,
             &emitter(&app, &id, "uploading"),
         )
         .await
         .map_err(err);
-    forget_if_expired(&state, kind, r).await
+    forget_if_expired(&state, kind, &token, r).await
 }
 
 /// Descarga una copia y la restaura en la instancia `id`. Los mundos que ya existen
@@ -336,21 +306,21 @@ pub async fn backup_restore(
     let busy = state.usage.claim(&id, Use::Backup).map_err(err)?;
     let token = token(&state, kind).await?;
 
-    let tmp = temp_zip(&state)?;
+    let tmp = TempFile::new(&state.paths.backup_temp_dir()).map_err(err)?;
     let r = provider(&state, kind)?
         .download(
             &token,
             &backup_id,
-            &tmp.0,
+            tmp.path(),
             &emitter(&app, &id, "downloading"),
         )
         .await
         .map_err(err);
-    forget_if_expired(&state, kind, r).await?;
+    forget_if_expired(&state, kind, &token, r).await?;
 
     let (game, src, app2, id2) = (
         state.instances.game_dir(&id),
-        tmp.0.clone(),
+        tmp.path().to_owned(),
         app.clone(),
         id.clone(),
     );
@@ -377,5 +347,5 @@ pub async fn backup_delete(
         .delete(&token, &backup_id)
         .await
         .map_err(err);
-    forget_if_expired(&state, kind, r).await
+    forget_if_expired(&state, kind, &token, r).await
 }

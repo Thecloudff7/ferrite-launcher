@@ -6,7 +6,8 @@
 //! desde launchers de terceros: esos se devuelven aparte para bajarlos a mano.
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::{Read, Seek};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -329,40 +330,23 @@ impl CurseForge {
         Ok(files)
     }
 
-    pub async fn download_pack(&self, file: &CfFile) -> Result<Vec<u8>> {
+    /// Descarga el zip de un modpack a `dest`.
+    pub async fn download_pack(&self, file: &CfFile, dest: &Path) -> Result<()> {
         let url = file.download_url.as_ref().ok_or_else(|| {
             Error::Other("el autor de este modpack no permite descargarlo desde launchers".into())
         })?;
-        let bytes = self
-            .http
-            .get(url)
-            .send()
-            .await?
-            .error_for_status()?
-            .bytes()
-            .await?;
-        if let Some(expected) = file.sha1() {
-            let got = download::sha1_hex(&bytes);
-            if !got.eq_ignore_ascii_case(&expected) {
-                return Err(Error::HashMismatch {
-                    url: url.clone(),
-                    expected,
-                    got,
-                });
-            }
-        }
-        Ok(bytes.to_vec())
+        download::download_to_file(&self.http, url, file.sha1().as_deref(), dest).await
     }
 
     /// Crea una instancia a partir del zip de un modpack de CurseForge.
     pub async fn import(
         &self,
         instances: &InstanceManager,
-        bytes: &[u8],
+        pack: impl Read + Seek + Send,
         group: Option<String>,
         progress: &(dyn Fn(u64, u64) + Send + Sync),
     ) -> Result<ImportReport> {
-        let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
+        let mut zip = zip::ZipArchive::new(pack)?;
         let manifest = read_manifest(&mut zip)?;
         let loader = manifest
             .minecraft
@@ -429,7 +413,7 @@ impl CurseForge {
     }
 }
 
-fn read_manifest(zip: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<Manifest> {
+fn read_manifest<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Manifest> {
     let mut raw = String::new();
     zip.by_name("manifest.json")
         .map_err(|_| Error::Other("no es un modpack de CurseForge (falta manifest.json)".into()))?
@@ -438,13 +422,13 @@ fn read_manifest(zip: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<Manifest> {
 }
 
 /// `true` si el zip parece un modpack de CurseForge (para distinguirlo de un .mrpack).
-pub fn is_curseforge_pack(bytes: &[u8]) -> bool {
-    zip::ZipArchive::new(Cursor::new(bytes)).is_ok_and(|mut z| z.by_name("manifest.json").is_ok())
+pub fn is_curseforge_pack(pack: impl Read + Seek) -> bool {
+    zip::ZipArchive::new(pack).is_ok_and(|mut z| z.by_name("manifest.json").is_ok())
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Cursor, Write};
 
     use super::*;
 
@@ -506,9 +490,12 @@ mod tests {
             ("manifest.json", MANIFEST.as_bytes()),
             ("overrides/config/x.toml", b"a=1"),
         ]);
-        assert!(is_curseforge_pack(&pack));
+        assert!(is_curseforge_pack(Cursor::new(&pack)));
         let cf = CurseForge::new(reqwest::Client::new(), Some("clave".into())).unwrap();
-        let report = cf.import(&mgr, &pack, None, &|_, _| {}).await.unwrap();
+        let report = cf
+            .import(&mgr, Cursor::new(&pack), None, &|_, _| {})
+            .await
+            .unwrap();
         assert_eq!(report.instance.name, "Pack CF 2.0");
         assert_eq!(report.instance.loader.unwrap().kind, LoaderKind::Forge);
         assert!(

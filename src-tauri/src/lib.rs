@@ -245,7 +245,6 @@ pub fn run() {
             modpacks::curseforge_search,
             modpacks::curseforge_files,
             modpacks::curseforge_install,
-            modpacks::import_pack,
             modpacks::import_pack_file,
             modpacks::prism_detect,
             modpacks::prism_list,

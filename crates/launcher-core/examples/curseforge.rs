@@ -9,7 +9,7 @@ use launcher_core::curseforge::CurseForge;
 use launcher_core::install::Installer;
 use launcher_core::instance::InstanceManager;
 use launcher_core::os::Env;
-use launcher_core::paths::LauncherPaths;
+use launcher_core::paths::{LauncherPaths, TempFile};
 use launcher_core::{Error, Result};
 
 #[tokio::main]
@@ -39,9 +39,11 @@ async fn main() -> Result<()> {
             continue;
         };
         eprintln!("\nInstalando {} — {}", hit.name, file.display_name);
-        let bytes = cf.download_pack(file).await?;
+        let tmp = TempFile::new(&paths.pack_temp_dir())?;
+        cf.download_pack(file, tmp.path()).await?;
+        let pack = std::io::BufReader::new(std::fs::File::open(tmp.path())?);
         let report = cf
-            .import(&instances, &bytes, Some("Modpacks".into()), &|d, t| {
+            .import(&instances, pack, Some("Modpacks".into()), &|d, t| {
                 if d == t || d % 50 == 0 {
                     eprintln!("  archivos: {d}/{t}");
                 }

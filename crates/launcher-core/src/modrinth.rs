@@ -7,7 +7,7 @@
 //! Especificación: <https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack>
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::{Read, Seek};
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -192,27 +192,16 @@ pub async fn version(http: &reqwest::Client, id: &str) -> Result<ProjectVersion>
         .await?)
 }
 
-/// Descarga el `.mrpack` de una versión y lo devuelve en memoria.
-pub async fn download_mrpack(http: &reqwest::Client, version: &ProjectVersion) -> Result<Vec<u8>> {
+/// Descarga el `.mrpack` de una versión a `dest`.
+pub async fn download_mrpack(
+    http: &reqwest::Client,
+    version: &ProjectVersion,
+    dest: &Path,
+) -> Result<()> {
     let file = version
         .mrpack()
         .ok_or_else(|| Error::Other("esa versión no tiene archivo .mrpack".into()))?;
-    let bytes = http
-        .get(&file.url)
-        .send()
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
-    let got = download::sha1_hex(&bytes);
-    if !got.eq_ignore_ascii_case(&file.hashes.sha1) {
-        return Err(Error::HashMismatch {
-            url: file.url.clone(),
-            expected: file.hashes.sha1.clone(),
-            got,
-        });
-    }
-    Ok(bytes.to_vec())
+    download::download_to_file(http, &file.url, Some(&file.hashes.sha1), dest).await
 }
 
 // ---------- Importación de .mrpack ----------
@@ -270,7 +259,7 @@ pub(crate) fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
     (out != root).then_some(out)
 }
 
-fn parse_index(zip: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<(PackIndex, PackInfo)> {
+fn parse_index<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<(PackIndex, PackInfo)> {
     let mut raw = String::new();
     zip.by_name("modrinth.index.json")
         .map_err(|_| Error::Other("no es un .mrpack válido (falta modrinth.index.json)".into()))?
@@ -310,8 +299,8 @@ fn parse_index(zip: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<(PackIndex, P
 }
 
 /// Lee la cabecera del pack sin instalar nada.
-pub fn inspect(bytes: &[u8]) -> Result<PackInfo> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
+pub fn inspect(pack: impl Read + Seek) -> Result<PackInfo> {
+    let mut zip = zip::ZipArchive::new(pack)?;
     Ok(parse_index(&mut zip)?.1)
 }
 
@@ -320,11 +309,11 @@ pub fn inspect(bytes: &[u8]) -> Result<PackInfo> {
 pub async fn import(
     http: &reqwest::Client,
     instances: &InstanceManager,
-    bytes: &[u8],
+    pack: impl Read + Seek + Send,
     group: Option<String>,
     progress: &(dyn Fn(u64, u64) + Send + Sync),
 ) -> Result<Instance> {
-    let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
+    let mut zip = zip::ZipArchive::new(pack)?;
     let (index, info) = parse_index(&mut zip)?;
 
     let name = if info.version.is_empty() {
@@ -370,13 +359,13 @@ pub async fn import(
     Ok(instance)
 }
 
-fn extract_overrides(zip: &mut zip::ZipArchive<Cursor<&[u8]>>, game_dir: &Path) -> Result<()> {
+fn extract_overrides<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, game_dir: &Path) -> Result<()> {
     extract_dirs(zip, game_dir, &["overrides/", "client-overrides/"])
 }
 
 /// Copia el contenido de las carpetas `prefixes` del zip a `game_dir`, en orden.
-pub(crate) fn extract_dirs(
-    zip: &mut zip::ZipArchive<Cursor<&[u8]>>,
+pub(crate) fn extract_dirs<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
     game_dir: &Path,
     prefixes: &[&str],
 ) -> Result<()> {
@@ -407,7 +396,7 @@ pub(crate) fn extract_dirs(
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Cursor, Write};
 
     use super::*;
 
@@ -432,7 +421,7 @@ mod tests {
 
     #[test]
     fn inspects_pack() {
-        let info = inspect(&make_pack(INDEX, &[])).unwrap();
+        let info = inspect(Cursor::new(make_pack(INDEX, &[]))).unwrap();
         assert_eq!(info.minecraft, "1.21.1");
         assert_eq!(
             info.loader,
@@ -446,7 +435,7 @@ mod tests {
     #[test]
     fn detects_neoforge() {
         let idx = INDEX.replace("\"fabric-loader\":\"0.16.9\"", "\"neoforge\":\"21.1.77\"");
-        let info = inspect(&make_pack(&idx, &[])).unwrap();
+        let info = inspect(Cursor::new(make_pack(&idx, &[]))).unwrap();
         assert_eq!(info.loader.unwrap().kind, LoaderKind::NeoForge);
     }
 
@@ -478,7 +467,7 @@ mod tests {
         let inst = import(
             &reqwest::Client::new(),
             &mgr,
-            &pack,
+            Cursor::new(&pack),
             Some("Modpacks".into()),
             &|_, _| {},
         )
@@ -501,9 +490,15 @@ mod tests {
         let mgr = InstanceManager::new(tmp.path());
         let pack = make_pack(INDEX, &[("overrides/../../evil.txt", b"x")]);
         assert!(
-            import(&reqwest::Client::new(), &mgr, &pack, None, &|_, _| {})
-                .await
-                .is_err()
+            import(
+                &reqwest::Client::new(),
+                &mgr,
+                Cursor::new(&pack),
+                None,
+                &|_, _| {}
+            )
+            .await
+            .is_err()
         );
         assert!(mgr.list().await.unwrap().is_empty());
     }

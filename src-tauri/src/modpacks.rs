@@ -1,13 +1,14 @@
 //! Comandos de modpacks (Modrinth y CurseForge).
 
-use launcher_core::curseforge::{self, BlockedFile, CfFile, CfMod, CurseForge};
+use launcher_core::curseforge::{self, BlockedFile, CfFile, CfMod, CurseForge, ImportReport};
 use launcher_core::instance::{Instance, PackSource};
 use launcher_core::modrinth::{self, ProjectVersion, SearchHit};
+use launcher_core::paths::TempFile;
 use launcher_core::prism;
 use serde::Serialize;
-use std::io::Cursor;
-use std::path::PathBuf;
-use tauri::ipc::{InvokeBody, Request};
+use std::fs::File;
+use std::io::BufReader;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::AppState;
@@ -74,18 +75,7 @@ pub async fn modrinth_install(
     state: State<'_, AppState>,
     version: ProjectVersion,
 ) -> CmdResult<PackResult> {
-    let bytes = modrinth::download_mrpack(&state.http, &version)
-        .await
-        .map_err(err)?;
-    let mut instance = modrinth::import(
-        &state.http,
-        &state.instances,
-        &bytes,
-        Some(DEFAULT_GROUP.into()),
-        &progress(&app),
-    )
-    .await
-    .map_err(err)?;
+    let mut instance = install_mrpack(&app, &state, &version, Some(DEFAULT_GROUP.into())).await?;
     if !version.project_id.is_empty() {
         instance.source = Some(PackSource::Modrinth {
             project_id: version.project_id.clone(),
@@ -130,24 +120,14 @@ pub async fn curseforge_install(
     state: State<'_, AppState>,
     file: CfFile,
 ) -> CmdResult<PackResult> {
-    let cf = cf(&state)?;
-    let bytes = cf.download_pack(&file).await.map_err(err)?;
-    let report = cf
-        .import(
-            &state.instances,
-            &bytes,
-            Some(DEFAULT_GROUP.into()),
-            &progress(&app),
-        )
-        .await
-        .map_err(err)?;
+    let report = install_curseforge(&app, &state, &file, Some(DEFAULT_GROUP.into())).await?;
     let mut instance = report.instance;
     instance.source = Some(PackSource::Curseforge {
         mod_id: file.mod_id,
         file_id: file.id,
     });
     state.instances.save(&instance).await.map_err(err)?;
-    if let Some(icon) = cf.mod_icon(file.mod_id).await {
+    if let Some(icon) = cf(&state)?.mod_icon(file.mod_id).await {
         let _ = state.instances.set_icon(&instance.id, &icon).await;
     }
     Ok(PackResult {
@@ -156,38 +136,23 @@ pub async fn curseforge_install(
     })
 }
 
-/// Importa un modpack que llega como cuerpo binario de la llamada
-/// (`.mrpack`, `.zip` de CurseForge o exportación de Prism/MultiMC).
-#[tauri::command]
-pub async fn import_pack(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    request: Request<'_>,
-) -> CmdResult<PackResult> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("se esperaba el archivo del modpack".into());
-    };
-    import_bytes(&app, &state, bytes.clone()).await
-}
-
-/// Importa un modpack desde una ruta del disco. Los zips de Prism se leen sin
-/// cargarlos enteros en memoria (GT New Horizons pesa más de 700 MB).
+/// Importa un modpack desde una ruta del disco (`.mrpack`, `.zip` de CurseForge o
+/// exportación de Prism/MultiMC). Se lee del disco, sin cargarlo entero en memoria:
+/// GT New Horizons pesa más de 700 MB.
 #[tauri::command]
 pub async fn import_pack_file(
     app: AppHandle,
     state: State<'_, AppState>,
     path: PathBuf,
 ) -> CmdResult<PackResult> {
-    let open = || {
-        std::fs::File::open(&path).map_err(|e| format!("no se pudo abrir {}: {e}", path.display()))
-    };
-    if prism::is_prism_pack(open()?) {
+    let group = Some(DEFAULT_GROUP.to_owned());
+    if prism::is_prism_pack(open_pack(&path)?) {
         let instance = prism::import(
             &state.http,
             &state.instances,
             &state.paths,
-            open()?,
-            Some(DEFAULT_GROUP.to_owned()),
+            open_pack(&path)?,
+            group,
             &progress(&app),
         )
         .await
@@ -197,33 +162,9 @@ pub async fn import_pack_file(
             blocked: vec![],
         });
     }
-    let bytes = tokio::fs::read(&path)
-        .await
-        .map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?;
-    import_bytes(&app, &state, bytes).await
-}
-
-async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdResult<PackResult> {
-    let group = Some(DEFAULT_GROUP.to_owned());
-    if prism::is_prism_pack(Cursor::new(&bytes)) {
-        let instance = prism::import(
-            &state.http,
-            &state.instances,
-            &state.paths,
-            Cursor::new(bytes),
-            group,
-            &progress(app),
-        )
-        .await
-        .map_err(err)?;
-        return Ok(PackResult {
-            instance,
-            blocked: vec![],
-        });
-    }
-    if curseforge::is_curseforge_pack(&bytes) {
-        let report = cf(state)?
-            .import(&state.instances, &bytes, group, &progress(app))
+    if curseforge::is_curseforge_pack(open_pack(&path)?) {
+        let report = cf(&state)?
+            .import(&state.instances, open_pack(&path)?, group, &progress(&app))
             .await
             .map_err(err)?;
         return Ok(PackResult {
@@ -231,12 +172,19 @@ async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdR
             blocked: report.blocked,
         });
     }
-    let instance = modrinth::import(&state.http, &state.instances, &bytes, group, &progress(app))
-        .await
-        .map_err(err)?;
+    let instance = modrinth::import(
+        &state.http,
+        &state.instances,
+        open_pack(&path)?,
+        group,
+        &progress(&app),
+    )
+    .await
+    .map_err(err)?;
     // Un .mrpack suelto no trae logo, pero si es de Modrinth se reconoce por su contenido
-    let sha1 = launcher_core::download::sha1_hex(&bytes);
-    if let Some(project) = modrinth::project_of_file(&state.http, &sha1).await
+    let sha1 = tokio::task::spawn_blocking(move || launcher_core::download::sha1_file(&path)).await;
+    if let Ok(Ok(sha1)) = sha1
+        && let Some(project) = modrinth::project_of_file(&state.http, &sha1).await
         && let Some(icon) = modrinth::project_icon(&state.http, &project).await
     {
         let _ = state.instances.set_icon(&instance.id, &icon).await;
@@ -245,6 +193,45 @@ async fn import_bytes(app: &AppHandle, state: &AppState, bytes: Vec<u8>) -> CmdR
         instance,
         blocked: vec![],
     })
+}
+
+fn open_pack(path: &Path) -> CmdResult<BufReader<File>> {
+    File::open(path)
+        .map(BufReader::new)
+        .map_err(|e| format!("no se pudo abrir {}: {e}", path.display()))
+}
+
+/// Descarga un modpack de Modrinth e importa la instancia.
+pub(crate) async fn install_mrpack(
+    app: &AppHandle,
+    state: &AppState,
+    version: &ProjectVersion,
+    group: Option<String>,
+) -> CmdResult<Instance> {
+    let tmp = TempFile::new(&state.paths.pack_temp_dir()).map_err(err)?;
+    modrinth::download_mrpack(&state.http, version, tmp.path())
+        .await
+        .map_err(err)?;
+    let pack = open_pack(tmp.path())?;
+    modrinth::import(&state.http, &state.instances, pack, group, &progress(app))
+        .await
+        .map_err(err)
+}
+
+/// Descarga un modpack de CurseForge e importa la instancia.
+pub(crate) async fn install_curseforge(
+    app: &AppHandle,
+    state: &AppState,
+    file: &CfFile,
+    group: Option<String>,
+) -> CmdResult<ImportReport> {
+    let cf = cf(state)?;
+    let tmp = TempFile::new(&state.paths.pack_temp_dir()).map_err(err)?;
+    cf.download_pack(file, tmp.path()).await.map_err(err)?;
+    let pack = open_pack(tmp.path())?;
+    cf.import(&state.instances, pack, group, &progress(app))
+        .await
+        .map_err(err)
 }
 
 /// Instalaciones de Prism Launcher encontradas en el sistema.
