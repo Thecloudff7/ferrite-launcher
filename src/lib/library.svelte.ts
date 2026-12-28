@@ -9,6 +9,15 @@ export const ALL = "__all";
 export const FAVORITES = "__fav";
 const MAX_LOG_LINES = 2000;
 
+/** Mundo: la elegida a pantalla completa y las demás en una tira. */
+export type Layout = "world" | "grid" | "list";
+// Clave nueva: la de antes ("layout") se guardaba sin que existiera la vista Mundo
+const LAYOUT_KEY = "view";
+const savedLayout = (): Layout => {
+  const v = localStorage.getItem(LAYOUT_KEY);
+  return v === "grid" || v === "list" ? v : "world";
+};
+
 class Library {
   instances = $state<Instance[]>([]);
   /** La lista ya se ha leído: vacía significa que no hay instancias. */
@@ -20,7 +29,7 @@ class Library {
   selectedId = $state<string | null>(null);
   group = $state<string>(ALL);
   query = $state("");
-  layout = $state<"grid" | "list">((localStorage.getItem("layout") as "grid" | "list") ?? "grid");
+  layout = $state<Layout>(savedLayout());
 
   progress = $state<Record<string, LaunchProgress>>({});
   running = $state<Record<string, boolean>>({});
@@ -73,9 +82,9 @@ class Library {
     return { id, name: inst.name, label: p ? STAGES[p.stage] : "Jugando", pct: p ? percent(p) : null };
   }
 
-  setLayout(l: "grid" | "list") {
+  setLayout(l: Layout) {
     this.layout = l;
-    localStorage.setItem("layout", l);
+    localStorage.setItem(LAYOUT_KEY, l);
   }
 
   async guard(task: () => Promise<void>) {

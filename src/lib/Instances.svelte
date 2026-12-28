@@ -3,6 +3,9 @@
   import LogoScene from "$lib/LogoScene.svelte";
   import { defaultLogo, logos } from "$lib/logos.svelte";
   import Icon from "$lib/Icon.svelte";
+  import InstanceStage from "$lib/InstanceStage.svelte";
+  import World from "$lib/World.svelte";
+  import { islands } from "$lib/islands.svelte";
   import InstancePanel from "$lib/InstancePanel.svelte";
   import { percent, STAGES } from "$lib/stages";
   import { ago, instLoader } from "$lib/format";
@@ -17,6 +20,7 @@
     onbackups,
     oncreate,
     onaccounts,
+    active,
   }: {
     hasAccount: boolean;
     onedit: (inst: Instance, section?: string) => void;
@@ -24,6 +28,8 @@
     onbackups: (inst: Instance) => void;
     oncreate: () => void;
     onaccounts: () => void;
+    /** Es la página que se está viendo y no hay ninguna ventana encima. */
+    active: boolean;
   } = $props();
 
   type SortKey = "name" | "version" | "loader" | "group";
@@ -129,13 +135,34 @@
     return Math.max(1, Math.floor((width + GAP) / (min + GAP)));
   });
 
+  // ---- Vista Mundo ----
+  let strip = $state<HTMLElement>();
+  const world = $derived(lib.layout === "world" && lib.instances.length > 0);
+
+  $effect(() => {
+    if (lib.loaded) islands.sync(lib.instances.map((i) => i.id));
+  });
+  $effect(() => {
+    const id = current?.id;
+    if (id) strip?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  });
+
+  /** Las flechas pasan de un mundo a otro. */
+  function onkey(e: KeyboardEvent) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step || !active || !world || menu || (e.target as HTMLElement).closest?.("input, select, textarea")) return;
+    e.preventDefault();
+    const list = lib.visible;
+    if (list.length) lib.selectedId = list[(list.findIndex((i) => i.id === current?.id) + step + list.length) % list.length].id;
+  }
+
   const canPlay = (i: Instance) => hasAccount && !lib.running[i.id];
 </script>
 
-<div class="view">
-  <section class="library" aria-label="Biblioteca">
+<svelte:window onkeydown={onkey} />
+
+{#snippet top()}
     <div class="top">
-      <h1 class="sr-only">Biblioteca</h1>
       {#if renaming}
         <form class="rename" onsubmit={saveGroupName}>
           <!-- svelte-ignore a11y_autofocus -->
@@ -157,11 +184,60 @@
       {/if}
       <span class="grow"></span>
       <div class="viewtools" role="group" aria-label="Vista">
+        <button class="ghost icon" class:on={lib.layout === "world"} aria-pressed={lib.layout === "world"} aria-label="Mundo" title="Mundo" onclick={() => lib.setLayout("world")}><Icon name="image" /></button>
         <button class="ghost icon" class:on={lib.layout === "grid"} aria-pressed={lib.layout === "grid"} aria-label="Cuadrícula" title="Cuadrícula" onclick={() => lib.setLayout("grid")}><Icon name="grid" /></button>
         <button class="ghost icon" class:on={lib.layout === "list"} aria-pressed={lib.layout === "list"} aria-label="Lista" title="Lista" onclick={() => lib.setLayout("list")}><Icon name="list" /></button>
       </div>
       <button onclick={oncreate}><Icon name="plus" />Nueva instancia</button>
     </div>
+{/snippet}
+
+<h1 class="sr-only">Biblioteca</h1>
+{#if world && current}
+<div class="view world">
+  <World id={current.id} island={islands.of(current.id)} logo={logos.of(current.id)} />
+  <InstanceStage
+    inst={current}
+    {hasAccount}
+    onedit={() => onedit(current)}
+    onmods={() => onmods(current)}
+    onbackups={() => onbackups(current)}
+    {onaccounts}
+  />
+  <div class="dock">
+    {#if lib.error}<p class="message error" role="alert"><Icon name="alert" />{lib.error}</p>{/if}
+    {@render top()}
+    <!-- La rueda mueve la tira de lado -->
+    <div class="strip" bind:this={strip} onwheel={(e) => { if (!e.deltaX && strip) strip.scrollLeft += e.deltaY; }}>
+      {#each lib.visible as inst (inst.id)}
+        {@const busy = lib.progress[inst.id]}
+        <button
+          class="slot"
+          class:on={current.id === inst.id}
+          data-id={inst.id}
+          aria-pressed={current.id === inst.id}
+          title={inst.name}
+          onclick={() => (lib.selectedId = inst.id)}
+          oncontextmenu={(e) => openMenu(e, inst)}
+          ondblclick={() => canPlay(inst) && lib.play(inst)}
+        >
+          <span class="scene">
+            <LogoScene logo={logos.of(inst.id)} onerror={() => logos.set(inst.id, null)} />
+            {#if lib.running[inst.id] && !busy}<span class="tag"><i></i>En juego</span>{/if}
+            {#if busy}<span class="bar"><div style:width={`${percent(busy)}%`}></div></span>{/if}
+          </span>
+          <span class="name">{inst.name}</span>
+        </button>
+      {:else}
+        <p class="none">{lib.query.trim() ? `Nada que coincida con «${lib.query.trim()}»` : "Aún no hay favoritas: márcalas con la estrella."}</p>
+      {/each}
+    </div>
+  </div>
+</div>
+{:else}
+<div class="view">
+  <section class="library" aria-label="Biblioteca">
+    {@render top()}
 
     {#if lib.error}<p class="message error" role="alert"><Icon name="alert" />{lib.error}</p>{/if}
 
@@ -266,6 +342,7 @@
     </div>
   {/if}
 </div>
+{/if}
 
 {#if menu}
   <ContextMenu x={menu.x} y={menu.y} items={menuItems} onclose={() => (menu = null)} />
@@ -273,6 +350,24 @@
 
 <style>
   .view { height: 100%; display: flex; min-width: 0; }
+  .view.world { position: relative; flex-direction: column; }
+  .dock { position: relative; flex: none; padding: 6px 0 0 40px; }
+  .dock .top { padding-right: 40px; align-items: center; }
+  .dock .top, .dock .none { --text: #fff; --faint: #ffffffb8; --muted: #ffffffd0; --edge: #ffffff70; --control: #ffffff26; --accent: #fff; color: #fff; }
+  .dock .none { padding: 30px 0; }
+  .dock .viewtools .on { background: #ffffff33; }
+  .strip { display: flex; gap: 20px; overflow-x: auto; margin-left: -8px; padding: 8px 40px 20px 8px; scrollbar-width: none; }
+  .slot, .slot:hover:not(:disabled) {
+    flex: none; width: 124px; min-height: 0; padding: 0; border: 0; border-radius: 1px; background: transparent; color: #fff;
+    flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 0; text-align: left; white-space: normal;
+  }
+  .slot .scene { margin-bottom: 7px; }
+  .slot .name { font-size: 16px; color: inherit; -webkit-line-clamp: 1; line-clamp: 1; }
+  .slot.on, .slot.on:hover:not(:disabled) { background: var(--pick); box-shadow: 0 0 0 8px var(--pick); color: var(--primary-ink); }
+  .slot:focus-visible { outline: 2px solid #fff; outline-offset: 9px; }
+  @media (max-width: 1180px) { .dock { padding-left: 26px; } }
+  @media (max-height: 700px) { .slot, .slot:hover:not(:disabled) { width: 96px; } }
+
   .library { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 16px 0 0 26px; }
   .side { flex: none; width: clamp(300px, 27vw, 400px); border-left: 1px solid var(--line); }
   .grow { flex: 1; }

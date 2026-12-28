@@ -89,7 +89,7 @@
   {#if section === "appearance"}
   <section class="section">
     <h2 class="section-title">Apariencia</h2>
-    <span class="secondary">Paleta: cambia el acento y el tono de las superficies</span>
+    <span class="secondary">Paleta: «Según la instancia» toma los colores del mundo elegido</span>
     <div class="samples">
       {#each THEMES as t (t.id)}
         <button
@@ -215,7 +215,7 @@
   .section { display: flex; flex-direction: column; gap: 6px; padding: 18px 0 8px; border-top: 1px solid var(--line); }
   .section-title { display: flex; align-items: baseline; gap: 8px; padding-bottom: 4px; }
   .section-title .tiny { font: 400 13px var(--font-ui); }
-  .samples { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+  .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 10px; }
   .sample {
     flex-direction: column; align-items: stretch; gap: 11px; padding: 10px 10px 12px; border-radius: var(--radius); text-align: left; white-space: normal;
     font-weight: 400;

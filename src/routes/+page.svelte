@@ -19,6 +19,8 @@
   import WindowControls from "$lib/WindowControls.svelte";
   import { api, type AccountsView, type Instance } from "$lib/api";
   import { lib } from "$lib/library.svelte";
+  import { BIOMES } from "$lib/island";
+  import { islands } from "$lib/islands.svelte";
   import { applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
   type Page = "library" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
@@ -50,6 +52,9 @@
   /** Mods y Copias cuelgan de la biblioteca. */
   const section = $derived(page === "content" || page === "backups" ? "library" : page);
 
+  /** El mundo de la instancia llega hasta arriba y la barra de título flota encima. */
+  const world = $derived(page === "library" && lib.layout === "world" && lib.instances.length > 0);
+
   // Los avisos de `lib.status` salen unos segundos y se van
   let toast = $state("");
   $effect(() => {
@@ -61,6 +66,11 @@
   });
 
   $effect(() => applyTheme(theme));
+  // El tono oscuro del mundo elegido tiñe toda la app con la paleta «Según la instancia»
+  $effect(() => {
+    const biome = current && islands.of(current.id).biome;
+    document.documentElement.style.setProperty("--ink", (BIOMES.find((b) => b.id === biome) ?? BIOMES[0]).ink);
+  });
 
   onMount(() => {
     getVersion().then((v) => (version = v)).catch(() => {});
@@ -123,7 +133,7 @@
 
 <svelte:window onkeydown={onkey} onclick={() => (accountMenuOpen = false)} />
 
-<div class="app">
+<div class="app" class:world>
   <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
   <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
     <div class="brand"><img class="brand-logo" src="/brand/ferrite-logo.png" alt="Ferrite Launcher" draggable="false" /></div>
@@ -198,6 +208,7 @@
       <div class="page" hidden={page !== "library"}>
         <Instances
           hasAccount={!!active}
+          active={page === "library" && !creating && !editing}
           onedit={(i, section = "version") => { editSection = section; editing = i; }}
           onbackups={(i) => { lib.selectedId = i.id; page = "backups"; }}
           onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
@@ -259,6 +270,13 @@
   .mainnav button { min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted); font: 600 18px/1 var(--font-title); }
   .mainnav button:hover:not(:disabled) { background: transparent; color: var(--text); }
   .mainnav button.on, .mainnav button.on:hover:not(:disabled) { color: var(--accent); }
+  .world .titlebar { position: absolute; inset: 0 0 auto; z-index: 10; border-color: transparent; }
+  .world .mainnav button { color: #ffffffd0; }
+  .world .mainnav button.on, .world .mainnav button:hover:not(:disabled) { color: #fff; }
+  .world .search { --edge: transparent; --muted: #ffffffd0; --faint: #ffffffb8; background: #0006; }
+  .world .right :global(.window-controls) { --muted: #fff; --control: #ffffff30; --text: #fff; }
+  .world .profile { color: #fff; }
+  .world .profile.on, .world .profile:hover:not(:disabled) { background: #ffffff26; }
   .pulse { width: 7px; height: 7px; border-radius: 2px; background: var(--ok); }
   .right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; align-self: stretch; min-width: 0; }
 

@@ -38,6 +38,13 @@
   --selected: color-mix(in srgb, var(--primary) 34%, var(--surface));
   --focus: color-mix(in srgb, var(--accent) 75%, var(--bg));
 }
+:root[data-theme="world"] {
+  /* --ink es el tono del mundo elegido; lo pone +page.svelte */
+  --bg: color-mix(in srgb, var(--ink) 76%, #14100e); --side: color-mix(in srgb, var(--ink) 58%, #0a0807);
+  --surface: color-mix(in srgb, var(--bg) 92%, #fff); --control: color-mix(in srgb, var(--bg) 84%, #fff);
+  --control-hover: color-mix(in srgb, var(--bg) 76%, #fff); --line: color-mix(in srgb, var(--bg) 85%, #fff);
+  --muted: color-mix(in srgb, var(--bg) 26%, #fff); --faint: color-mix(in srgb, var(--bg) 38%, #fff);
+}
 :root[data-theme="amber"] {
   --bg: #171c2b; --side: #121622; --surface: #1f2639; --control: #2a334a; --control-hover: #36415d; --line: #2b344b;
   --text: #f2f4fb; --muted: #abb4cd; --faint: #8b95b1; --accent: #f4b860; --accent-ink: #2a1c05; --primary: #f4b860; --primary-ink: #2a1c05;

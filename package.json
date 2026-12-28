@@ -16,6 +16,7 @@
   "license": "MIT",
   "dependencies": {
     "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
     "@fontsource/barlow-semi-condensed": "5.3.1",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
