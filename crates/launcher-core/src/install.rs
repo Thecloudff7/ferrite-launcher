@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::download::{self, Download};
 use crate::forge::ForgeInstall;
+use crate::instance::{Instance, InstanceManager};
 use crate::loader::{self, LoaderSpec};
 use crate::meta::version::{Library, maven_path};
 use crate::meta::{VersionInfo, VersionManifest};
@@ -74,6 +75,30 @@ pub struct Installer<'a> {
 }
 
 impl Installer<'_> {
+    /// Prepara una instancia: versión y loader, o su propio perfil si vino de Prism/MultiMC.
+    pub async fn install_instance(
+        &self,
+        instances: &InstanceManager,
+        instance: &Instance,
+        progress: ProgressFn<'_>,
+    ) -> Result<Prepared> {
+        let game_dir = instances.game_dir(&instance.id);
+        let java = instance.settings.java_path.as_deref();
+        if instance.custom.is_none() {
+            let loader = instance.loader.as_ref();
+            return self
+                .install(&instance.version, loader, &game_dir, java, progress)
+                .await;
+        }
+        let bytes = tokio::fs::read(instances.profile_path(&instance.id))
+            .await
+            .map_err(|e| Error::Other(format!("no se pudo leer el perfil de la instancia: {e}")))?;
+        let cache_id = format!("custom-{}", instance.id);
+        let profile = serde_json::from_slice(&bytes)?;
+        self.install_profile(profile, &cache_id, &game_dir, java, progress)
+            .await
+    }
+
     pub(crate) fn versions_dir(&self) -> PathBuf {
         self.paths.shared_dir().join("versions")
     }

@@ -50,6 +50,31 @@ Después se actualiza solo: avisa cuando hay versión nueva y la instala desde d
 
 Para jugar, entra con la cuenta de Microsoft en la que tienes Minecraft: Java Edition.
 
+## En la terminal
+
+`ferrite` es el mismo launcher sin ventana: usa las mismas instancias, cuentas y horas de juego que la app.
+
+![Ferrite en la terminal, con las instancias a la izquierda y el registro del juego a la derecha](.github/img/terminal.png)
+
+Sin nada más abre la interfaz, que se maneja con el teclado (`?` enseña las teclas) o con el ratón. También tiene órdenes directas:
+
+```sh
+ferrite jugar gtnh                       # basta con parte del nombre; sin nombre, la última
+ferrite nueva "Mi mundo" --loader fabric
+ferrite buscar optimized                 # modpacks de Modrinth
+ferrite instalar fabulously-optimized    # o un .mrpack, un .zip o una instancia de Prism
+ferrite mods gtnh actualizar
+ferrite lista --json
+```
+
+`ferrite --help` las enseña todas. De momento hay que compilarlo, y basta con tener Rust:
+
+```sh
+cargo install --git https://github.com/thecloudff7/ferrite-launcher ferrite-cli
+```
+
+Las copias en Drive, la cuenta del launcher y buscar en CurseForge siguen siendo solo de la app.
+
 ## Privacidad
 
 Los accesos de Microsoft y de Google se guardan solo en tu ordenador. La cuenta del launcher guarda tu correo, la lista de instancias y las horas de juego; nunca mundos, mods ni tokens. En Google Drive, el launcher solo ve los archivos que ha creado él. El detalle está en la [política de privacidad](https://thecloudff7.github.io/ferrite-launcher/privacidad.html).

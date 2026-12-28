@@ -88,6 +88,9 @@ pub struct ProjectVersion {
     pub project_id: String,
     pub name: String,
     pub version_number: String,
+    /// `release`, `beta` o `alpha`.
+    #[serde(default)]
+    pub version_type: String,
     pub game_versions: Vec<String>,
     pub loaders: Vec<String>,
     pub files: Vec<VersionFile>,
