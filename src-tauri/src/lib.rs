@@ -11,7 +11,7 @@ mod stats;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use launcher_core::auth::AccountStore;
+use launcher_core::auth::{AccountStore, DEFAULT_MS_CLIENT_ID};
 use launcher_core::backup::google::{GoogleConfig, GoogleDrive};
 use launcher_core::backup::{Provider, ProviderStore, Sessions};
 use launcher_core::cloud::{Cloud, CloudConfig, Session, SessionStore};
@@ -54,10 +54,6 @@ pub struct AppState {
     /// Instancias con una copia o restauración en marcha.
     pub backup_busy: std::sync::Mutex<HashSet<String>>,
 }
-
-/// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
-/// Se puede cambiar con la variable `MC_LAUNCHER_MS_CLIENT_ID`.
-const DEFAULT_MS_CLIENT_ID: &str = "1493a1ad-76e7-4b54-a896-e890f510ee42";
 
 /// Proyecto de Supabase de la cuenta del launcher. Tampoco es secreto: la clave
 /// publicable solo deja hacer lo que permiten las políticas RLS de `supabase/schema.sql`.

@@ -7,7 +7,7 @@ use launcher_core::loader::{self, LoaderKind, LoaderSpec, LoaderVersion};
 use launcher_core::meta::{VersionManifest, VersionSummary, VersionType};
 use launcher_core::os::Env;
 use launcher_core::servers::{self, Server, ServerInput};
-use launcher_core::{Error, launch, modrinth, packs};
+use launcher_core::{launch, modrinth, packs};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
@@ -342,35 +342,10 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
         paths: &state.paths,
         env: &env,
     };
-    let prepared = if instance.custom.is_some() {
-        // Importada de Prism/MultiMC: se lanza con su propio perfil
-        let path = state.instances.profile_path(id);
-        let bytes = tokio::fs::read(&path)
-            .await
-            .map_err(|e| format!("no se pudo leer el perfil de la instancia: {e}"))?;
-        let profile = serde_json::from_slice(&bytes).map_err(err)?;
-        installer
-            .install_profile(
-                profile,
-                &format!("custom-{id}"),
-                &game_dir,
-                instance.settings.java_path.as_deref(),
-                &progress,
-            )
-            .await
-            .map_err(|e: Error| err(e))?
-    } else {
-        installer
-            .install(
-                &instance.version,
-                instance.loader.as_ref(),
-                &game_dir,
-                instance.settings.java_path.as_deref(),
-                &progress,
-            )
-            .await
-            .map_err(|e: Error| err(e))?
-    };
+    let prepared = installer
+        .install_instance(&state.instances, &instance, &progress)
+        .await
+        .map_err(err)?;
 
     let cmd = launch::build(&prepared, &account, &instance.settings, &game_dir, &env);
     let _ = app.emit(

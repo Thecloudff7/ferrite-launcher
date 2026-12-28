@@ -120,8 +120,15 @@ impl StatsStore {
         self.data.instances.get(key)
     }
 
-    /// Anota una sesión y guarda el archivo.
+    /// Anota una sesión y guarda el archivo. Antes lo vuelve a leer: la app y la versión de
+    /// terminal comparten `stats.json` y ninguna debe pisar lo que haya anotado la otra.
     pub async fn record(&mut self, key: &str, name: &str, start: u64, secs: u64) -> Result<()> {
+        if let Ok(bytes) = tokio::fs::read(&self.path).await
+            && let Ok(disk) = serde_json::from_slice::<StatsFile>(&bytes)
+            && !disk.device_id.is_empty()
+        {
+            self.data = disk;
+        }
         let entry = self.data.instances.entry(key.to_owned()).or_default();
         entry.name = Some(name.to_owned());
         entry.record(start, secs);
@@ -161,6 +168,19 @@ mod tests {
         assert_eq!(s.sessions.len(), 2);
         assert_eq!(s.name.as_deref(), Some("Pack"));
         assert_eq!(again.all().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn two_open_stores_do_not_overwrite_each_other() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("stats.json");
+        let mut app = StatsStore::load(&path).await;
+        let mut terminal = StatsStore::load(&path).await;
+        terminal.record("pack", "Pack", 100, 60).await.unwrap();
+        app.record("pack", "Pack", 500, 30).await.unwrap();
+
+        let s = StatsStore::load(&path).await;
+        assert_eq!(s.get("pack").unwrap().total_secs, 90);
     }
 
     #[tokio::test]

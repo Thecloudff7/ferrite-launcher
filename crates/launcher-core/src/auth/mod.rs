@@ -13,6 +13,10 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
+/// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
+/// Se puede cambiar con la variable `MC_LAUNCHER_MS_CLIENT_ID`.
+pub const DEFAULT_MS_CLIENT_ID: &str = "1493a1ad-76e7-4b54-a896-e890f510ee42";
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AccountKind {

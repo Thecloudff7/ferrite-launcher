@@ -18,6 +18,7 @@ pnpm tauri build      # instalador para tu sistema
 
 ```
 crates/launcher-core/   Núcleo en Rust sin interfaz: cuentas, descargas, loaders, instancias, copias
+crates/ferrite-cli/     Versión de terminal (`ferrite`): órdenes directas y, sin argumentos, interfaz con ratatui
 src-tauri/              App de escritorio: expone el núcleo como comandos de Tauri
 src/                    Interfaz (SvelteKit en modo SPA)
 supabase/               Tablas de la cuenta del launcher
@@ -33,10 +34,21 @@ La web es HTML, CSS y JavaScript sin compilación. Después de cambiar `site/`, 
 cp -r site/. docs/
 ```
 
+## Versión de terminal
+
+```sh
+cargo run -p ferrite-cli                                  # interfaz
+cargo run -p ferrite-cli -- lista                         # una orden
+cargo run -p ferrite-cli -- --datos /tmp/prueba           # con otra carpeta de datos
+```
+
+`FERRITE_DATOS` hace lo mismo que `--datos`. No necesita los requisitos de Tauri ni Node. Las pruebas
+(`cargo test -p ferrite-cli`) manejan la interfaz con teclas sobre una pantalla en memoria.
+
 ## Login con Microsoft
 
 El modo offline funciona sin configurar nada. El proyecto ya trae su client ID
-de Azure (`1493a1ad-76e7-4b54-a896-e890f510ee42`, en `src-tauri/src/lib.rs`).
+de Azure (`1493a1ad-76e7-4b54-a896-e890f510ee42`, en `crates/launcher-core/src/auth/mod.rs`).
 Para usar uno propio:
 
 1. En [Azure Portal → App registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)

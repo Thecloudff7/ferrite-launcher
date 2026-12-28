@@ -945,6 +945,7 @@ de verdad","authors":["JellySquid",{"name":"IMS"}],"icon":{"16":"s.png","128":"b
             project_id: "p".into(),
             name: id.into(),
             version_number: id.into(),
+            version_type: "release".into(),
             game_versions: vec![],
             loaders: vec![],
             files: vec![VersionFile {

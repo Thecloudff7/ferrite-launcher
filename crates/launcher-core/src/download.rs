@@ -96,7 +96,7 @@ async fn fetch(http: &reqwest::Client, d: &Download) -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+pub async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(dir) = path.parent() {
         tokio::fs::create_dir_all(dir).await?;
     }
