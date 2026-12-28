@@ -1,175 +1,72 @@
-<p align="center"><img src="docs/img/logo.png" alt="Ferrite Launcher" width="420"></p>
+<p align="center"><img src="site/img/isla.webp" alt="" width="360"></p>
 
-# Ferrite Launcher
+<h1 align="center">Ferrite Launcher</h1>
 
-Launcher de Minecraft: Java Edition hecho en Rust, en la línea de Prism Launcher.
-La lógica vive en Rust y la interfaz usa [Tauri 2](https://tauri.app) con Svelte.
+<p align="center">
+  El launcher de Minecraft: Java Edition hecho en Rust.<br>
+  Gratis y de código abierto, para Windows, macOS y Linux.
+</p>
 
-## Estructura
+<p align="center">
+  <a href="https://github.com/thecloudff7/ferrite-launcher/releases/latest"><img src="https://img.shields.io/github/v/release/thecloudff7/ferrite-launcher?label=versi%C3%B3n&color=3f8529" alt="Última versión"></a>
+  <a href="https://github.com/thecloudff7/ferrite-launcher/actions/workflows/ci.yml"><img src="https://github.com/thecloudff7/ferrite-launcher/actions/workflows/ci.yml/badge.svg" alt="Estado del CI"></a>
+</p>
 
-```
-crates/launcher-core/   Núcleo en Rust sin UI: cuentas, descargas, instancias
-src-tauri/              App de escritorio: expone el núcleo como comandos de Tauri
-src/                    Interfaz (SvelteKit en modo SPA)
-```
+<p align="center">
+  <a href="https://github.com/thecloudff7/ferrite-launcher/releases/latest"><b>Descargar</b></a> ·
+  <a href="https://thecloudff7.github.io/ferrite-launcher/">Web</a> ·
+  <a href="https://github.com/thecloudff7/ferrite-launcher/issues">Avisar de un fallo</a> ·
+  <a href="DESARROLLO.md">Desarrollo</a>
+</p>
 
-El núcleo no depende de Tauri, así que se puede probar con `cargo test` y
-reutilizar con otra interfaz en el futuro.
+![Biblioteca de Ferrite Launcher con las instancias agrupadas](site/img/biblioteca-grass.webp)
 
-## Hoja de ruta
+## Qué hace
 
-1. **Base y login** ✅ Cuentas Microsoft (device code) y offline.
-2. **Vanilla** Manifiesto de Mojang, descargas con hash, Java automático (Temurin de Adoptium por defecto, Zulu o el de Mojang; reutiliza el del sistema), lanzar el juego.
-3. **Modpacks** Modrinth (`.mrpack`) con Fabric/Quilt; luego Forge/NeoForge y CurseForge.
-4. **Instancias y grupos** Lista de instancias organizadas por grupos, ajustes de RAM/Java, logs, instaladores.
+- **Instancias separadas.** Cada una con su versión de Minecraft, sus mods, sus mundos y su memoria. Con Vanilla, Fabric, Quilt, Forge o NeoForge, y en grupos o favoritas.
+- **Modpacks.** Se buscan e instalan desde Modrinth y CurseForge, o se importan de un `.mrpack` o un `.zip`.
+- **Importar de Prism Launcher y MultiMC.** Copia tus instancias con sus mods, mundos, ajustes e icono, sin tocar las originales.
+- **Mods, resource packs y shaders.** Se activan, se desactivan y se actualizan de uno en uno o todos a la vez, con las versiones de Modrinth.
+- **Java automático.** Descarga el que necesita cada versión (Temurin, Zulu o el de Mojang) o usa el que ya tengas. También se puede fijar uno por instancia.
+- **Copias en tu Google Drive.** De los mundos y la configuración que elijas, para restaurarlas en este PC o en otro.
+- **Cuenta del launcher, opcional.** Lleva tu lista de instancias y tus horas de juego a otro PC.
+- **Y además:** servidores por instancia, estadísticas de juego, consola, cuatro paletas de color y actualizaciones automáticas firmadas.
 
-## Desarrollo
+| Modpacks de Modrinth y CurseForge | Mods con actualizaciones |
+| --- | --- |
+| ![Búsqueda de modpacks en Modrinth](site/img/modrinth.webp) | ![Gestor de mods con tres actualizaciones](site/img/mods.webp) |
 
-Requisitos: Rust estable, Node 22 y pnpm, y los
-[prerrequisitos de Tauri](https://tauri.app/start/prerequisites/) de tu sistema.
+## Instalar
+
+Descarga el archivo de tu sistema desde la [última versión](https://github.com/thecloudff7/ferrite-launcher/releases/latest):
+
+| Sistema | Archivo | Notas |
+| --- | --- | --- |
+| Windows 10 y 11 (64 bits) | `x64-setup.exe` o `.msi` | Si sale SmartScreen: «Más información» y «Ejecutar de todas formas». |
+| macOS (Apple Silicon) | `.dmg` | La app no está firmada. Clic derecho y Abrir; desde macOS 15, Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente». |
+| Linux (x86-64) | `.AppImage` o `.deb` | Al AppImage hay que darle permiso de ejecución: `chmod +x`. |
+
+Después se actualiza solo: avisa cuando hay versión nueva y la instala desde dentro.
+
+Para jugar, entra con la cuenta de Microsoft en la que tienes Minecraft: Java Edition.
+
+## Privacidad
+
+Los accesos de Microsoft y de Google se guardan solo en tu ordenador. La cuenta del launcher guarda tu correo, la lista de instancias y las horas de juego; nunca mundos, mods ni tokens. En Google Drive, el launcher solo ve los archivos que ha creado él. El detalle está en la [política de privacidad](https://thecloudff7.github.io/ferrite-launcher/privacidad.html).
+
+## Compilar desde el código
+
+Hacen falta Rust estable, Node 22, pnpm y los [requisitos de Tauri](https://tauri.app/start/prerequisites/) de tu sistema.
 
 ```sh
+git clone https://github.com/thecloudff7/ferrite-launcher
+cd ferrite-launcher
 pnpm install
-pnpm tauri dev        # app en modo desarrollo
-cargo test --workspace
-pnpm tauri build      # instalador para tu sistema
-```
-
-## Login con Microsoft
-
-El modo offline funciona sin configurar nada. El proyecto ya trae su client ID
-de Azure (`1493a1ad-76e7-4b54-a896-e890f510ee42`, en `src-tauri/src/lib.rs`).
-Para usar uno propio:
-
-1. En [Azure Portal → App registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
-   crea una app con *Personal Microsoft accounts only*.
-2. En **Authentication**, activa *Allow public client flows* (necesario para el device code).
-3. Mojang exige aprobar cada app nueva para usar la API de Minecraft: pide acceso
-   con el [formulario de Mojang](https://aka.ms/mce-reviewappid). Hasta que lo aprueben,
-   el último paso del login devuelve 403 y la app lo indica.
-4. Lanza la app con tu ID (sustituye al del proyecto):
-
-```sh
-MC_LAUNCHER_MS_CLIENT_ID=tu-client-id pnpm tauri dev
-```
-
-También puedes incrustarlo al compilar exportando la misma variable antes de `pnpm tauri build`.
-
-Las cuentas se guardan en `accounts.json` dentro de la carpeta de datos de la app
-(se muestra abajo en la interfaz). Mover los tokens al llavero del sistema está pendiente.
-
-## Cuenta del launcher (sincronizar instancias)
-
-En **Cuentas → Cuenta del launcher** se crea una cuenta con correo y contraseña que
-guarda la lista de instancias: nombre, grupo, versión, loader, modpack de origen
-(Modrinth o CurseForge, con id y versión) y RAM. En otro PC aparecen como
-"En la nube, no en este PC" y con **Instalar** se vuelven a descargar en la misma versión.
-No se suben mundos, mods ni tokens de Microsoft.
-
-La pestaña **Estadísticas** muestra el tiempo jugado por instancia (total, lanzamientos,
-última vez y últimas sesiones). Se mide desde que arranca el proceso de Minecraft hasta que
-termina y se guarda en `stats.json`. Con la sesión de la cuenta iniciada, cada PC sube sus
-cifras (tabla `launcher_stats`) y la pestaña suma las de todos. Si usas tu propio Supabase,
-vuelve a ejecutar `supabase/schema.sql` para crear esa tabla.
-
-El servidor es un proyecto gratuito de [Supabase](https://supabase.com). El launcher ya
-trae el del proyecto (`bdqpgjhtkejhzzugxnrc`, en `src-tauri/src/lib.rs`). Para usar uno propio:
-
-1. Crea un proyecto y, en **SQL Editor**, ejecuta [`supabase/schema.sql`](supabase/schema.sql).
-2. En **Project Settings → API Keys** copia la *Project URL* y la *publishable key*
-   (`sb_publishable_...`). Ninguna es secreta: la seguridad la ponen las políticas RLS.
-3. Opcional: en **Authentication → Sign In / Providers → Email** desactiva *Confirm email*
-   si no quieres que haya que pulsar un enlace del correo al crear la cuenta.
-4. Para que el correo de **¿Olvidaste la contraseña?** traiga un código que se mete en
-   el launcher, en **Authentication → Emails → Reset Password** añade `{{ .Token }}` a la
-   plantilla. Sin eso también funciona: el usuario pega en el launcher el enlace entero del
-   correo (aunque el navegador no abra la página).
-5. El correo gratuito de Supabase solo envía a los miembros del equipo del proyecto. Para
-   que cualquiera pueda recuperar su contraseña, configura un SMTP propio en
-   **Authentication → Emails → SMTP Settings** (Resend, Brevo...).
-6. Pásaselas al launcher:
-
-```sh
-MC_LAUNCHER_SUPABASE_URL=https://xxxx.supabase.co \
-MC_LAUNCHER_SUPABASE_KEY=sb_publishable_xxxx \
 pnpm tauri dev
 ```
 
-También se pueden incrustar al compilar exportando las mismas variables. La sesión se guarda en `cloud.json` en la carpeta de datos.
+El núcleo está en Rust y la interfaz usa [Tauri 2](https://tauri.app) con Svelte. La estructura del código, las claves propias y cómo se publica una versión están en [DESARROLLO.md](DESARROLLO.md).
 
-## Actualizaciones automáticas
+## Licencia
 
-El launcher busca versiones nuevas al abrirse (y desde Ajustes > Acerca de), avisa y se instala
-solo con `tauri-plugin-updater`, sin descargar nada a mano. Las actualizaciones van firmadas: la app
-solo acepta las firmadas con tu clave.
-
-Configuración una sola vez:
-
-1. En tu PC, genera la clave (la privada no se sube a ningún sitio salvo a los secretos de GitHub):
-   `pnpm tauri signer generate -w ~/.tauri/ferrite.key`
-2. Copia el contenido de `~/.tauri/ferrite.key.pub` en `plugins.updater.pubkey` de
-   `src-tauri/tauri.conf.json` (la pública sí va en el repo).
-3. En GitHub, Settings > Secrets and variables > Actions, crea:
-   - `TAURI_SIGNING_PRIVATE_KEY`: el contenido de `~/.tauri/ferrite.key`.
-   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: la contraseña que pusiste (vacío si no pusiste ninguna).
-
-Al subir una etiqueta `v*`, el workflow firma los instaladores y publica `latest.json` en la Release;
-la app lo lee de `releases/latest/download/latest.json`. Solo se actualizan las versiones posteriores a
-la que añade esto, y la versión de `latest.json` sale de la etiqueta, así que súbela junto con
-`version` en `tauri.conf.json`, `Cargo.toml` y `package.json`.
-
-## Copias en Google Drive (mundos y configuración)
-
-Con el botón **Copias** de la barra se suben copias comprimidas de los mundos que elijas
-y, si quieres, de la configuración (`options.txt`, `servers.dat`, `config/`, `defaultconfigs/`)
-a una carpeta **Ferrite Launcher** de tu Google Drive. Desde otro PC se listan y se restauran:
-cada copia lleva la clave de la instancia en la cuenta del launcher, así que al instalar la
-instancia desde **Cuentas → Cuenta del launcher** sus copias aparecen con ella. También se
-puede restaurar la copia de una instancia en otra.
-
-- Se usa el permiso `drive.file`: el launcher solo ve los archivos que ha creado él.
-- Los tokens de Google se guardan solo en este PC (`backup_accounts.json`), nunca en Supabase.
-- Al restaurar, si el mundo ya existe en este PC se aparta como «Nombre (antes de restaurar 1)»; no se borra nada.
-- Hay que cerrar el juego antes de hacer o restaurar una copia.
-
-El código de los proveedores está en `crates/launcher-core/src/backup/`: el zip y el login
-OAuth son comunes, y OneDrive o Dropbox se añadirían como otra variante de `Provider`.
-
-### Crear el cliente OAuth de Google
-
-1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto.
-2. En **APIs y servicios → Biblioteca** activa **Google Drive API**.
-3. En **Google Auth Platform** (pantalla de consentimiento): tipo *Externo*, nombre de la app y correo.
-   En **Acceso a datos** añade el permiso `.../auth/drive.file`. En **Público**, pulsa
-   *Publicar app*: `drive.file` no es un permiso sensible, así que no hace falta verificación,
-   y en modo *Prueba* Google caduca la conexión cada 7 días.
-4. En **Clientes → Crear cliente** elige *App de escritorio* y copia el client ID y el secreto.
-5. El client ID del proyecto ya está en `DEFAULT_GOOGLE_CLIENT_ID` (`src-tauri/src/lib.rs`).
-   El secreto va en un archivo `.env.local` en la raíz del repo (git lo ignora), que `build.rs`
-   incrusta al compilar:
-
-```sh
-echo 'MC_LAUNCHER_GOOGLE_CLIENT_SECRET=GOCSPX-xxxx' > .env.local
-pnpm tauri dev
-```
-
-   Para usar otro cliente, pásalos por variable (al ejecutar o al compilar):
-
-```sh
-MC_LAUNCHER_GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com \
-MC_LAUNCHER_GOOGLE_CLIENT_SECRET=GOCSPX-xxxx \
-pnpm tauri dev
-```
-
-El secreto de un cliente de escritorio no protege nada (va dentro de la app), pero mejor no
-subirlo al repo: en el CI se lee del secreto del repositorio `MC_LAUNCHER_GOOGLE_CLIENT_SECRET`.
-Sin secreto, la página **Copias** dice que Drive no está configurado.
-
-Para publicar la app, Google pide una página principal y una política de privacidad:
-están en [`docs/`](docs/) listas para GitHub Pages.
-
-## Clave de CurseForge
-
-La clave de la API se incrusta al compilar con la variable `CURSEFORGE_API_KEY`. En el CI sale del
-secreto del repositorio con ese mismo nombre; en local puede ir en `.env.local`. Sin clave, el resto
-del launcher funciona igual y la opción CurseForge aparece desactivada en **Nueva instancia**.
+MIT. Ferrite Launcher no está afiliado a Mojang, Microsoft ni Google.

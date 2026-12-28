@@ -4,29 +4,136 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="google-site-verification" content="52YaMiVakPTxEaKo0bUburHom3qMEAdnzMuyRyZ3lOk" />
-<title>Ferrite Launcher · Launcher de Minecraft</title>
+<title>Ferrite Launcher · Launcher de Minecraft en Rust</title>
+<meta name="description" content="Launcher de Minecraft: Java Edition gratis y de código abierto, hecho en Rust. Modpacks de Modrinth y CurseForge, mods, Fabric, Quilt, Forge y NeoForge. Para Windows, macOS y Linux.">
+<meta name="theme-color" content="#8fcdf2">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ferrite Launcher">
+<meta property="og:description" content="El launcher de Minecraft hecho en Rust. Gratis, para Windows, macOS y Linux.">
+<meta property="og:image" content="https://thecloudff7.github.io/ferrite-launcher/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.png">
+<link rel="preload" href="fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <span class="tag">Código abierto · MIT</span>
-  <h1><img class="logo" src="img/logo.png" alt="Ferrite Launcher" width="420" height="135"></h1>
-  <p class="lead">Launcher de Minecraft: Java Edition para Windows, macOS y Linux, hecho en Rust.</p>
-  <h2>Qué hace</h2>
-  <ul>
-    <li>Instancias separadas con su versión de Minecraft, Fabric, Quilt, Forge o NeoForge.</li>
-    <li>Modpacks de Modrinth y CurseForge, e importación desde Prism Launcher y MultiMC.</li>
-    <li>Gestor de mods, resource packs y shaders con actualizaciones.</li>
-    <li>Cuenta del launcher opcional para llevar la lista de instancias a otro PC.</li>
-    <li>Copias opcionales de tus mundos en tu propio Google Drive.</li>
-  </ul>
-  <h2>Google Drive</h2>
-  <p>Si conectas Google Drive, el launcher guarda copias comprimidas de los mundos y la configuración que elijas
-  en una carpeta «Ferrite Launcher» de tu Drive, para restaurarlas en este u otro PC. Usa el permiso
-  <code>drive.file</code>: solo puede ver los archivos que crea él, no el resto de tu Drive.
-  Más detalles en la <a href="privacidad.html">política de privacidad</a>.</p>
-  <footer>Ferrite Launcher no está afiliado a Mojang, Microsoft ni Google. · <a href="privacidad.html">Privacidad</a></footer>
-</main>
+
+<div class="sky">
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <nav class="wrap">
+    <a class="brand" href="index.html"><img src="img/logo-oscuro.png" alt="Ferrite Launcher" width="149" height="48"></a>
+    <a class="opt" href="#funciones" data-i18n="nav_feat">Qué hace</a>
+    <a class="opt" href="#dudas" data-i18n="nav_faq">Dudas</a>
+    <a href="https://github.com/thecloudff7/ferrite-launcher">GitHub</a>
+    <button id="lang" type="button" aria-label="Switch to English">EN</button>
+  </nav>
+  <header class="wrap hero">
+    <div>
+      <h1 data-i18n="h1">El launcher de Minecraft hecho en Rust</h1>
+      <p class="lead" data-i18n="lead">Cada modpack va en su propia instancia, con sus mods, sus mundos y su Java. Instalas uno, rompes otro, y los demás ni se enteran.</p>
+      <p class="cta">
+        <a class="btn" id="dl-main" href="#descargas" data-i18n="cta">Descargar</a>
+        <a class="more" href="#descargas" data-i18n="cta_more">Windows, macOS y Linux</a>
+      </p>
+      <p class="meta"><span id="ver" data-i18n="free">Gratis y de código abierto</span></p>
+    </div>
+    <img class="island" src="img/isla.webp" alt="" width="1240" height="1354" fetchpriority="high">
+  </header>
+</div>
+
+<section class="earth">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i18n="lib_h">Todas tus instancias a la vista</h2>
+      <p data-i18n="lib_p">Agrúpalas, márcalas como favoritas y dale a Jugar. La que no trae logo recibe un bloque distinto, así las reconoces sin leer el nombre. Vanilla, Fabric, Quilt, Forge y NeoForge.</p>
+    </div>
+    <img id="shot" class="window" src="img/biblioteca-grass.webp" alt="Biblioteca de Ferrite Launcher con instancias agrupadas" width="2000" height="1206" data-i18n-alt="lib_alt">
+    <div class="themes" role="group" aria-label="Paleta" data-i18n-label="palette">
+      <button type="button" data-theme="grass" aria-pressed="true" style="--c:#5fae3c;--s:#32271f"><i></i><span data-i18n="t1">Hierba y tierra</span></button>
+      <button type="button" data-theme="amber" aria-pressed="false" style="--c:#f4b860;--s:#1f2639"><i></i><span data-i18n="t2">Noche ámbar</span></button>
+      <button type="button" data-theme="steel" aria-pressed="false" style="--c:#8cc4ff;--s:#1b2c38"><i></i><span data-i18n="t3">Azul acero</span></button>
+      <button type="button" data-theme="graphite" aria-pressed="false" style="--c:#e6e6e3;--s:#27282b"><i></i><span data-i18n="t4">Grafito</span></button>
+    </div>
+  </div>
+</section>
+
+<section class="stone" id="funciones">
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <h2 data-i18n="pack_h">Modpacks sin salir del launcher</h2>
+        <p data-i18n="pack_p">Busca en Modrinth o en CurseForge, elige versión e instala. Si ya tienes el archivo, arrastra el <code>.mrpack</code> o el <code>.zip</code> a «Nueva instancia».</p>
+      </div>
+      <img src="img/modrinth.webp" alt="Búsqueda de modpacks de Modrinth" width="1400" height="1088" loading="lazy" data-i18n-alt="pack_alt">
+    </div>
+    <div class="row flip">
+      <div>
+        <h2 data-i18n="mods_h">Actualiza un mod o todos a la vez</h2>
+        <p data-i18n="mods_p">Ferrite mira en Modrinth qué mods, resource packs y shaders tienen versión nueva. Si uno da guerra, lo apagas con el interruptor en vez de borrarlo.</p>
+      </div>
+      <img src="img/mods.webp" alt="Gestor de mods con tres actualizaciones disponibles" width="1600" height="965" loading="lazy" data-i18n-alt="mods_alt">
+    </div>
+    <div class="row">
+      <div>
+        <h2 data-i18n="prism_h">¿Vienes de Prism Launcher?</h2>
+        <p data-i18n="prism_p">Ferrite encuentra tus instancias y las copia con sus mods, mundos, ajustes e icono. Las originales se quedan como estaban. También importa las de MultiMC.</p>
+      </div>
+      <img src="img/prism.webp" alt="Importar instancias desde Prism Launcher" width="1400" height="1088" loading="lazy" data-i18n-alt="prism_alt">
+    </div>
+    <ul class="extras">
+      <li><img src="img/bloque-magma.webp" alt="" width="64" height="64" loading="lazy"><h3 data-i18n="x1h">El Java que toca</h3><p data-i18n="x1">Descarga el que necesita cada versión de Minecraft, o usa el que ya tengas instalado.</p></li>
+      <li><img src="img/bloque-lapis.webp" alt="" width="64" height="64" loading="lazy"><h3 data-i18n="x2h">Mundos a salvo en tu Drive</h3><p data-i18n="x2">Sube copias de tus mundos a tu Google Drive y restáuralas en cualquier PC.</p></li>
+      <li><img src="img/bloque-prismarine.webp" alt="" width="64" height="64" loading="lazy"><h3 data-i18n="x3h">Tu lista en otro PC</h3><p data-i18n="x3">Con una cuenta opcional, reinstalas tus instancias en la misma versión.</p></li>
+      <li><img src="img/bloque-honey.webp" alt="" width="64" height="64" loading="lazy"><h3 data-i18n="x4h">Horas jugadas</h3><p data-i18n="x4">Cuánto le has echado a cada instancia, partida a partida.</p></li>
+      <li><img src="img/bloque-bookshelf.webp" alt="" width="64" height="64" loading="lazy"><h3 data-i18n="x5h">Servidores por instancia</h3><p data-i18n="x5">Añádelos, ordénalos o quítalos sin tener que abrir el juego.</p></li>
+      <li><img src="img/bloque-amethyst.webp" alt="" width="64" height="64" loading="lazy"><h3 data-i18n="x6h">Se actualiza solo</h3><p data-i18n="x6">Avisa cuando hay versión nueva y la instala desde dentro, con firma verificada.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="gold" id="descargas">
+  <svg class="mark" viewBox="35 36 212 206" aria-hidden="true"><path d="M35 99 116 36H247L195 86H144L76 129V242L35 214ZM84 164 133 116H229L193 152H169L130 183V200L84 241Z"/></svg>
+  <div class="wrap">
+    <h2 data-i18n="dl_h">Descarga Ferrite</h2>
+    <div class="dl">
+      <div data-os="windows">
+        <h3>Windows</h3><p data-i18n="win_note">Windows 10 y 11, 64 bits</p>
+        <a class="btn" id="dl-win" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest"><span data-i18n="dl_exe">Instalador .exe</span> <small></small></a>
+        <a class="alt" id="dl-msi" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest"><span data-i18n="dl_msi">Paquete .msi</span> <small></small></a>
+      </div>
+      <div data-os="macos">
+        <h3>macOS</h3><p data-i18n="mac_note">Apple Silicon (M1 o posterior)</p>
+        <a class="btn" id="dl-mac" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest"><span data-i18n="dl_dmg">Imagen .dmg</span> <small></small></a>
+        <a class="alt" href="#mac" data-i18n="mac_first">Cómo abrirlo la primera vez</a>
+      </div>
+      <div data-os="linux">
+        <h3>Linux</h3><p data-i18n="lin_note">x86-64, cualquier distro</p>
+        <a class="btn" id="dl-linux" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest"><span>AppImage</span> <small></small></a>
+        <a class="alt" id="dl-deb" href="https://github.com/thecloudff7/ferrite-launcher/releases/latest"><span data-i18n="dl_deb">Paquete .deb</span> <small></small></a>
+      </div>
+    </div>
+    <p class="rel"><a href="https://github.com/thecloudff7/ferrite-launcher/releases" data-i18n="all_rel">Novedades y versiones anteriores</a></p>
+  </div>
+</section>
+
+<section class="bedrock" id="dudas">
+  <div class="wrap faq">
+    <h2 data-i18n="faq_h">Dudas habituales</h2>
+    <div>
+      <details id="mac" open><summary data-i18n="q1">macOS o Windows avisan al abrirlo. ¿Es normal?</summary><p data-i18n="a1">Sí, porque los instaladores aún no llevan un certificado de pago. En macOS, haz clic derecho en la app y pulsa Abrir; desde macOS 15, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente». En Windows, si sale SmartScreen, pulsa «Más información» y «Ejecutar de todas formas».</p></details>
+      <details><summary data-i18n="q2">¿Con qué cuenta entro?</summary><p data-i18n="a2">Con la cuenta de Microsoft en la que tienes Minecraft: Java Edition. La cuenta de Ferrite es aparte, opcional, y solo sirve para llevar tu lista de instancias y tus horas de juego a otro PC.</p></details>
+      <details><summary data-i18n="q3">¿Qué sabe Ferrite de mí?</summary><p data-i18n="a3">Los accesos de Microsoft y Google se guardan solo en tu ordenador. En Drive, el launcher solo ve los archivos que ha creado él. Lo tienes todo en la política de privacidad, al final de esta página.</p></details>
+      <details><summary data-i18n="q4">¿Dónde aviso de un fallo?</summary><p><span data-i18n="a4">Abre un issue en GitHub y cuenta qué versión usas y qué estabas haciendo:</span> <a href="https://github.com/thecloudff7/ferrite-launcher/issues">ferrite-launcher/issues</a></p></details>
+      <details class="en-only"><summary>Is the app in English?</summary><p>Not yet. This page is, but the launcher itself is in Spanish for now.</p></details>
+    </div>
+  </div>
+  <footer class="wrap">
+    <img src="img/logo.png" alt="Ferrite Launcher" width="149" height="48" loading="lazy">
+    <p data-i18n="legal">Ferrite Launcher no está afiliado a Mojang, Microsoft ni Google.</p>
+    <a href="privacidad.html" data-i18n="privacy">Privacidad</a>
+    <a href="https://github.com/thecloudff7/ferrite-launcher" data-i18n="code">Código en GitHub</a>
+  </footer>
+</section>
+<script src="app.js"></script>
 </body>
 </html>
