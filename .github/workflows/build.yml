@@ -149,3 +149,13 @@ jobs:
           else
             gh release create "$TAG" "${files[@]}" --title "Ferrite Launcher $TAG" --notes-file "$notes" --verify-tag
           fi
+
+  aur:
+    needs: release
+    # Las versiones previas (v0.5.0-beta) no van a AUR.
+    if: ${{ !contains(inputs.tag || github.ref_name, '-') }}
+    uses: ./.github/workflows/aur.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+    secrets:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}

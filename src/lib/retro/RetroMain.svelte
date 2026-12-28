@@ -266,7 +266,10 @@
     {@render tool("folder", "Carpetas", (e) => dropdown(e, folderItems()), { menu: true })}
     {@render tool("settings", "Ajustes…", () => onopen("settings"))}
     {@render tool("help", "Ayuda", (e) => dropdown(e, helpItems()), { menu: true })}
-    {@render tool("update", "Actualizar…", () => updater.check(), { disabled: updater.phase === "checking" || updater.phase === "downloading" })}
+    {@render tool("update", "Actualizar…", () => updater.check(), {
+      disabled: updater.managed || updater.phase === "checking" || updater.phase === "downloading",
+      title: updater.managed ? "Se actualiza con tu gestor de paquetes" : undefined,
+    })}
     <span class="grow"></span>
     {@render tool("cat", "Miau", () => retro.toggleCat(), { on: retro.cat, title: "Un gatito peludo" })}
     <button class="tool" aria-haspopup="menu" onclick={(e) => dropdown(e, accountItems())}>

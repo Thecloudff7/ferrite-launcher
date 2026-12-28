@@ -1,5 +1,6 @@
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { api } from "$lib/api";
 
 type Phase = "idle" | "checking" | "available" | "downloading" | "ready" | "uptodate" | "error";
 
@@ -12,6 +13,8 @@ class Updater {
   progress = $state<number | null>(null);
   error = $state("");
   dismissed = $state(false);
+  /** Instalado con un gestor de paquetes (AUR): las versiones nuevas llegan por ahí. */
+  managed = $state(false);
   #update: Update | null = null;
 
   /** Busca una versión nueva. Con `silent` no avisa si no hay nada ni si falla (comprobación al arrancar). */
@@ -22,6 +25,11 @@ class Updater {
     this.phase = "checking";
     this.error = "";
     try {
+      this.managed = await api.systemPackage();
+      if (this.managed) {
+        this.phase = "idle";
+        return;
+      }
       const update = await check();
       if (update) {
         this.#update = update;
