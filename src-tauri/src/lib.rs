@@ -91,7 +91,13 @@ fn system_package() -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+        // Sin su manejo de enlaces: se mete también en el navegador interno, donde no tiene
+        // permiso, y los que abren otra pestaña no harían nada. La interfaz usa `openUrl`
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
