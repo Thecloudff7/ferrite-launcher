@@ -44,8 +44,8 @@
 
   const meta = $derived(KINDS.find((k) => k.id === kind)!);
   const running = $derived(instance ? !!lib.running[instance.id] : false);
-  // En Windows los .jar del juego abierto están bloqueados
-  const locked = $derived(running && kind === "mods");
+  // El juego tiene abiertos los mods, packs y shaders: no se tocan mientras está en marcha
+  const locked = $derived(running);
   const list = $derived(items[kind] ?? []);
   const info = $derived(remote[kind] ?? {});
   const base = (f: string) => f.replace(/\.disabled$/, "");
@@ -266,7 +266,7 @@
     </div>
 
     {#if locked}
-      <p class="message warn" role="status"><Icon name="info" />El juego está abierto: ciérralo para activar, borrar o actualizar mods.</p>
+      <p class="message warn" role="status"><Icon name="info" />El juego está abierto: ciérralo para añadir, activar, borrar o actualizar {meta.many}.</p>
     {:else if kind === "mods" && isVanilla}
       <p class="message muted" role="status"><Icon name="info" />Esta instancia es vanilla: los mods necesitan Fabric, Quilt, Forge o NeoForge.</p>
     {/if}

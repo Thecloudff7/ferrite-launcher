@@ -1,8 +1,11 @@
 //! Descargas concurrentes con verificación SHA-1 y reintentos.
 
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex};
+use std::time::SystemTime;
 
 use futures::{StreamExt, TryStreamExt};
 use sha1::{Digest, Sha1};
@@ -21,6 +24,8 @@ pub struct Download {
     pub size: Option<u64>,
     /// Marca el archivo como ejecutable en Unix (binarios de Java).
     pub executable: bool,
+    /// Si ya está en disco, comprobar solo el tamaño y no el hash.
+    pub size_only: bool,
 }
 
 impl Download {
@@ -31,6 +36,7 @@ impl Download {
             sha1: None,
             size: None,
             executable: false,
+            size_only: false,
         }
     }
 
@@ -44,6 +50,12 @@ impl Download {
         self
     }
 
+    /// Para los assets: son miles y leerlos enteros retrasaría el arranque.
+    pub fn size_only(mut self) -> Self {
+        self.size_only = true;
+        self
+    }
+
     pub fn executable(mut self, yes: bool) -> Self {
         self.executable = yes;
         self
@@ -54,21 +66,47 @@ pub fn sha1_hex(bytes: &[u8]) -> String {
     hex::encode(Sha1::digest(bytes))
 }
 
+/// Tamaño y fecha de los archivos con el hash ya comprobado desde que se abrió el launcher.
+/// Así cada uno se lee entero una vez, y otra si cambia.
+static VERIFIED: LazyLock<Mutex<HashMap<PathBuf, Stamp>>> = LazyLock::new(Default::default);
+
+#[derive(PartialEq)]
+struct Stamp {
+    size: u64,
+    modified: Option<SystemTime>,
+    sha1: String,
+}
+
 /// ¿Ya está el archivo en disco y es correcto?
-///
-/// Si conocemos el tamaño basta con compararlo (comprobar el hash de miles de
-/// assets en cada arranque sería lento); el hash se verifica al descargar.
 async fn is_present(d: &Download) -> bool {
     let Ok(meta) = tokio::fs::metadata(&d.path).await else {
         return false;
     };
-    match (d.size, &d.sha1) {
-        (Some(size), _) => meta.len() == size,
-        (None, Some(sha1)) => tokio::fs::read(&d.path)
-            .await
-            .is_ok_and(|b| sha1_hex(&b).eq_ignore_ascii_case(sha1)),
-        (None, None) => true,
+    if d.size.is_some_and(|size| meta.len() != size) {
+        return false;
     }
+    let Some(sha1) = &d.sha1 else {
+        return true;
+    };
+    if d.size_only && d.size.is_some() {
+        return true;
+    }
+    let stamp = Stamp {
+        size: meta.len(),
+        modified: meta.modified().ok(),
+        sha1: sha1.to_ascii_lowercase(),
+    };
+    let known = || VERIFIED.lock().unwrap_or_else(|e| e.into_inner());
+    if stamp.modified.is_some() && known().get(&d.path) == Some(&stamp) {
+        return true;
+    }
+    let path = d.path.clone();
+    let got = tokio::task::spawn_blocking(move || sha1_file(&path)).await;
+    let ok = matches!(got, Ok(Ok(got)) if got == stamp.sha1);
+    if ok {
+        known().insert(d.path.clone(), stamp);
+    }
+    ok
 }
 
 async fn fetch(http: &reqwest::Client, d: &Download) -> Result<()> {
@@ -99,14 +137,34 @@ async fn fetch(http: &reqwest::Client, d: &Download) -> Result<()> {
 }
 
 pub(crate) async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    write_with(path, bytes, tokio::fs::OpenOptions::new()).await
+}
+
+/// Escribe en un temporal propio de esta escritura (creado con `options`) y lo renombra: dos
+/// guardados a la vez del mismo archivo no se mezclan.
+pub(crate) async fn write_with(
+    path: &Path,
+    bytes: &[u8],
+    mut options: tokio::fs::OpenOptions,
+) -> Result<()> {
     if let Some(dir) = path.parent() {
         tokio::fs::create_dir_all(dir).await?;
     }
     let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".part");
-    tokio::fs::write(&tmp, bytes).await?;
-    tokio::fs::rename(&tmp, path).await?;
-    Ok(())
+    tmp.push(format!(".{}.part", uuid::Uuid::new_v4().simple()));
+    options.write(true).create_new(true);
+    let result = async {
+        let mut file = options.open(&tmp).await?;
+        file.write_all(bytes).await?;
+        file.flush().await?;
+        drop(file);
+        tokio::fs::rename(&tmp, path).await
+    }
+    .await;
+    if result.is_err() {
+        let _ = tokio::fs::remove_file(&tmp).await;
+    }
+    Ok(result?)
 }
 
 pub async fn download_one(http: &reqwest::Client, d: &Download) -> Result<()> {
@@ -227,6 +285,38 @@ mod tests {
         assert_eq!(sha1_file(&dest).unwrap(), sha1);
         let bad = download_to_file(&http, &url, Some("00"), &dest).await;
         assert!(matches!(bad, Err(Error::HashMismatch { .. })));
+    }
+
+    #[tokio::test]
+    async fn simultaneous_writes_do_not_mix() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("instance.json");
+        let bodies: Vec<Vec<u8>> = (0..20u8).map(|n| vec![n; 50_000]).collect();
+        let writes = bodies.iter().map(|b| write_atomic(&path, b));
+        for r in futures::future::join_all(writes).await {
+            r.unwrap();
+        }
+        assert!(bodies.contains(&std::fs::read(&path).unwrap()));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[tokio::test]
+    async fn same_size_corruption_is_detected() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lib.jar");
+        let d = Download::new("u", &path).size(3).sha1(sha1_hex(b"abc"));
+        std::fs::write(&path, b"abX").unwrap();
+        assert!(!is_present(&d).await);
+        assert!(is_present(&d.clone().size_only()).await);
+        std::fs::write(&path, b"abc").unwrap();
+        assert!(is_present(&d).await);
+
+        // Ya comprobado, pero cambia después
+        std::fs::write(&path, b"abX").unwrap();
+        let later = SystemTime::now() + std::time::Duration::from_secs(5);
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(later).unwrap();
+        assert!(!is_present(&d).await);
     }
 
     #[tokio::test]

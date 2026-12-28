@@ -4,6 +4,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "$lib/Icon.svelte";
+  import { coalesce } from "$lib/coalesce";
   import { cloudApi, instancesApi, loaderLabel, type BlockedFile, type CloudItem, type CloudStatus, type ModpackProgress } from "$lib/api";
   import { lib } from "$lib/library.svelte";
 
@@ -111,15 +112,16 @@
     });
   }
 
-  async function sync() {
-    if (!status.email || syncing) return;
+  // Lo que se cambie durante una sincronización se sube en otra al terminar
+  const sync = coalesce(async () => {
+    if (!status.email) return;
     syncing = true;
     await guard(async () => {
       items = await cloudApi.sync();
       lastSync = new Date();
     });
     syncing = false;
-  }
+  });
 
   async function restore(item: CloudItem) {
     restoring = item.key;
@@ -152,7 +154,7 @@
 
   // Sube los cambios solo cuando cambia algo que se guarda en la nube.
   const fingerprint = $derived(
-    JSON.stringify(lib.instances.map((i) => [i.id, i.name, i.group, i.version, i.loader, i.source, i.favorite, i.settings.min_memory_mb, i.settings.max_memory_mb])),
+    JSON.stringify(lib.instances.map((i) => [i.id, i.name, i.group, i.version, i.loader, i.source, i.favorite, i.settings.min_memory_mb, i.settings.max_memory_mb, i.settings.extra_jvm_args])),
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {

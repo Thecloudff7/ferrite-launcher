@@ -156,6 +156,11 @@ fn parse_callback(req: &str, state: &str) -> Option<Result<String>> {
             .find(|(key, _)| key == k)
             .map(|(_, v)| v.into_owned())
     };
+    // Sin el `state` de este login no viene del proveedor: puede ser cualquier web o programa
+    // del PC. Se ignora y se sigue esperando.
+    if get("state").as_deref() != Some(state) {
+        return None;
+    }
     if let Some(err) = get("error") {
         return Some(Err(Error::Other(if err == "access_denied" {
             CANCELLED.into()
@@ -163,11 +168,7 @@ fn parse_callback(req: &str, state: &str) -> Option<Result<String>> {
             format!("el proveedor rechazó el inicio de sesión: {err}")
         })));
     }
-    let code = get("code")?;
-    if get("state").as_deref() != Some(state) {
-        return Some(Err(Error::Other("respuesta de login no válida".into())));
-    }
-    Some(Ok(code))
+    get("code").map(Ok)
 }
 
 fn random() -> String {
@@ -183,11 +184,15 @@ mod tests {
         let ok = parse_callback("GET /?state=abc&code=4%2F0Ab&scope=x HTTP/1.1\r\n", "abc");
         assert_eq!(ok.unwrap().unwrap(), "4/0Ab");
         assert!(parse_callback("GET /favicon.ico HTTP/1.1\r\n", "abc").is_none());
-        assert!(
-            parse_callback("GET /?state=zzz&code=1 HTTP/1.1\r\n", "abc")
-                .unwrap()
-                .is_err()
-        );
+        for forged in [
+            "/?state=zzz&code=1",
+            "/?code=1",
+            "/?error=access_denied",
+            "/?error=access_denied&state=zzz",
+        ] {
+            let req = format!("GET {forged} HTTP/1.1\r\n");
+            assert!(parse_callback(&req, "abc").is_none(), "{forged}");
+        }
         let denied = parse_callback("GET /?error=access_denied&state=abc HTTP/1.1\r\n", "abc");
         assert_eq!(denied.unwrap().unwrap_err().to_string(), CANCELLED);
     }
@@ -200,8 +205,12 @@ mod tests {
         assert!(p.url.contains("code_challenge_method=S256"));
         assert!(p.verifier.len() >= 43);
         let url = format!("{}/?code=xyz&state={}", p.redirect_uri, p.state);
-        let browser =
-            tokio::spawn(async move { reqwest::get(url).await.unwrap().text().await.unwrap() });
+        let forged = format!("{}/?error=access_denied", p.redirect_uri);
+        let browser = tokio::spawn(async move {
+            // Un intento ajeno no corta el login
+            assert_eq!(reqwest::get(forged).await.unwrap().status(), 404);
+            reqwest::get(url).await.unwrap().text().await.unwrap()
+        });
         assert_eq!(p.wait_code().await.unwrap(), "xyz");
         assert!(browser.await.unwrap().contains("volver al launcher"));
     }

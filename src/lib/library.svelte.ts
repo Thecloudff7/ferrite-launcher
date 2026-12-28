@@ -136,6 +136,8 @@ class Library {
   async play(inst: Instance) {
     this.selectedId = inst.id;
     this.consoleId = inst.id;
+    // Doble clic: ya está en marcha, no tocar su estado ni su registro
+    if (this.running[inst.id]) return;
     this.logs[inst.id] = [];
     this.running[inst.id] = true;
     this.launches++;

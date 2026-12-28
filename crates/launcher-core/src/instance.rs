@@ -8,8 +8,10 @@
 //! ```
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
 
 use crate::loader::LoaderSpec;
 use crate::{Error, Result};
@@ -142,11 +144,16 @@ pub fn image_mime(b: &[u8]) -> Option<&'static str> {
 #[derive(Debug, Clone)]
 pub struct InstanceManager {
     root: PathBuf,
+    /// Leer, cambiar y guardar `instance.json` va por turnos para no perder cambios.
+    editing: Arc<Mutex<()>>,
 }
 
 impl InstanceManager {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            editing: Arc::default(),
+        }
     }
 
     pub fn dir(&self, id: &str) -> PathBuf {
@@ -342,6 +349,7 @@ impl InstanceManager {
 
     /// Cambia nombre, grupo y ajustes. El id (carpeta) no cambia.
     pub async fn update(&self, id: &str, patch: InstancePatch) -> Result<Instance> {
+        let _turn = self.editing.lock().await;
         let mut inst = self.get(id).await?;
         if let Some(name) = patch.name {
             let name = name.trim();
@@ -367,9 +375,19 @@ impl InstanceManager {
         Ok(inst)
     }
 
+    /// Apunta la última partida sin tocar lo demás: preparar el juego puede tardar minutos y
+    /// el usuario ha podido cambiar los ajustes mientras tanto.
+    pub async fn mark_played(&self, id: &str, at: u64) -> Result<()> {
+        let _turn = self.editing.lock().await;
+        let mut inst = self.get(id).await?;
+        inst.last_played = Some(at);
+        self.save(&inst).await
+    }
+
     /// Renombra un grupo en todas sus instancias. `None` como destino = desagrupar.
     pub async fn rename_group(&self, from: &str, to: Option<String>) -> Result<()> {
         let to = clean_group(to);
+        let _turn = self.editing.lock().await;
         for mut inst in self.list().await? {
             if inst.group.as_deref() == Some(from) {
                 inst.group = to.clone();
@@ -381,6 +399,10 @@ impl InstanceManager {
 
     /// Copia una instancia entera (mundos, mods, config) con otro nombre.
     pub async fn copy(&self, id: &str, new_name: &str) -> Result<Instance> {
+        let new_name = new_name.trim();
+        if new_name.is_empty() {
+            return Err(Error::Other("la instancia necesita un nombre".into()));
+        }
         let src = self.get(id).await?;
         let new_id = self.unique_id(&slugify(new_name)).await;
         let (from, to) = (self.dir(id), self.dir(&new_id));
@@ -389,7 +411,7 @@ impl InstanceManager {
             .map_err(|e| Error::Other(e.to_string()))??;
         let inst = Instance {
             id: new_id,
-            name: new_name.trim().to_owned(),
+            name: new_name.to_owned(),
             created_at: crate::auth::now_secs(),
             last_played: None,
             favorite: false,
@@ -610,6 +632,31 @@ mod tests {
         mgr.delete(&a.id).await.unwrap();
         assert_eq!(mgr.list().await.unwrap(), vec![b]);
         assert!(mgr.delete("../etc").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn copy_needs_a_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mgr = InstanceManager::new(tmp.path());
+        let a = mgr.create("A", "1.21.1", None, None).await.unwrap();
+        assert!(mgr.copy(&a.id, "  ").await.is_err());
+        assert_eq!(mgr.list().await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn simultaneous_edits_are_all_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mgr = InstanceManager::new(tmp.path());
+        let a = mgr.create("A", "1.21.1", None, None).await.unwrap();
+        let patch = InstancePatch {
+            notes: Some("nota".into()),
+            ..Default::default()
+        };
+        let (x, y) = tokio::join!(mgr.update(&a.id, patch), mgr.mark_played(&a.id, 7));
+        x.unwrap();
+        y.unwrap();
+        let a = mgr.get(&a.id).await.unwrap();
+        assert_eq!((a.notes.as_str(), a.last_played), ("nota", Some(7)));
     }
 
     #[tokio::test]
