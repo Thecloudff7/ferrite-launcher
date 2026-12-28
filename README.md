@@ -69,4 +69,4 @@ El núcleo está en Rust y la interfaz usa [Tauri 2](https://tauri.app) con Svel
 
 ## Licencia
 
-MIT. Ferrite Launcher no está afiliado a Mojang, Microsoft ni Google.
+[MIT](LICENSE). Ferrite Launcher no está afiliado a Mojang, Microsoft ni Google.
