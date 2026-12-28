@@ -1,6 +1,6 @@
 //! Deja una versión lista para jugar: JSON, cliente, librerías, nativos, assets y Java.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -268,13 +268,17 @@ impl Installer<'_> {
         download::download_all(self.http, plan.downloads, &report(Stage::Libraries)).await?;
 
         // 5. Nativos
-        let natives_dir = self.paths.shared_dir().join("natives").join(natives_key);
         report(Stage::Natives)(0, 1);
         let natives = plan.natives.clone();
-        let target = natives_dir.clone();
-        tokio::task::spawn_blocking(move || extract_natives(&natives, &target))
-            .await
-            .map_err(|e| Error::Other(e.to_string()))??;
+        let root = self.paths.shared_dir().join("natives");
+        let key = natives_key.to_owned();
+        let natives_dir = tokio::task::spawn_blocking(move || -> Result<PathBuf> {
+            let target = root.join(format!("{key}-{}", natives_id(&natives)?));
+            extract_natives(&natives, &target)?;
+            Ok(target)
+        })
+        .await
+        .map_err(|e| Error::Other(e.to_string()))??;
         report(Stage::Natives)(1, 1);
 
         // 6. Assets
@@ -398,6 +402,7 @@ impl Installer<'_> {
                 )
                 .sha1(&o.hash)
                 .size(o.size)
+                .size_only()
             })
             .collect();
         download::download_all(self.http, downloads, progress).await?;
@@ -441,8 +446,25 @@ struct NativeJar {
     only_libs: bool,
 }
 
+/// Identifica un conjunto de nativos por el contenido de sus jars. Con una carpeta para cada
+/// uno, si cambia alguna librería se usa otra carpeta: no quedan archivos viejos y no hay que
+/// sustituir los que esté usando un juego abierto.
+fn natives_id(jars: &[NativeJar]) -> Result<String> {
+    let mut parts = String::new();
+    for jar in jars {
+        let sha1 = download::sha1_file(&jar.path)?;
+        parts += &format!("{sha1} {} {:?}\n", jar.only_libs, jar.exclude);
+    }
+    let mut id = download::sha1_hex(parts.as_bytes());
+    id.truncate(12);
+    Ok(id)
+}
+
+/// Extrae lo que falte o no tenga el tamaño que toca. Si dos jars traen el mismo archivo,
+/// vale el primero.
 fn extract_natives(jars: &[NativeJar], target: &Path) -> Result<()> {
     std::fs::create_dir_all(target)?;
+    let mut seen = HashSet::new();
     for jar in jars {
         let mut zip = zip::ZipArchive::new(std::fs::File::open(&jar.path)?)?;
         for i in 0..zip.len() {
@@ -470,7 +492,9 @@ fn extract_natives(jars: &[NativeJar], target: &Path) -> Result<()> {
             } else {
                 target.join(&name)
             };
-            if dest.exists() {
+            if !seen.insert(dest.clone())
+                || std::fs::metadata(&dest).is_ok_and(|m| m.len() == entry.size())
+            {
                 continue;
             }
             if let Some(parent) = dest.parent() {
@@ -540,6 +564,34 @@ mod tests {
         assert_eq!(plan.classpath.len(), 2);
         assert_eq!(plan.natives.len(), 1);
         assert!(plan.natives[0].path.ends_with("w.jar"));
+    }
+
+    #[test]
+    fn natives_folder_depends_on_the_content() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("n.jar");
+        let jar = |content: &[u8]| {
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.start_file("a.so", opts).unwrap();
+            zip.write_all(content).unwrap();
+            zip.finish().unwrap();
+            vec![NativeJar {
+                path: path.clone(),
+                exclude: vec![],
+                only_libs: true,
+            }]
+        };
+        let old = natives_id(&jar(b"vieja")).unwrap();
+        assert_eq!(old, natives_id(&jar(b"vieja")).unwrap());
+        assert_ne!(old, natives_id(&jar(b"nueva")).unwrap());
+
+        // Un archivo cortado a medias se vuelve a extraer
+        let out = tmp.path().join("natives");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("a.so"), b"nu").unwrap();
+        extract_natives(&jar(b"nueva"), &out).unwrap();
+        assert_eq!(std::fs::read(out.join("a.so")).unwrap(), b"nueva");
     }
 
     #[test]

@@ -550,11 +550,12 @@ pub async fn import_dir(
     progress: &(dyn Fn(u64, u64) + Send + Sync),
 ) -> Result<Instance> {
     let owned = dir.to_path_buf();
-    let (contents, mods, icon) = tokio::task::spawn_blocking(move || -> Result<_> {
+    let (contents, mods, icon, note) = tokio::task::spawn_blocking(move || -> Result<_> {
         let contents = read_contents_dir(&owned)?;
         let mods = game_dir_of(&owned).map_or(0, |g| count_mods_dir(&g));
         let icon = prism_icon(&owned, contents.cfg.get("iconKey").map(String::as_str));
-        Ok((contents, mods, icon))
+        let note = game_dir_of(&owned).and_then(|g| links_note(&g));
+        Ok((contents, mods, icon, note))
     })
     .await
     .map_err(|e| Error::Other(e.to_string()))??;
@@ -565,10 +566,14 @@ pub async fn import_dir(
     let src = dir.to_path_buf();
     let extractor: Extractor =
         Box::new(move |game, libs, local, p| copy_instance_dir(&src, &game, &libs, &local, p));
-    let instance = import_contents(
+    let mut instance = import_contents(
         http, instances, paths, contents, mods, &fallback, group, extractor, progress,
     )
     .await?;
+    if let Some(note) = note {
+        instance.notes = note;
+        instances.save(&instance).await?;
+    }
     if let Some(bytes) = icon {
         let _ = instances.set_icon(&instance.id, &bytes).await;
     }
@@ -1050,23 +1055,45 @@ pub fn list_instances(path: &Path) -> Result<Vec<PrismInstance>> {
     Ok(list)
 }
 
-fn walk_files(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
-    // Límite por si hay enlaces simbólicos en bucle
-    if depth > 64 {
-        return Ok(());
-    }
+/// Archivos de `dir`. Los enlaces no se siguen, porque pueden llevar a cualquier carpeta del
+/// disco o volver sobre sí mismos: se apuntan en `links`.
+fn walk_files(
+    dir: &Path,
+    files: &mut Vec<PathBuf>,
+    links: &mut Vec<PathBuf>,
+) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
-        let path = entry?.path();
-        let Ok(meta) = std::fs::metadata(&path) else {
-            continue; // enlace roto
-        };
-        if meta.is_dir() {
-            walk_files(&path, depth + 1, out)?;
-        } else if meta.is_file() {
-            out.push(path);
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        if ty.is_symlink() {
+            links.push(entry.path());
+        } else if ty.is_dir() {
+            walk_files(&entry.path(), files, links)?;
+        } else if ty.is_file() {
+            files.push(entry.path());
         }
     }
     Ok(())
+}
+
+/// Aviso para las notas de la instancia si tenía enlaces, que no se copian.
+fn links_note(game_dir: &Path) -> Option<String> {
+    let mut links = Vec::new();
+    walk_files(game_dir, &mut Vec::new(), &mut links).ok()?;
+    let mut names: Vec<_> = links
+        .iter()
+        .filter_map(|l| Some(l.strip_prefix(game_dir).ok()?.display().to_string()))
+        .collect();
+    names.sort();
+    let more = names.len().saturating_sub(10);
+    names.truncate(10);
+    let mut list = names.join(", ");
+    if more > 0 {
+        list += &format!(" y {more} más");
+    }
+    (!list.is_empty()).then(|| {
+        format!("Al importar de Prism no se copiaron estos enlaces a otras carpetas: {list}")
+    })
 }
 
 /// Copia `.minecraft/` de una instancia de Prism y sus librerías locales.
@@ -1096,7 +1123,7 @@ fn copy_instance_dir(
         return Ok(()); // instancia sin abrir nunca: no hay nada que copiar
     };
     let mut files = Vec::new();
-    walk_files(&game_src, 0, &mut files)?;
+    walk_files(&game_src, &mut files, &mut Vec::new())?;
     let total = files.len() as u64;
     for (i, from) in files.iter().enumerate() {
         let rel = from.strip_prefix(&game_src).expect("dentro de la carpeta");
@@ -1485,5 +1512,29 @@ mod tests {
         assert!(game.join("saves/Mundo/level.dat").exists());
         // La instancia original sigue intacta
         assert!(inst.join("create/.minecraft/mods/create.jar").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_are_not_followed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let game = tmp.path().join("inst/.minecraft");
+        std::fs::create_dir_all(game.join("config")).unwrap();
+        std::fs::write(game.join("config/a.toml"), "a").unwrap();
+        let outside = tmp.path().join("fuera");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("privado.txt"), "x").unwrap();
+        std::os::unix::fs::symlink(&outside, game.join("saves")).unwrap();
+        std::os::unix::fs::symlink(&game, game.join("config/bucle")).unwrap();
+
+        let dest = tmp.path().join("game");
+        let libs = tmp.path().join("libs");
+        copy_instance_dir(&tmp.path().join("inst"), &dest, &libs, &[], &|_, _| {}).unwrap();
+        assert!(dest.join("config/a.toml").exists());
+        assert!(!dest.join("saves").exists());
+        assert!(!dest.join("config/bucle").exists());
+        let note = links_note(&game).unwrap();
+        assert!(note.ends_with("carpetas: config/bucle, saves"), "{note}");
+        assert!(links_note(&outside).is_none());
     }
 }

@@ -15,10 +15,8 @@ pub enum Use {
     Play,
     /// Hacer o restaurar una copia: nadie más puede tocar los archivos.
     Backup,
-    /// Cambios que no se pueden hacer con el juego abierto (mods, servidores, borrar...).
+    /// Cambiar los archivos de la instancia (mods, packs, servidores, borrar...).
     Edit,
-    /// Cambios permitidos con el juego abierto (resource packs y shaders).
-    LiveEdit,
 }
 
 #[derive(Debug, Default)]
@@ -29,7 +27,6 @@ struct Slot {
     /// Hay una copia en marcha, aunque ya solo esté subiendo el zip.
     backup: bool,
     edits: usize,
-    live_edits: usize,
 }
 
 impl Slot {
@@ -41,11 +38,9 @@ impl Slot {
             Use::Play if editing => "espera a que terminen los cambios de la instancia",
             Use::Backup if self.playing => "cierra el juego antes de hacer o restaurar una copia",
             Use::Backup if self.backup => "ya hay una copia en marcha para esta instancia",
-            Use::Backup if editing || self.live_edits > 0 => {
-                "espera a que terminen los cambios de la instancia"
-            }
+            Use::Backup if editing => "espera a que terminen los cambios de la instancia",
             Use::Edit if self.playing => "cierra el juego antes de cambiar la instancia",
-            Use::Edit | Use::LiveEdit if self.backup_files => {
+            Use::Edit if self.backup_files => {
                 "espera a que termine la copia antes de cambiar la instancia"
             }
             _ => return Ok(()),
@@ -54,7 +49,7 @@ impl Slot {
     }
 
     fn is_free(&self) -> bool {
-        !self.playing && !self.backup && self.edits == 0 && self.live_edits == 0
+        !self.playing && !self.backup && self.edits == 0
     }
 }
 
@@ -84,7 +79,6 @@ impl InstanceUsage {
                 slot.backup_files = true;
             }
             Use::Edit => slot.edits += 1,
-            Use::LiveEdit => slot.live_edits += 1,
         }
         Ok(Claim {
             usage: self.clone(),
@@ -128,7 +122,6 @@ impl Drop for Claim {
                 slot.backup_files = false;
             }
             Use::Edit => slot.edits -= 1,
-            Use::LiveEdit => slot.live_edits -= 1,
         }
         if slot.is_free() {
             slots.remove(&self.id);
@@ -152,19 +145,17 @@ mod tests {
 
     #[test]
     fn backup_excludes_everything() {
-        for other in [Play, Backup, Edit, LiveEdit] {
+        for other in [Play, Backup, Edit] {
             assert!(!together(Backup, other), "{other:?} durante una copia");
             assert!(!together(other, Backup), "copia durante {other:?}");
         }
     }
 
     #[test]
-    fn game_only_allows_live_edits() {
+    fn game_and_edits_exclude_each_other() {
         assert!(!together(Play, Play));
         assert!(!together(Play, Edit));
         assert!(!together(Edit, Play));
-        assert!(together(Play, LiveEdit));
-        assert!(together(LiveEdit, Play));
         assert!(together(Edit, Edit));
     }
 

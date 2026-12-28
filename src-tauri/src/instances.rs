@@ -318,7 +318,7 @@ async fn prepare_and_spawn(
     playing: Claim,
 ) -> CmdResult<()> {
     let account = active_account(state).await?;
-    let mut instance = state.instances.get(id).await.map_err(err)?;
+    let instance = state.instances.get(id).await.map_err(err)?;
     let game_dir = state.instances.game_dir(id);
     let env = Env::current();
 
@@ -388,8 +388,7 @@ async fn prepare_and_spawn(
     let clock = std::time::Instant::now();
     let stats_key = instance.cloud_key().to_owned();
     let stats_name = instance.name.clone();
-    instance.last_played = Some(started);
-    let _ = state.instances.save(&instance).await;
+    let _ = state.instances.mark_played(id, started).await;
 
     let (kill_tx, kill_rx) = tokio::sync::oneshot::channel::<()>();
     state.killers.lock().await.insert(id.to_owned(), kill_tx);

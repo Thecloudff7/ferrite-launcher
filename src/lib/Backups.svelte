@@ -76,7 +76,10 @@
   }
 
   async function loadWorlds(id: string) {
-    worlds = await api.worlds(id).catch(() => []);
+    const list = await api.worlds(id).catch(() => []);
+    // Mientras tanto se ha podido cambiar de instancia
+    if (instance?.id !== id) return;
+    worlds = list;
     // Por defecto, el mundo jugado más recientemente
     picked = worlds.length ? { [worlds[0].folder]: true } : {};
   }
@@ -88,6 +91,8 @@
     notice = "";
     error = "";
     armed = null;
+    worlds = [];
+    picked = {};
     loadWorlds(id);
   });
 

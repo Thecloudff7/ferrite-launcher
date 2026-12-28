@@ -21,11 +21,16 @@ use crate::{Error, Result};
 const API: &str = "https://api.curseforge.com/v1";
 const MINECRAFT: &str = "432";
 const CLASS_MODPACK: &str = "4471";
+/// Máximo de resultados por página de la API.
+const PAGE_SIZE: usize = 50;
+const MAX_INDEX: usize = 10_000;
 
 #[derive(Debug, Clone)]
 pub struct CurseForge {
     http: reqwest::Client,
     key: String,
+    /// Dirección de la API; solo cambia en las pruebas.
+    api: String,
 }
 
 // ---------- Tipos de la API ----------
@@ -243,6 +248,7 @@ impl CurseForge {
         Some(Self {
             http,
             key: key.trim().to_owned(),
+            api: API.to_owned(),
         })
     }
 
@@ -253,7 +259,7 @@ impl CurseForge {
     ) -> Result<T> {
         let res = self
             .http
-            .get(format!("{API}{path}"))
+            .get(format!("{}{path}", self.api))
             .query(query)
             .header("x-api-key", &self.key)
             .send()
@@ -269,7 +275,7 @@ impl CurseForge {
     ) -> Result<T> {
         let res = self
             .http
-            .post(format!("{API}{path}"))
+            .post(format!("{}{path}", self.api))
             .json(&body)
             .header("x-api-key", &self.key)
             .send()
@@ -322,9 +328,20 @@ impl CurseForge {
 
     /// Archivos (versiones) de un modpack, del más nuevo al más viejo, sin server packs.
     pub async fn files(&self, mod_id: u64) -> Result<Vec<CfFile>> {
-        let mut files: Vec<CfFile> = self
-            .get(&format!("/mods/{mod_id}/files"), &[("pageSize", "50")])
-            .await?;
+        let path = format!("/mods/{mod_id}/files");
+        let page_size = PAGE_SIZE.to_string();
+        let mut files: Vec<CfFile> = Vec::new();
+        // La API no deja pasar de `MAX_INDEX`
+        for index in (0..MAX_INDEX).step_by(PAGE_SIZE) {
+            let index = index.to_string();
+            let query = [("pageSize", page_size.as_str()), ("index", &index)];
+            let page: Vec<CfFile> = self.get(&path, &query).await?;
+            let last = page.len() < PAGE_SIZE;
+            files.extend(page);
+            if last {
+                break;
+            }
+        }
         files.retain(|f| !f.is_server_pack);
         files.sort_by(|a, b| b.file_date.cmp(&a.file_date));
         Ok(files)
@@ -503,6 +520,43 @@ mod tests {
                 .join("config/x.toml")
                 .exists()
         );
+    }
+
+    #[tokio::test]
+    async fn lists_every_page_of_files() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let api = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let index: usize = req
+                    .split("index=")
+                    .nth(1)
+                    .and_then(|s| s.split([' ', '&']).next()?.parse().ok())
+                    .unwrap_or(0);
+                // 120 archivos, el de id más alto es el más nuevo
+                let files: Vec<_> = (index..(index + 50).min(120))
+                    .map(|i| {
+                        json!({ "id": i, "modId": 7, "displayName": "D", "fileName": "f.zip",
+                            "downloadUrl": null, "fileDate": format!("2024-{i:03}") })
+                    })
+                    .collect();
+                let body = json!({ "data": files }).to_string();
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = sock.write_all(head.as_bytes()).await;
+                let _ = sock.write_all(body.as_bytes()).await;
+            }
+        });
+        let mut cf = CurseForge::new(reqwest::Client::new(), Some("clave".into())).unwrap();
+        cf.api = api;
+        let ids: Vec<u64> = cf.files(7).await.unwrap().iter().map(|f| f.id).collect();
+        assert_eq!(ids, (0..120).rev().collect::<Vec<_>>());
     }
 
     #[test]

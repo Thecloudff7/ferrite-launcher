@@ -4,35 +4,15 @@
 
 use std::path::Path;
 
-use tokio::io::AsyncWriteExt;
-
 use crate::Result;
 
 /// Guarda `bytes` en `path` a través de un temporal que nace ya con permisos privados.
 pub(crate) async fn write(path: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        tokio::fs::create_dir_all(dir).await?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(format!(".{}.part", uuid::Uuid::new_v4().simple()));
-    let result = write_and_rename(Path::new(&tmp), path, bytes).await;
-    if result.is_err() {
-        let _ = tokio::fs::remove_file(&tmp).await;
-    }
-    result
-}
-
-async fn write_and_rename(tmp: &Path, path: &Path, bytes: &[u8]) -> Result<()> {
+    #[allow(unused_mut)]
     let mut options = tokio::fs::OpenOptions::new();
-    options.write(true).create_new(true);
     #[cfg(unix)]
     options.mode(0o600);
-    let mut file = options.open(tmp).await?;
-    file.write_all(bytes).await?;
-    file.flush().await?;
-    drop(file);
-    tokio::fs::rename(tmp, path).await?;
-    Ok(())
+    crate::download::write_with(path, bytes, options).await
 }
 
 /// Lee el archivo y, si lo guardó una versión anterior con permisos abiertos, los cierra.

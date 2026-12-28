@@ -35,14 +35,11 @@ async fn game_dir(state: &AppState, id: &str) -> CmdResult<PathBuf> {
     Ok(state.instances.game_dir(id))
 }
 
-/// Reserva la instancia para cambiar su contenido. Los mods no se tocan con el juego
-/// abierto (en Windows los .jar están bloqueados); nada se toca durante una copia.
-fn claim(state: &AppState, id: &str, kind: ContentKind) -> CmdResult<Claim> {
-    let what = match kind {
-        ContentKind::Mods => Use::Edit,
-        _ => Use::LiveEdit,
-    };
-    state.usage.claim(id, what).map_err(err)
+/// Reserva la instancia para cambiar su contenido. No se puede con el juego abierto (en
+/// Windows tiene los archivos bloqueados y en los demás puede leerlos a medias) ni
+/// durante una copia.
+fn claim(state: &AppState, id: &str) -> CmdResult<Claim> {
+    state.usage.claim(id, Use::Edit).map_err(err)
 }
 
 async fn listed(state: &AppState, id: &str, kind: ContentKind) -> CmdResult<Vec<ContentItem>> {
@@ -68,7 +65,7 @@ pub async fn set_content_enabled(
     files: Vec<String>,
     enabled: bool,
 ) -> CmdResult<Vec<ContentItem>> {
-    let _claim = claim(&state, &id, kind)?;
+    let _claim = claim(&state, &id)?;
     let dir = game_dir(&state, &id).await?;
     blocking(move || {
         for f in &files {
@@ -87,7 +84,7 @@ pub async fn remove_content(
     kind: ContentKind,
     files: Vec<String>,
 ) -> CmdResult<Vec<ContentItem>> {
-    let _claim = claim(&state, &id, kind)?;
+    let _claim = claim(&state, &id)?;
     let dir = game_dir(&state, &id).await?;
     blocking(move || {
         for f in &files {
@@ -107,7 +104,7 @@ pub async fn add_content_files(
     kind: ContentKind,
     paths: Vec<PathBuf>,
 ) -> CmdResult<Vec<ContentItem>> {
-    let _claim = claim(&state, &id, kind)?;
+    let _claim = claim(&state, &id)?;
     let dir = game_dir(&state, &id).await?;
     blocking(move || content::add_files(&dir, kind, &paths)).await?;
     listed(&state, &id, kind).await
@@ -186,7 +183,7 @@ pub async fn update_content(
     kind: ContentKind,
     updates: Vec<UpdateRequest>,
 ) -> CmdResult<UpdateResult> {
-    let _claim = claim(&state, &id, kind)?;
+    let _claim = claim(&state, &id)?;
     let dir = game_dir(&state, &id).await?;
     let total = updates.len();
     let mut failed = Vec::new();
