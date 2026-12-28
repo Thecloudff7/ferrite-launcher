@@ -19,6 +19,9 @@
   import WindowControls from "$lib/WindowControls.svelte";
   import { api, type AccountsView, type Instance } from "$lib/api";
   import { lib } from "$lib/library.svelte";
+  import RetroMain from "$lib/retro/RetroMain.svelte";
+  import RetroWindow from "$lib/retro/RetroWindow.svelte";
+  import { retro } from "$lib/retro/retro.svelte";
   import { applyTheme, savedTheme, type ThemeId } from "$lib/theme";
 
   type Page = "library" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
@@ -61,6 +64,20 @@
   });
 
   $effect(() => applyTheme(theme));
+  $effect(() => {
+    document.documentElement.toggleAttribute("data-retro", retro.on);
+  });
+
+  // Los siete clics del modo retro (ver $lib/retro)
+  function tapLogo() {
+    if (retro.tap()) page = "library";
+  }
+
+  function openEditor(inst: Instance, section = "version") {
+    editSection = section;
+    editing = inst;
+  }
+  const closeWindow = () => (page = "library");
 
   onMount(() => {
     getVersion().then((v) => (version = v)).catch(() => {});
@@ -125,8 +142,15 @@
 
 <div class="app">
   <!-- La barra hace de barra de título: se arrastra desde cualquier hueco y doble clic maximiza -->
+  {#if retro.on}
+  <header class="retrobar" class:mac={isMac} data-tauri-drag-region="deep">
+    <button class="logo" tabindex="-1" data-tauri-drag-region="false" onclick={tapLogo}><img src="/favicon.png" alt="Ferrite Launcher" width="18" height="18" draggable="false" /></button>
+    <span class="retro-title">Ferrite Launcher {version}</span>
+    {#if !isMac}<WindowControls />{/if}
+  </header>
+  {:else}
   <header class="titlebar" class:mac={isMac} data-tauri-drag-region="deep">
-    <div class="brand"><img class="brand-logo" src="/brand/ferrite-logo.png" alt="Ferrite Launcher" draggable="false" /></div>
+    <div class="brand"><button class="logo" tabindex="-1" data-tauri-drag-region="false" onclick={tapLogo}><img class="brand-logo" src="/brand/ferrite-logo.png" alt="Ferrite Launcher" draggable="false" /></button></div>
     <nav class="mainnav" aria-label="Navegación principal">
       {#each NAV as [id, label, icon] (id)}
         <button class:on={section === id} aria-current={section === id ? "page" : undefined} onclick={() => (page = id)}>
@@ -184,13 +208,26 @@
     {#if !isMac}<WindowControls />{/if}
     </div>
   </header>
+  {/if}
 
   <!-- Todas montadas: los eventos del juego y las búsquedas no se pierden al cambiar de página -->
     <main>
+      {#if retro.on}
+      <div class="behind">
+        <RetroMain
+          accounts={switchable}
+          {accountError}
+          onopen={(p) => (page = p)}
+          onedit={openEditor}
+          oncreate={() => (creating = true)}
+          onaccount={switchAccount}
+        />
+      </div>
+      {:else}
       <div class="page" hidden={page !== "library"}>
         <Instances
           hasAccount={!!active}
-          onedit={(i, section = "version") => { editSection = section; editing = i; }}
+          onedit={openEditor}
           bind:searchBox
           onbackups={(i) => { lib.selectedId = i.id; page = "backups"; }}
           onmods={(i) => { lib.selectedId = i.id; page = "content"; }}
@@ -198,23 +235,24 @@
           onaccounts={() => (page = "accounts")}
         />
       </div>
-      <div class="page" hidden={page !== "content"}><ContentManager instance={current} onback={() => (page = "library")} /></div>
-      <div class="page" hidden={page !== "backups"}><Backups instance={current} onback={() => (page = "library")} /></div>
-      <div class="page" hidden={page !== "stats"}><Stats visible={page === "stats"} /></div>
-      <div class="page" hidden={page !== "console"}><Console /></div>
-      <div class="page" hidden={page !== "settings"}><Settings bind:theme /></div>
-      <div class="page" hidden={page !== "accounts"}><Accounts bind:view={accounts} /></div>
+      {/if}
+      <RetroWindow title="Mods y packs" visible={page === "content"} onclose={closeWindow}><ContentManager instance={current} onback={() => (page = "library")} /></RetroWindow>
+      <RetroWindow title="Copias en la nube" visible={page === "backups"} onclose={closeWindow}><Backups instance={current} onback={() => (page = "library")} /></RetroWindow>
+      <RetroWindow title="Estadísticas" visible={page === "stats"} onclose={closeWindow}><Stats visible={page === "stats"} /></RetroWindow>
+      <RetroWindow title="Consola" visible={page === "console"} onclose={closeWindow}><Console /></RetroWindow>
+      <RetroWindow title="Ajustes" visible={page === "settings"} onclose={closeWindow}><Settings bind:theme /></RetroWindow>
+      <RetroWindow title="Cuentas" visible={page === "accounts"} onclose={closeWindow}><Accounts bind:view={accounts} /></RetroWindow>
     </main>
 
   <UpdateBanner />
 
   <div class="toasts" aria-live="polite">
-    {#if act && page !== "library" && page !== "console"}
+    {#if act && !retro.on && page !== "library" && page !== "console"}
       <button class="toast" onclick={() => { lib.consoleId = act.id; page = "console"; }}>
         <Icon name={act.pct === null ? "play" : "spinner"} size={14} />{act.name}: {act.label}{act.pct !== null ? ` · ${act.pct}%` : ""}
       </button>
     {/if}
-    {#if toast}<span class="toast">{toast}</span>{/if}
+    {#if toast && !retro.on}<span class="toast">{toast}</span>{/if}
   </div>
 </div>
 
@@ -282,7 +320,15 @@
   .acc-kind.ms { color: var(--ok); }
   .add-icon { width: 22px; height: 22px; display: grid; place-items: center; color: var(--muted); flex: none; }
 
-  main { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+  /* El logo no parece un botón a propósito */
+  .logo, .logo:hover:not(:disabled) { display: block; min-height: 0; padding: 0; background: transparent; border: 0; cursor: default; }
+  .logo img { display: block; }
+  .retrobar { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding-left: 9px; background: var(--title); user-select: none; -webkit-user-select: none; }
+  .retrobar.mac { height: 48px; padding-left: 84px; }
+  .retro-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .behind { position: absolute; inset: 0; }
+
+  main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
   .page { height: 100%; overflow: hidden; }
   .page[hidden] { display: none; }
 

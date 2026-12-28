@@ -1,0 +1,60 @@
+/* Modo retro: aspecto de aplicación de escritorio clásica (Qt Fusion), con los grises y el
+   verde de selección del tema oscuro de Prism Launcher. Va después de app.css y pisa también
+   los estilos propios de cada componente, por eso los !important en esquinas y sombras. */
+:root[data-retro] {
+  --bg: #313131; --side: #222222; --surface: #2a2a2a; --control: #3b3b3b; --control-hover: #474747;
+  --line: #454545; --edge: #1c1c1c; --title: #202020;
+  --text: #ffffff; --muted: #c0c0c0; --faint: #9a9a9a;
+  --radius: 2px; --radius-sm: 2px; --radius-lg: 0px;
+  --shadow: 0 6px 22px #000a;
+  --font-ui: "Segoe UI", "Noto Sans", Cantarell, "Liberation Sans", system-ui, -apple-system, sans-serif;
+}
+/* Las demás paletas conservan su acento y solo cambian la selección */
+:root[data-retro][data-theme="grass"] { --accent: #96db59; --accent-ink: #000; --primary: #96db59; --primary-ink: #000; }
+
+:root[data-retro] body { font-size: 13px; }
+:root[data-retro] :is(h1, h2, h3, strong, button) { letter-spacing: 0; }
+:root[data-retro] h1 { font-size: 17px; }
+:root[data-retro] h2 { font-size: 15px; }
+:root[data-retro] * { border-radius: 0 !important; transition: none !important; }
+:root[data-retro] :is(button, input, select, textarea) { border-radius: 2px !important; }
+
+/* Con :where para que los botones planos de cada componente sigan mandando */
+:where(:root[data-retro]) button { min-height: 28px; border-color: var(--edge); font-weight: 400; }
+:root[data-retro] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { min-height: 28px; padding-block: 4px; border-color: var(--edge); }
+:root[data-retro] button.ghost { border-color: transparent; }
+:root[data-retro] button.primary { font-weight: 400; }
+:root[data-retro] .search input { min-height: 26px; }
+:root[data-retro] button.icon { min-width: 28px; padding: 5px; }
+
+/* Diálogos con barra de título y botones abajo a la derecha */
+:root[data-retro] .backdrop { background: #0006; }
+:root[data-retro] .dialog { border: 1px solid #000; }
+:root[data-retro] .dialog header { min-height: 30px; padding: 0 0 0 10px; margin-bottom: 10px; background: var(--title); }
+:root[data-retro] .dialog header strong { font-size: 13px; font-weight: 400; }
+:root[data-retro] .dialog header .what { font-size: 13px; }
+:root[data-retro] .dialog header .close { width: 40px; height: 30px; }
+:root[data-retro] .dialog header .close:hover { background: #c42b1c; color: #fff; }
+:root[data-retro] .dialog footer { padding: 8px 10px; }
+
+/* Listas de secciones: fondo hundido y selección a todo color, como las de Qt */
+:root[data-retro] .dialog :is(.nav, .sources) { margin: 0 6px 10px 10px; padding: 2px; gap: 0; background: var(--side); border: 1px solid var(--edge); }
+:root[data-retro] .dialog :is(.nav button, .source) { padding: 6px 8px; border: 0; }
+:root[data-retro] .dialog :is(.nav button, .source).on:is(.on, :hover):not(:disabled) { background: var(--primary); color: var(--primary-ink); font-weight: 400; }
+:root[data-retro] .dialog :is(.nav button, .source).on svg { color: inherit; }
+:root[data-retro] .dialog .source.on .source-icon { background: transparent; color: inherit; }
+
+/* Pestañas */
+:root[data-retro] .pills { gap: 0; border-bottom: 1px solid var(--edge); }
+:root[data-retro] .pills button { background: var(--surface); border-bottom: 0; }
+:root[data-retro] .pills button.on:is(.on, :hover):not(:disabled) { background: var(--control); color: var(--text); box-shadow: inset 0 2px var(--accent); }
+
+/* Menús */
+:root[data-retro] .menu { min-width: 190px; padding: 2px; background: var(--bg); border: 1px solid #000; }
+:root[data-retro] .menu button { padding: 5px 8px; border: 0; }
+:root[data-retro] .menu button:is(:hover, :focus-visible):not(:disabled) { background: var(--primary); color: var(--primary-ink); }
+:root[data-retro] .menu button:is(:hover, :focus-visible):not(:disabled) .ico { color: inherit; }
+
+:root[data-retro] ::-webkit-scrollbar { width: 13px; height: 13px; }
+:root[data-retro] ::-webkit-scrollbar-track { background: var(--side); }
+:root[data-retro] ::-webkit-scrollbar-thumb { background: var(--control-hover); border: 1px solid var(--edge); background-clip: border-box; }
