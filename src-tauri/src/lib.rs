@@ -5,6 +5,7 @@ mod cloud;
 mod content;
 mod instances;
 mod java;
+mod manual;
 mod modpacks;
 mod stats;
 
@@ -51,6 +52,8 @@ pub struct AppState {
     pub backup_sessions: Mutex<Sessions>,
     /// Login en el navegador en curso, para poder cancelarlo.
     pub backup_login: Mutex<Option<Arc<Notify>>>,
+    /// Descargas en el navegador interno.
+    pub manual: manual::ManualDownloads,
 }
 
 /// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
@@ -189,9 +192,11 @@ pub fn run() {
                 backup_store,
                 backup_sessions: Mutex::new(backup_sessions),
                 backup_login: Mutex::new(None),
+                manual: Default::default(),
             });
             Ok(())
         })
+        .on_window_event(manual::on_window_event)
         .invoke_handler(tauri::generate_handler![
             system_package,
             accounts::list_accounts,
@@ -246,6 +251,7 @@ pub fn run() {
             modpacks::curseforge_files,
             modpacks::curseforge_install,
             modpacks::import_pack_file,
+            manual::open_manual_downloads,
             modpacks::prism_detect,
             modpacks::prism_list,
             modpacks::prism_import,

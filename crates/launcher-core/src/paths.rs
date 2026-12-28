@@ -79,6 +79,11 @@ impl LauncherPaths {
         self.root.join("tmp").join("packs")
     }
 
+    /// Cookies y caché del navegador interno, aparte de las de la interfaz.
+    pub fn browser_dir(&self) -> PathBuf {
+        self.root.join("browser")
+    }
+
     /// Preferencias de Java (proveedor, usar el Java del sistema).
     pub fn java_config_file(&self) -> PathBuf {
         self.root.join("java.json")

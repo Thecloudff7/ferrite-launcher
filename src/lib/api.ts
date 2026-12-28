@@ -164,7 +164,14 @@ export type ProjectVersion = {
 
 export type ModpackProgress = { done: number; total: number };
 
-export type BlockedFile = { name: string; file_name: string; url: string; download_url: string; folder: string };
+export type BlockedFile = { name: string; file_name: string; url: string; download_url: string; folder: string; sha1: string | null };
+/** Cómo va un mod en el navegador interno. `closed` = se cerró la ventana. */
+export type ManualEvent = {
+  instance_id: string;
+  file_name: string | null;
+  state: "open" | "downloading" | "done" | "error" | "closed";
+  message: string | null;
+};
 export type PackResult = { instance: Instance; blocked: BlockedFile[] };
 
 // CurseForge: el backend reenvía los objetos tal cual los da la API (camelCase),
@@ -199,6 +206,8 @@ export const modpacksApi = {
   cfSearch: (query: string, offset = 0) => invoke<CfMod[]>("curseforge_search", { query, offset }),
   cfFiles: (modId: number) => invoke<CfFile[]>("curseforge_files", { modId }),
   cfInstall: (file: CfFile) => invoke<PackResult>("curseforge_install", { file }),
+  /** Abre las páginas de descarga en el navegador interno, una tras otra, e importa cada archivo. */
+  manualDownload: (id: string, files: BlockedFile[]) => invoke<void>("open_manual_downloads", { id, files }),
 };
 
 export type PrismInstall = { data_dir: string; instances_dir: string; portable: boolean };

@@ -16,6 +16,7 @@ pub mod instance;
 pub mod java;
 pub mod launch;
 pub mod loader;
+pub mod manual;
 pub mod meta;
 pub mod modrinth;
 pub mod os;
