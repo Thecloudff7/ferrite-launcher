@@ -459,15 +459,12 @@ impl SessionStore {
     }
 
     pub async fn load(&self) -> Option<Session> {
-        let bytes = tokio::fs::read(&self.path).await.ok()?;
+        let bytes = crate::secret::read(&self.path).await.ok()?;
         serde_json::from_slice(&bytes).ok()
     }
 
     pub async fn save(&self, s: &Session) -> Result<()> {
-        if let Some(dir) = self.path.parent() {
-            tokio::fs::create_dir_all(dir).await?;
-        }
-        crate::download::write_atomic(&self.path, &serde_json::to_vec_pretty(s)?).await
+        crate::secret::write(&self.path, &serde_json::to_vec_pretty(s)?).await
     }
 
     pub async fn clear(&self) -> Result<()> {

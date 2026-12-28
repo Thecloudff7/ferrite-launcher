@@ -11,6 +11,7 @@ use launcher_core::backup::{
     RestoreReport, WorldInfo,
 };
 use launcher_core::instance::Instance;
+use launcher_core::usage::Use;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
@@ -222,38 +223,6 @@ fn loader_label(inst: &Instance) -> Option<String> {
     inst.custom.as_ref().and_then(|c| c.loader.clone())
 }
 
-/// Marca la instancia como ocupada mientras dura la copia; se libera al soltarla.
-struct Busy<'a> {
-    state: &'a AppState,
-    id: String,
-}
-
-impl Drop for Busy<'_> {
-    fn drop(&mut self) {
-        if let Ok(mut set) = self.state.backup_busy.lock() {
-            set.remove(&self.id);
-        }
-    }
-}
-
-async fn claim<'a>(state: &'a AppState, id: &str) -> CmdResult<Busy<'a>> {
-    if state.running.lock().await.contains(id) {
-        return Err("cierra el juego antes de hacer o restaurar una copia".into());
-    }
-    let fresh = state
-        .backup_busy
-        .lock()
-        .map_err(|_| "error interno".to_string())?
-        .insert(id.to_owned());
-    if !fresh {
-        return Err("ya hay una copia en marcha para esta instancia".into());
-    }
-    Ok(Busy {
-        state,
-        id: id.to_owned(),
-    })
-}
-
 /// Zip temporal que se borra al terminar, vaya bien o mal.
 struct TempZip(PathBuf);
 
@@ -306,7 +275,7 @@ pub async fn backup_create(
         return Err("elige al menos un mundo o la configuración".into());
     }
     let inst = state.instances.get(&id).await.map_err(err)?;
-    let _busy = claim(&state, &id).await?;
+    let busy = state.usage.claim(&id, Use::Backup).map_err(err)?;
     let token = token(&state, kind).await?;
 
     let tmp = temp_zip(&state)?;
@@ -336,6 +305,9 @@ pub async fn backup_create(
         .map_err(err)?
     };
 
+    // El zip ya está hecho: mientras se sube se puede jugar
+    busy.release_files();
+
     let name = backup::file_name(&inst.name, &stamp);
     let r = provider(&state, kind)?
         .upload(
@@ -361,7 +333,7 @@ pub async fn backup_restore(
     id: String,
 ) -> CmdResult<RestoreReport> {
     state.instances.get(&id).await.map_err(err)?;
-    let _busy = claim(&state, &id).await?;
+    let busy = state.usage.claim(&id, Use::Backup).map_err(err)?;
     let token = token(&state, kind).await?;
 
     let tmp = temp_zip(&state)?;
@@ -383,6 +355,8 @@ pub async fn backup_restore(
         id.clone(),
     );
     tauri::async_runtime::spawn_blocking(move || {
+        // La reserva viaja con el trabajo: dura hasta que termina de tocar archivos
+        let _busy = busy;
         let progress = emitter(&app2, &id2, "extracting");
         backup::archive::restore(&src, &game, &progress)
     })

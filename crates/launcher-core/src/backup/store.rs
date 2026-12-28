@@ -19,14 +19,14 @@ impl ProviderStore {
     }
 
     pub async fn load(&self) -> Sessions {
-        match tokio::fs::read(&self.path).await {
+        match crate::secret::read(&self.path).await {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
             Err(_) => Sessions::new(),
         }
     }
 
     pub async fn save(&self, sessions: &Sessions) -> Result<()> {
-        crate::download::write_atomic(&self.path, &serde_json::to_vec_pretty(sessions)?).await
+        crate::secret::write(&self.path, &serde_json::to_vec_pretty(sessions)?).await
     }
 }
 

@@ -6,6 +6,7 @@ use launcher_core::content::{self, ContentItem, ContentKind, RemoteInfo};
 use launcher_core::instance::Instance;
 use launcher_core::loader::LoaderKind;
 use launcher_core::modrinth::VersionFile;
+use launcher_core::usage::{Claim, Use};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
@@ -34,12 +35,14 @@ async fn game_dir(state: &AppState, id: &str) -> CmdResult<PathBuf> {
     Ok(state.instances.game_dir(id))
 }
 
-/// En Windows los .jar del juego abierto están bloqueados: mejor avisar antes.
-async fn ensure_not_running(state: &AppState, id: &str, kind: ContentKind) -> CmdResult<()> {
-    if kind == ContentKind::Mods && state.running.lock().await.contains(id) {
-        return Err("cierra el juego antes de cambiar los mods".into());
-    }
-    Ok(())
+/// Reserva la instancia para cambiar su contenido. Los mods no se tocan con el juego
+/// abierto (en Windows los .jar están bloqueados); nada se toca durante una copia.
+fn claim(state: &AppState, id: &str, kind: ContentKind) -> CmdResult<Claim> {
+    let what = match kind {
+        ContentKind::Mods => Use::Edit,
+        _ => Use::LiveEdit,
+    };
+    state.usage.claim(id, what).map_err(err)
 }
 
 async fn listed(state: &AppState, id: &str, kind: ContentKind) -> CmdResult<Vec<ContentItem>> {
@@ -65,7 +68,7 @@ pub async fn set_content_enabled(
     files: Vec<String>,
     enabled: bool,
 ) -> CmdResult<Vec<ContentItem>> {
-    ensure_not_running(&state, &id, kind).await?;
+    let _claim = claim(&state, &id, kind)?;
     let dir = game_dir(&state, &id).await?;
     blocking(move || {
         for f in &files {
@@ -84,7 +87,7 @@ pub async fn remove_content(
     kind: ContentKind,
     files: Vec<String>,
 ) -> CmdResult<Vec<ContentItem>> {
-    ensure_not_running(&state, &id, kind).await?;
+    let _claim = claim(&state, &id, kind)?;
     let dir = game_dir(&state, &id).await?;
     blocking(move || {
         for f in &files {
@@ -104,7 +107,7 @@ pub async fn add_content_files(
     kind: ContentKind,
     paths: Vec<PathBuf>,
 ) -> CmdResult<Vec<ContentItem>> {
-    ensure_not_running(&state, &id, kind).await?;
+    let _claim = claim(&state, &id, kind)?;
     let dir = game_dir(&state, &id).await?;
     blocking(move || content::add_files(&dir, kind, &paths)).await?;
     listed(&state, &id, kind).await
@@ -183,7 +186,7 @@ pub async fn update_content(
     kind: ContentKind,
     updates: Vec<UpdateRequest>,
 ) -> CmdResult<UpdateResult> {
-    ensure_not_running(&state, &id, kind).await?;
+    let _claim = claim(&state, &id, kind)?;
     let dir = game_dir(&state, &id).await?;
     let total = updates.len();
     let mut failed = Vec::new();

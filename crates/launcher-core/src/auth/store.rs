@@ -19,7 +19,7 @@ pub struct AccountStore {
 
 impl AccountStore {
     pub async fn load(path: PathBuf) -> Result<Self> {
-        let mut store = match tokio::fs::read(&path).await {
+        let mut store = match crate::secret::read(&path).await {
             Ok(bytes) => serde_json::from_slice::<Self>(&bytes)?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self::default(),
             Err(e) => return Err(e.into()),
@@ -29,14 +29,7 @@ impl AccountStore {
     }
 
     pub async fn save(&self) -> Result<()> {
-        if let Some(dir) = self.path.parent() {
-            tokio::fs::create_dir_all(dir).await?;
-        }
-        // Escribir a un temporal y renombrar para no dejar el archivo a medias.
-        let tmp = self.path.with_extension("json.tmp");
-        tokio::fs::write(&tmp, serde_json::to_vec_pretty(self)?).await?;
-        tokio::fs::rename(&tmp, &self.path).await?;
-        Ok(())
+        crate::secret::write(&self.path, &serde_json::to_vec_pretty(self)?).await
     }
 
     /// Añade o actualiza (mismo UUID) y la marca como activa.
