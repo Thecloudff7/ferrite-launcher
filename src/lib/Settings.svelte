@@ -183,7 +183,8 @@
       <div class="desc">
         <h3>Actualizaciones</h3>
         <span class="secondary">
-          {#if updater.phase === "checking"}Buscando…
+          {#if updater.managed}Llegan con tu gestor de paquetes, como el resto del sistema
+          {:else if updater.phase === "checking"}Buscando…
           {:else if updater.phase === "available"}Hay una versión nueva: {updater.version}
           {:else if updater.phase === "downloading"}Descargando{updater.progress !== null ? ` ${Math.round(updater.progress * 100)}%` : "…"}
           {:else if updater.phase === "uptodate"}Ya tienes la última versión
@@ -191,7 +192,9 @@
           {:else}Se buscan solas al abrir el launcher{/if}
         </span>
       </div>
-      {#if updater.phase === "available"}
+      {#if updater.managed}
+        <!-- Nada que pulsar: lo actualiza pacman -->
+      {:else if updater.phase === "available"}
         <button class="primary" onclick={() => updater.install()}>Actualizar y reiniciar</button>
       {:else}
         <button onclick={() => updater.check()} disabled={updater.phase === "checking" || updater.phase === "downloading"}>Buscar ahora</button>

@@ -116,6 +116,29 @@ la app lo lee de `releases/latest/download/latest.json`. Solo se actualizan las 
 la que añade esto, y la versión de `latest.json` sale de la etiqueta, así que súbela junto con
 `version` en `tauri.conf.json`, `Cargo.toml` y `package.json`.
 
+## Paquete de AUR
+
+Al publicar una versión, `build.yml` llama a [`aur.yml`](.github/workflows/aur.yml), que prepara
+[`ferrite-launcher-bin`](https://aur.archlinux.org/packages/ferrite-launcher-bin) a partir del `.deb` de la
+Release, lo instala en un contenedor de Arch para probarlo y lo sube a AUR. Usa el binario ya compilado
+porque lleva incrustadas las claves de CurseForge y Google, que no están en el repo.
+
+Configuración una sola vez:
+
+1. Crea una cuenta en [aur.archlinux.org](https://aur.archlinux.org/register).
+2. Genera una clave SSH solo para esto, sin contraseña: `ssh-keygen -t ed25519 -N "" -C ferrite-aur -f ~/.ssh/ferrite_aur`
+3. Pega el contenido de `~/.ssh/ferrite_aur.pub` en **My Account → SSH Public Key**.
+4. Guarda el contenido de `~/.ssh/ferrite_aur` (la privada) en el secreto del repositorio `AUR_SSH_KEY`.
+5. Para subir una versión ya publicada: **Actions → AUR → Run workflow**. Las siguientes van solas.
+
+Sin el secreto, la Release se publica igual y el workflow avisa de que no se ha subido a AUR.
+Los archivos del paquete están en [`packaging/aur/`](packaging/aur/). `PKGBUILD` es una plantilla: `preparar.sh`
+le pone la versión y las sumas. Si cambias el paquete sin cambiar de versión, vuelve a lanzar el
+workflow y sube `pkgrel` él solo.
+
+El script que arranca el launcher define `FERRITE_SYSTEM_PACKAGE`, que apaga la actualización
+automática para no pisar los archivos de pacman.
+
 ## Copias en Google Drive (mundos y configuración)
 
 Con el botón **Copias** de la barra se suben copias comprimidas de los mundos que elijas

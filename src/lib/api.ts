@@ -30,6 +30,7 @@ export const api = {
   removeAccount: (uuid: string) => invoke<AccountsView>("remove_account", { uuid }),
   setActive: (uuid: string) => invoke<AccountsView>("set_active_account", { uuid }),
   dataDir: () => invoke<string>("data_dir"),
+  systemPackage: () => invoke<boolean>("system_package"),
   appimageMenuShouldAsk: () => invoke<boolean>("appimage_menu_should_ask"),
   appimageMenuAnswer: (accept: boolean) => invoke<void>("appimage_menu_answer", { accept }),
 };

@@ -222,7 +222,8 @@
       case "salir": return tui.set(false);
       case "actualizar":
         updater.check().then(() => {
-          if (updater.phase === "uptodate") say("Ya tienes la última versión");
+          if (updater.managed) say("Ferrite se actualiza con tu gestor de paquetes");
+          else if (updater.phase === "uptodate") say("Ya tienes la última versión");
           else if (updater.phase === "error") say(`No se pudo buscar: ${updater.error}`, true);
         });
         return;

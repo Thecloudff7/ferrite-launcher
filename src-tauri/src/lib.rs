@@ -80,6 +80,13 @@ pub(crate) fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// `true` si lo instaló un gestor de paquetes (AUR), que es quien trae las versiones nuevas.
+/// Lo indica el script de `packaging/aur/ferrite-launcher.sh`.
+#[tauri::command]
+fn system_package() -> bool {
+    std::env::var_os("FERRITE_SYSTEM_PACKAGE").is_some_and(|v| !v.is_empty())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -189,6 +196,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            system_package,
             accounts::list_accounts,
             accounts::add_offline_account,
             accounts::start_microsoft_login,
