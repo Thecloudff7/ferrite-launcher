@@ -7,6 +7,7 @@ use launcher_core::loader::{self, LoaderKind, LoaderSpec, LoaderVersion};
 use launcher_core::meta::{VersionManifest, VersionSummary, VersionType};
 use launcher_core::os::Env;
 use launcher_core::servers::{self, Server, ServerInput};
+use launcher_core::usage::{Claim, Use};
 use launcher_core::{Error, launch, modrinth, packs};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -150,9 +151,7 @@ pub async fn save_servers(
     servers: Vec<ServerInput>,
 ) -> CmdResult<Vec<Server>> {
     state.instances.get(&id).await.map_err(err)?;
-    if state.running.lock().await.contains(&id) {
-        return Err("cierra el juego antes de editar los servidores".into());
-    }
+    let _claim = state.usage.claim(&id, Use::Edit).map_err(err)?;
     let path = state.instances.game_dir(&id).join("servers.dat");
     servers::save(&path, &servers).await.map_err(err)
 }
@@ -200,9 +199,7 @@ pub async fn create_instance(
 
 #[tauri::command]
 pub async fn delete_instance(state: State<'_, AppState>, id: String) -> CmdResult<Vec<Instance>> {
-    if state.running.lock().await.contains(&id) {
-        return Err("cierra el juego antes de borrar la instancia".into());
-    }
+    let _claim = state.usage.claim(&id, Use::Edit).map_err(err)?;
     state.instances.delete(&id).await.map_err(err)?;
     state.instances.list().await.map_err(err)
 }
@@ -309,17 +306,17 @@ pub async fn launch_instance(
     state: State<'_, AppState>,
     id: String,
 ) -> CmdResult<()> {
-    if !state.running.lock().await.insert(id.clone()) {
-        return Err("esta instancia ya está en marcha".into());
-    }
-    let result = prepare_and_spawn(&app, &state, &id).await;
-    if result.is_err() {
-        state.running.lock().await.remove(&id);
-    }
-    result
+    let playing = state.usage.claim(&id, Use::Play).map_err(err)?;
+    prepare_and_spawn(&app, &state, &id, playing).await
 }
 
-async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdResult<()> {
+/// `playing` se libera al cerrarse el juego, o aquí mismo si no llega a arrancar.
+async fn prepare_and_spawn(
+    app: &AppHandle,
+    state: &AppState,
+    id: &str,
+    playing: Claim,
+) -> CmdResult<()> {
     let account = active_account(state).await?;
     let mut instance = state.instances.get(id).await.map_err(err)?;
     let game_dir = state.instances.game_dir(id);
@@ -442,8 +439,8 @@ async fn prepare_and_spawn(app: &AppHandle, state: &AppState, id: &str) -> CmdRe
             clock.elapsed().as_secs(),
         )
         .await;
-        app.state::<AppState>().running.lock().await.remove(&id);
         app.state::<AppState>().killers.lock().await.remove(&id);
+        drop(playing);
         let _ = app.emit(
             "game-exit",
             ExitEvent {
@@ -512,9 +509,7 @@ pub async fn copy_instance(
     id: String,
     name: String,
 ) -> CmdResult<Vec<Instance>> {
-    if state.running.lock().await.contains(&id) {
-        return Err("cierra el juego antes de copiar la instancia".into());
-    }
+    let _claim = state.usage.claim(&id, Use::Edit).map_err(err)?;
     state.instances.copy(&id, &name).await.map_err(err)?;
     state.instances.list().await.map_err(err)
 }

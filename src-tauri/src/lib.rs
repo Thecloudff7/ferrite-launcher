@@ -8,7 +8,6 @@ mod java;
 mod modpacks;
 mod stats;
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use launcher_core::auth::AccountStore;
@@ -20,6 +19,7 @@ use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
 use launcher_core::paths::LauncherPaths;
 use launcher_core::stats::StatsStore;
+use launcher_core::usage::InstanceUsage;
 use tauri::Manager;
 use tokio::sync::{Mutex, Notify};
 
@@ -30,8 +30,8 @@ pub struct AppState {
     pub instances: InstanceManager,
     /// Lista de versiones de Mojang, cacheada mientras la app está abierta.
     pub manifest: Mutex<Option<VersionManifest>>,
-    /// Instancias con el juego abierto.
-    pub running: Mutex<HashSet<String>>,
+    /// Qué instancias están jugando, con una copia en marcha o cambiando archivos.
+    pub usage: InstanceUsage,
     /// Para forzar el cierre del juego de una instancia.
     pub killers: Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<()>>>,
     /// Client ID de Azure. Se lee en tiempo de ejecución o se incrusta al compilar.
@@ -51,8 +51,6 @@ pub struct AppState {
     pub backup_sessions: Mutex<Sessions>,
     /// Login en el navegador en curso, para poder cancelarlo.
     pub backup_login: Mutex<Option<Arc<Notify>>>,
-    /// Instancias con una copia o restauración en marcha.
-    pub backup_busy: std::sync::Mutex<HashSet<String>>,
 }
 
 /// Client ID de la app de Azure del proyecto. No es secreto: va dentro de la app.
@@ -182,7 +180,7 @@ pub fn run() {
                 http,
                 accounts: Mutex::new(accounts),
                 manifest: Mutex::new(None),
-                running: Mutex::new(HashSet::new()),
+                usage: InstanceUsage::default(),
                 ms_client_id,
                 cloud,
                 cloud_store,
@@ -191,7 +189,6 @@ pub fn run() {
                 backup_store,
                 backup_sessions: Mutex::new(backup_sessions),
                 backup_login: Mutex::new(None),
-                backup_busy: std::sync::Mutex::new(HashSet::new()),
             });
             Ok(())
         })

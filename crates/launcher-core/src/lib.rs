@@ -22,7 +22,9 @@ pub mod os;
 pub mod packs;
 pub mod paths;
 pub mod prism;
+mod secret;
 pub mod servers;
 pub mod stats;
+pub mod usage;
 
 pub use error::{Error, Result};

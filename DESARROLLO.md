@@ -54,7 +54,9 @@ MC_LAUNCHER_MS_CLIENT_ID=tu-client-id pnpm tauri dev
 También puedes incrustarlo al compilar exportando la misma variable antes de `pnpm tauri build`.
 
 Las cuentas se guardan en `accounts.json` dentro de la carpeta de datos de la app
-(se muestra abajo en la interfaz). Mover los tokens al llavero del sistema está pendiente.
+(se muestra abajo en la interfaz). En Linux y macOS los archivos con tokens (`accounts.json`,
+`backup_accounts.json` y `cloud.json`) solo los puede leer tu usuario (permisos `0600`).
+Mover los tokens al llavero del sistema está pendiente.
 
 ## Cuenta del launcher (sincronizar instancias)
 
@@ -151,7 +153,8 @@ puede restaurar la copia de una instancia en otra.
 - Se usa el permiso `drive.file`: el launcher solo ve los archivos que ha creado él.
 - Los tokens de Google se guardan solo en este PC (`backup_accounts.json`), nunca en Supabase.
 - Al restaurar, si el mundo ya existe en este PC se aparta como «Nombre (antes de restaurar 1)»; no se borra nada.
-- Hay que cerrar el juego antes de hacer o restaurar una copia.
+- La copia se descomprime entera en una carpeta temporal antes de tocar nada: si falla, la instancia queda como estaba.
+- Hay que cerrar el juego antes de hacer o restaurar una copia, y no se puede jugar ni cambiar mods hasta que termina. Mientras el zip se sube ya se puede jugar. Las reservas de cada instancia están en `crates/launcher-core/src/usage.rs`.
 
 El código de los proveedores está en `crates/launcher-core/src/backup/`: el zip y el login
 OAuth son comunes, y OneDrive o Dropbox se añadirían como otra variante de `Provider`.

@@ -295,7 +295,7 @@ fn target(name: &str) -> Option<(PathBuf, Option<String>)> {
 
 /// Descomprime la copia en la instancia. Si un mundo ya existe, el de este PC se
 /// renombra a «Nombre (antes de restaurar N)» en vez de mezclarlo o borrarlo.
-/// La configuración se sobrescribe. Bloquea: llamar desde `spawn_blocking`.
+/// La configuración se sobrescribe. Si algo falla, la instancia queda como estaba. Bloquea: llamar desde `spawn_blocking`.
 pub fn restore(
     zip_path: &Path,
     game_dir: &Path,
@@ -327,25 +327,10 @@ pub fn restore(
         }
     }
 
-    // Apartar los mundos que ya existen.
-    let saves = game_dir.join("saves");
-    let mut kept_local = vec![];
-    for w in &worlds {
-        let dir = saves.join(w);
-        if dir.exists() {
-            let mut n = 1;
-            let new = loop {
-                let candidate = format!("{w} (antes de restaurar {n})");
-                if !saves.join(&candidate).exists() {
-                    break candidate;
-                }
-                n += 1;
-            };
-            fs::rename(&dir, saves.join(&new))?;
-            kept_local.push((w.clone(), new));
-        }
-    }
-
+    // Todo se descomprime aparte: si el zip está roto o se llena el disco, la instancia
+    // se queda como estaba. Leer cada entrada hasta el final comprueba también su CRC.
+    let staging = Staging::new(game_dir)?;
+    let mut config_files = vec![];
     let mut done = 0;
     progress(0, total);
     for i in 0..zip.len() {
@@ -353,23 +338,218 @@ pub fn restore(
         if f.is_dir() {
             continue;
         }
-        let Some((rel, _)) = target(f.name()) else {
+        let Some((rel, world)) = target(f.name()) else {
             continue;
         };
-        let dest = game_dir.join(rel);
+        let dest = staging.new_files().join(&rel);
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent)?;
         }
         let mut out = BufWriter::new(File::create(&dest)?);
         done += io::copy(&mut f, &mut out)?;
         out.flush()?;
+        if world.is_none() {
+            config_files.push(rel);
+        }
         progress(done.min(total), total);
     }
-    Ok(RestoreReport {
-        worlds,
-        configs,
-        kept_local,
-    })
+
+    let mut swap = Swap::default();
+    match swap.apply(game_dir, &staging, &worlds, &config_files) {
+        Ok(kept_local) => Ok(RestoreReport {
+            worlds,
+            configs,
+            kept_local,
+        }),
+        Err(e) if swap.undo() => Err(e),
+        Err(e) => {
+            // No se ha podido dejar todo como estaba: conservar los originales.
+            let dir = staging.keep();
+            Err(Error::Other(format!(
+                "{e}. No se pudo deshacer del todo: los archivos originales están en {}",
+                dir.display()
+            )))
+        }
+    }
+}
+
+const STAGING_PREFIX: &str = ".ferrite-restore-";
+
+/// Carpeta temporal dentro de la instancia (mismo disco, para poder mover sin copiar).
+/// Se borra al soltarla.
+struct Staging {
+    dir: PathBuf,
+    keep: bool,
+}
+
+impl Staging {
+    fn new(game_dir: &Path) -> Result<Self> {
+        fs::create_dir_all(game_dir)?;
+        // Restos de una restauración cortada (cierre, apagón). Si llegó a guardar archivos
+        // originales no se toca: pueden ser la única copia.
+        for entry in fs::read_dir(game_dir)?.flatten() {
+            let stale = entry
+                .file_name()
+                .to_str()
+                .is_some_and(|n| n.starts_with(STAGING_PREFIX));
+            if stale && !entry.path().join("old").exists() {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+        let dir = game_dir.join(format!("{STAGING_PREFIX}{}", uuid::Uuid::new_v4().simple()));
+        fs::create_dir(&dir)?;
+        Ok(Self { dir, keep: false })
+    }
+
+    fn new_files(&self) -> PathBuf {
+        self.dir.join("new")
+    }
+
+    fn old_files(&self) -> PathBuf {
+        self.dir.join("old")
+    }
+
+    fn keep(mut self) -> PathBuf {
+        self.keep = true;
+        self.dir.clone()
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+    }
+}
+
+enum Step {
+    /// Movido de `.0` a `.1`.
+    Moved(PathBuf, PathBuf),
+    /// Configuración sustituida: (archivo, copia del original).
+    Replaced(PathBuf, PathBuf),
+    /// Configuración que antes no existía.
+    Created(PathBuf),
+}
+
+/// Cambios hechos en la instancia, para poder deshacerlos.
+#[derive(Default)]
+struct Swap(Vec<Step>);
+
+impl Swap {
+    /// Pone en su sitio lo descomprimido. Devuelve los mundos apartados.
+    fn apply(
+        &mut self,
+        game_dir: &Path,
+        staging: &Staging,
+        worlds: &[String],
+        config_files: &[PathBuf],
+    ) -> Result<Vec<(String, String)>> {
+        let (new, old) = (staging.new_files(), staging.old_files());
+        for rel in config_files {
+            // Si es un enlace a un archivo compartido, se actualiza el archivo
+            let dest = game_dir.join(rel);
+            let dest = fs::canonicalize(&dest).unwrap_or(dest);
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let step = if dest.exists() {
+                let saved = old.join(rel);
+                if let Some(parent) = saved.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::copy(&dest, &saved)?;
+                Step::Replaced(dest.clone(), saved)
+            } else {
+                Step::Created(dest.clone())
+            };
+            replace_file(&new.join(rel), &dest)?;
+            self.0.push(step);
+        }
+
+        let saves = game_dir.join("saves");
+        let mut kept_local = vec![];
+        for w in worlds {
+            fs::create_dir_all(&saves)?;
+            let dir = saves.join(w);
+            if dir.exists() {
+                let mut n = 1;
+                let aside = loop {
+                    let candidate = format!("{w} (antes de restaurar {n})");
+                    if !saves.join(&candidate).exists() {
+                        break candidate;
+                    }
+                    n += 1;
+                };
+                self.rename(&dir, &saves.join(&aside))?;
+                kept_local.push((w.clone(), aside));
+            }
+            let staged = new.join("saves").join(w);
+            match self.rename(&staged, &dir) {
+                // `saves` es un enlace a otro disco: hay que copiar
+                Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
+                    let near = saves.join(format!("{STAGING_PREFIX}{}", uuid::Uuid::new_v4()));
+                    let copied = copy_dir(&staged, &near).and_then(|()| self.rename(&near, &dir));
+                    if copied.is_err() {
+                        let _ = fs::remove_dir_all(&near);
+                    }
+                    copied?;
+                }
+                r => r?,
+            }
+        }
+        Ok(kept_local)
+    }
+
+    fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)?;
+        self.0.push(Step::Moved(from.to_owned(), to.to_owned()));
+        Ok(())
+    }
+
+    /// Deshace los cambios, del último al primero. `false` si alguno no se pudo deshacer.
+    fn undo(&mut self) -> bool {
+        let mut ok = true;
+        for step in self.0.drain(..).rev() {
+            ok &= match step {
+                Step::Moved(from, to) => fs::rename(to, from),
+                Step::Replaced(file, saved) => replace_file(&saved, &file),
+                Step::Created(file) => fs::remove_file(file),
+            }
+            .is_ok();
+        }
+        ok
+    }
+}
+
+/// Mueve `from` sobre `to` de una vez, también si están en discos distintos.
+fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
+    match fs::rename(from, to) {
+        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
+            let mut near = to.as_os_str().to_owned();
+            near.push(format!(".{}.part", uuid::Uuid::new_v4().simple()));
+            let moved = fs::copy(from, &near).and_then(|_| fs::rename(&near, to));
+            if moved.is_err() {
+                let _ = fs::remove_file(&near);
+            }
+            moved
+        }
+        r => r,
+    }
+}
+
+fn copy_dir(from: &Path, to: &Path) -> io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let dest = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &dest)?;
+        } else {
+            fs::copy(entry.path(), dest)?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -459,6 +639,126 @@ mod tests {
         );
         assert!(dst.path().join("config/sodium.json").is_file());
         assert!(!dst.path().join("mods").exists());
+    }
+
+    /// Copia con un mundo y configuración, y una instancia que ya tiene otros.
+    fn backup_and_instance() -> (tempfile::TempDir, PathBuf, tempfile::TempDir) {
+        let src = tempfile::tempdir().unwrap();
+        world(src.path(), "Survival", "remoto");
+        fs::create_dir_all(src.path().join("config")).unwrap();
+        fs::write(src.path().join("config/a.json"), "remoto").unwrap();
+        fs::write(src.path().join("config/nuevo.json"), "remoto").unwrap();
+        fs::write(src.path().join("options.txt"), "remoto").unwrap();
+        let zip_path = src.path().join("copia.zip");
+        let scope = BackupScope {
+            worlds: vec!["Survival".into()],
+            configs: true,
+        };
+        create(src.path(), &scope, &mut meta(), &zip_path, &|_, _| {}).unwrap();
+
+        let dst = tempfile::tempdir().unwrap();
+        world(dst.path(), "Survival", "local");
+        fs::create_dir_all(dst.path().join("config")).unwrap();
+        fs::write(dst.path().join("config/a.json"), "local").unwrap();
+        fs::write(dst.path().join("options.txt"), "local").unwrap();
+        (src, zip_path, dst)
+    }
+
+    /// Todos los archivos de la carpeta con su contenido.
+    fn snapshot(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+        let mut out = std::collections::BTreeMap::new();
+        for e in fs::read_dir(dir).unwrap() {
+            let path = e.unwrap().path();
+            if path.is_dir() {
+                out.insert(path.clone(), vec![]);
+                out.extend(snapshot(&path));
+            } else {
+                out.insert(path.clone(), fs::read(&path).unwrap());
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn corrupt_zip_changes_nothing() {
+        let (_src, zip_path, dst) = backup_and_instance();
+        // Las regiones van sin comprimir: cambiar un byte solo se nota en el CRC
+        let mut bytes = fs::read(&zip_path).unwrap();
+        let at = bytes.windows(100).position(|w| w == [7u8; 100]).unwrap();
+        bytes[at + 50] = 8;
+        fs::write(&zip_path, bytes).unwrap();
+
+        let before = snapshot(dst.path());
+        assert!(restore(&zip_path, dst.path(), &|_, _| {}).is_err());
+        assert_eq!(snapshot(dst.path()), before);
+    }
+
+    #[test]
+    fn failure_while_replacing_is_undone() {
+        let (_src, zip_path, dst) = backup_and_instance();
+        // `options.txt` va el primero en el zip; una carpeta en el sitio de otro archivo de
+        // configuración hace fallar el cambio cuando ya hay cosas sustituidas
+        fs::create_dir_all(dst.path().join("config/nuevo.json/x")).unwrap();
+
+        let before = snapshot(dst.path());
+        assert!(restore(&zip_path, dst.path(), &|_, _| {}).is_err());
+        assert_eq!(snapshot(dst.path()), before);
+    }
+
+    #[test]
+    fn undo_puts_worlds_back() {
+        let (_src, _zip, dst) = backup_and_instance();
+        let before = snapshot(dst.path());
+        let staging = Staging::new(dst.path()).unwrap();
+        world(&staging.new_files(), "Survival", "remoto");
+        let mut swap = Swap::default();
+        // El segundo mundo no está descomprimido: falla con el primero ya cambiado
+        let worlds = ["Survival".to_owned(), "Falta".to_owned()];
+        assert!(swap.apply(dst.path(), &staging, &worlds, &[]).is_err());
+        let level = dst.path().join("saves/Survival/level.dat");
+        assert_eq!(fs::read_to_string(level).unwrap(), "remoto");
+        assert!(swap.undo());
+        drop(staging);
+        assert_eq!(snapshot(dst.path()), before);
+    }
+
+    #[test]
+    fn restore_cleans_up() {
+        let (_src, zip_path, dst) = backup_and_instance();
+        let stale = dst.path().join(format!("{STAGING_PREFIX}a/new"));
+        let with_originals = dst.path().join(format!("{STAGING_PREFIX}b/old"));
+        fs::create_dir_all(&stale).unwrap();
+        fs::create_dir_all(&with_originals).unwrap();
+
+        restore(&zip_path, dst.path(), &|_, _| {}).unwrap();
+        assert!(with_originals.exists());
+        let left = fs::read_dir(dst.path())
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+                name.to_str().unwrap().starts_with(STAGING_PREFIX)
+            })
+            .count();
+        assert_eq!(left, 1);
+        for f in ["config/a.json", "config/nuevo.json", "options.txt"] {
+            assert_eq!(fs::read_to_string(dst.path().join(f)).unwrap(), "remoto");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_config_updates_the_shared_file() {
+        let (_src, zip_path, dst) = backup_and_instance();
+        let shared = tempfile::tempdir().unwrap();
+        let file = shared.path().join("options.txt");
+        fs::write(&file, "local").unwrap();
+        let link = dst.path().join("options.txt");
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+
+        restore(&zip_path, dst.path(), &|_, _| {}).unwrap();
+        assert!(link.is_symlink());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "remoto");
     }
 
     #[test]
