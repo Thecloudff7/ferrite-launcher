@@ -186,7 +186,7 @@ fn folder_for(class_id: Option<u64>) -> &'static str {
 }
 
 /// Un mod que el autor no deja descargar desde launchers.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlockedFile {
     pub name: String,
     pub file_name: String,
@@ -196,6 +196,8 @@ pub struct BlockedFile {
     pub download_url: String,
     /// Carpeta de la instancia donde hay que dejarlo.
     pub folder: String,
+    /// Para reconocer el archivo cuando se descarga.
+    pub sha1: Option<String>,
 }
 
 fn blocked_file(m: Option<&CfMod>, f: &CfFile, folder: &str) -> BlockedFile {
@@ -221,6 +223,7 @@ fn blocked_file(m: Option<&CfMod>, f: &CfFile, folder: &str) -> BlockedFile {
         url,
         download_url,
         folder: folder.to_owned(),
+        sha1: f.sha1(),
     }
 }
 

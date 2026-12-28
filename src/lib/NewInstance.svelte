@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
-  import { openUrl } from "@tauri-apps/plugin-opener";
+  import BlockedMods from "$lib/BlockedMods.svelte";
   import DefaultIcon from "$lib/DefaultIcon.svelte";
   import Icon from "$lib/Icon.svelte";
   import LogoImage from "$lib/LogoImage.svelte";
@@ -465,23 +465,9 @@
       <section class="pane">
         {#if blocked}
           <div class="heading"><h2>Faltan algunos mods</h2>
-            <p class="secondary">
-              La instancia se ha creado, pero estos mods no se pueden descargar automáticamente (lo decide su autor).
-              Descárgalos a mano y ponlos en la carpeta indicada:
-            </p>
+            <p class="secondary">La instancia se ha creado, pero el autor de estos mods solo deja descargarlos desde la web de CurseForge.</p>
           </div>
-          <ul class="blocked">
-            {#each blocked.files as f (f.file_name)}
-              <li>
-                <span class="bname">
-                <a href={f.download_url} title="Abre CurseForge y empieza la descarga" onclick={(e) => { e.preventDefault(); openUrl(f.download_url); }}><Icon name="download" size={13} />{f.name}</a>
-                <a class="bpage" href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>ver página</a>
-              </span>
-                <small class="mono">{f.file_name} → {f.folder}/</small>
-              </li>
-            {/each}
-          </ul>
-          <div><button type="button" onclick={() => api.openFolder(blocked!.instanceId)}><Icon name="folder-open" />Abrir carpeta de la instancia</button></div>
+          <BlockedMods instanceId={blocked.instanceId} files={blocked.files} />
         {:else}
           <div class="heading">
             <h2>{PANES.find((p) => p.id === pane)?.label}</h2>
@@ -793,8 +779,6 @@
   .prism-icon { border-radius: 10px; object-fit: cover; flex: none; image-rendering: auto; }
   .prism-row .desc strong { font-size: 13px; }
 
-  .blocked { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
-  .blocked li { display: flex; flex-direction: column; }
 
   footer { flex: none; }
   .status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -813,7 +797,4 @@
     .version-area { grid-template-columns: minmax(0, 1fr) 132px; }
     .loaders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  .bname { display: flex; align-items: baseline; gap: 10px; }
-  .bname a:first-child { display: inline-flex; align-items: center; gap: 5px; }
-  .bpage { font-size: 12px; color: var(--muted); }
 </style>
