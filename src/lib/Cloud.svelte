@@ -2,7 +2,7 @@
   // Cuenta del launcher: guarda la lista de instancias en la nube para reinstalarlas en otro PC.
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
-  import { openUrl } from "@tauri-apps/plugin-opener";
+  import BlockedMods from "$lib/BlockedMods.svelte";
   import Icon from "$lib/Icon.svelte";
   import { coalesce } from "$lib/coalesce";
   import { cloudApi, instancesApi, loaderLabel, type BlockedFile, type CloudItem, type CloudStatus, type ModpackProgress } from "$lib/api";
@@ -274,18 +274,8 @@
   {#if notice}<p class="ok small">{notice}</p>{/if}
   {#if error}<p class="error small">{error}</p>{/if}
   {#if blocked}
-    <div class="blocked">
-      <p class="small">Estos mods hay que descargarlos a mano (lo decide su autor) y ponerlos en la carpeta indicada:</p>
-      <ul>
-        {#each blocked.files as f (f.file_name)}
-          <li>
-            <a href={f.url} onclick={(e) => { e.preventDefault(); openUrl(f.url); }}>{f.name}</a>
-            <small class="mono">{f.file_name} → {f.folder}/</small>
-          </li>
-        {/each}
-      </ul>
-      <button onclick={() => instancesApi.openFolder(blocked!.instanceId)}><Icon name="folder" />Abrir carpeta de la instancia</button>
-    </div>
+    <p class="small">El autor de estos mods solo deja descargarlos desde la web de CurseForge:</p>
+    <BlockedMods instanceId={blocked.instanceId} files={blocked.files} />
   {/if}
 </section>
 
@@ -312,7 +302,4 @@
   .bar { height: 3px; background: var(--control); border-radius: 2px; overflow: hidden; margin-top: 3px; }
   .bar span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
   .icon.danger { background: transparent; border-color: transparent; }
-  .blocked p { margin: 0 0 8px; }
-  .blocked ul { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
-  .blocked li { display: flex; flex-direction: column; }
 </style>
