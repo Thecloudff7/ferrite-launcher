@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::AppState;
-use crate::modpacks::{DEFAULT_GROUP, PackResult, cf, progress};
+use crate::modpacks::{DEFAULT_GROUP, PackResult, cf, install_curseforge, install_mrpack};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -274,28 +274,12 @@ pub async fn cloud_restore(
             let version = modrinth::version(&state.http, version_id)
                 .await
                 .map_err(err)?;
-            let bytes = modrinth::download_mrpack(&state.http, &version)
-                .await
-                .map_err(err)?;
-            let inst = modrinth::import(
-                &state.http,
-                &state.instances,
-                &bytes,
-                group,
-                &progress(&app),
-            )
-            .await
-            .map_err(err)?;
+            let inst = install_mrpack(&app, &state, &version, group).await?;
             (inst, vec![])
         }
         Some(PackSource::Curseforge { mod_id, file_id }) => {
-            let cf = cf(&state)?;
-            let file = cf.file(*mod_id, *file_id).await.map_err(err)?;
-            let bytes = cf.download_pack(&file).await.map_err(err)?;
-            let report = cf
-                .import(&state.instances, &bytes, group, &progress(&app))
-                .await
-                .map_err(err)?;
+            let file = cf(&state)?.file(*mod_id, *file_id).await.map_err(err)?;
+            let report = install_curseforge(&app, &state, &file, group).await?;
             (report.instance, report.blocked)
         }
         None => {

@@ -74,6 +74,11 @@ impl LauncherPaths {
         self.root.join("tmp").join("backups")
     }
 
+    /// Modpacks mientras se descargan e importan.
+    pub fn pack_temp_dir(&self) -> PathBuf {
+        self.root.join("tmp").join("packs")
+    }
+
     /// Preferencias de Java (proveedor, usar el Java del sistema).
     pub fn java_config_file(&self) -> PathBuf {
         self.root.join("java.json")
@@ -94,9 +99,42 @@ impl LauncherPaths {
     }
 }
 
+/// Ruta de un archivo temporal, que se borra al soltarla, vaya bien o mal.
+#[derive(Debug)]
+pub struct TempFile(PathBuf);
+
+impl TempFile {
+    /// Reserva un nombre único en `dir`. El archivo lo crea quien lo use.
+    pub fn new(dir: &Path) -> Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let name = uuid::Uuid::new_v4().simple().to_string();
+        Ok(Self(dir.join(format!("{name}.zip"))))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn temp_file_is_removed_on_drop() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = TempFile::new(&tmp.path().join("a/b")).unwrap();
+        let path = file.path().to_owned();
+        std::fs::write(&path, "x").unwrap();
+        drop(file);
+        assert!(!path.exists());
+    }
 
     #[test]
     fn migrate_moves_old_data_dir() {

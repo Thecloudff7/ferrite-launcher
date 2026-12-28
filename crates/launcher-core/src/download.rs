@@ -1,10 +1,12 @@
 //! Descargas concurrentes con verificación SHA-1 y reintentos.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use futures::{StreamExt, TryStreamExt};
 use sha1::{Digest, Sha1};
+use tokio::io::AsyncWriteExt;
 
 use crate::{Error, Result};
 
@@ -125,6 +127,45 @@ pub async fn download_one(http: &reqwest::Client, d: &Download) -> Result<()> {
     Err(last.expect("al menos un intento"))
 }
 
+/// Descarga un archivo grande a `dest` sin tenerlo entero en memoria, comprobando el SHA-1.
+pub async fn download_to_file(
+    http: &reqwest::Client,
+    url: &str,
+    sha1: Option<&str>,
+    dest: &Path,
+) -> Result<()> {
+    let mut res = http.get(url).send().await?.error_for_status()?;
+    let mut out = tokio::io::BufWriter::new(tokio::fs::File::create(dest).await?);
+    let mut hasher = Sha1::new();
+    while let Some(chunk) = res.chunk().await? {
+        hasher.update(&chunk);
+        out.write_all(&chunk).await?;
+    }
+    out.flush().await?;
+    let got = hex::encode(hasher.finalize());
+    match sha1 {
+        Some(expected) if !got.eq_ignore_ascii_case(expected) => Err(Error::HashMismatch {
+            url: url.to_owned(),
+            expected: expected.to_owned(),
+            got,
+        }),
+        _ => Ok(()),
+    }
+}
+
+/// SHA-1 de un archivo, leído por trozos. Bloquea: llamar desde `spawn_blocking`.
+pub fn sha1_file(path: &Path) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha1::new();
+    let mut buf = vec![0; 256 * 1024];
+    loop {
+        match file.read(&mut buf)? {
+            0 => return Ok(hex::encode(hasher.finalize())),
+            n => hasher.update(&buf[..n]),
+        }
+    }
+}
+
 /// Descarga todo lo que falte. `progress(hechos, total)` se llama tras cada archivo.
 pub async fn download_all(
     http: &reqwest::Client,
@@ -155,6 +196,37 @@ mod tests {
     #[test]
     fn sha1_of_known_value() {
         assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
+    }
+
+    #[tokio::test]
+    async fn downloads_to_file_and_checks_the_hash() {
+        use tokio::io::AsyncReadExt;
+        let body = vec![7u8; 700_000];
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/pack.zip", listener.local_addr().unwrap());
+        let served = body.clone();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let _ = sock.read(&mut [0u8; 4096]).await;
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                    served.len()
+                );
+                let _ = sock.write_all(head.as_bytes()).await;
+                let _ = sock.write_all(&served).await;
+            }
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("pack.zip");
+        let http = reqwest::Client::new();
+        let sha1 = sha1_hex(&body);
+        download_to_file(&http, &url, Some(&sha1), &dest)
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), body);
+        assert_eq!(sha1_file(&dest).unwrap(), sha1);
+        let bad = download_to_file(&http, &url, Some("00"), &dest).await;
+        assert!(matches!(bad, Err(Error::HashMismatch { .. })));
     }
 
     #[tokio::test]

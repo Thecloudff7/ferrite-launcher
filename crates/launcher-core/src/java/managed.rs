@@ -1,7 +1,9 @@
 //! Javas que instala el propio launcher, y la elección del que necesita cada versión.
 
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -32,6 +34,20 @@ pub fn home_executable(home: &Path, os: OsName) -> PathBuf {
         OsName::Windows => home.join("bin").join("javaw.exe"),
         _ => home.join("bin").join("java"),
     }
+}
+
+/// Turno para instalar o borrar el Java de una carpeta. Es global porque también se
+/// instala al lanzar una instancia, desde otro [`JavaManager`].
+async fn lock_dir(dir: &Path) -> tokio::sync::OwnedMutexGuard<()> {
+    type Locks = Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>;
+    static LOCKS: LazyLock<Locks> = LazyLock::new(Default::default);
+    let lock = LOCKS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(dir.to_owned())
+        .or_default()
+        .clone();
+    lock.lock_owned().await
 }
 
 pub struct JavaManager<'a> {
@@ -83,6 +99,7 @@ impl JavaManager<'_> {
 
     pub async fn remove(&self, provider: Provider, major: u32) -> Result<()> {
         let dir = self.dir_for(provider, major);
+        let _turn = lock_dir(&dir).await;
         match tokio::fs::remove_dir_all(dir).await {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
             _ => Ok(()),
@@ -107,12 +124,14 @@ impl JavaManager<'_> {
         api_base: Option<&str>,
         progress: ProgressFn<'_>,
     ) -> Result<ManagedJava> {
+        let final_dir = self.dir_for(provider, major);
+        // Si otra instalación del mismo Java está en marcha, se espera y se aprovecha.
+        let _turn = lock_dir(&final_dir).await;
         if let Some(java) = self.installed(provider, major).await {
             return Ok(java);
         }
         let build = provider::resolve_at(self.http, provider, major, self.env, api_base).await?;
 
-        let final_dir = self.dir_for(provider, major);
         let work = self
             .paths
             .managed_java_dir()
@@ -548,6 +567,42 @@ mod tests {
         m.remove(Provider::Temurin, 21).await.unwrap();
         assert!(m.list().await.is_empty());
         m.remove(Provider::Temurin, 21).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn simultaneous_installs_and_removals_take_turns() {
+        let archive = fake_tar_gz("jdk-21-jre");
+        let base = serve(archive.clone(), hex::encode(Sha256::digest(&archive))).await;
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = LauncherPaths::new(tmp.path());
+        let http = reqwest::Client::new();
+        let mut env = env();
+        env.os = OsName::Linux;
+        // Uno desde Ajustes y otro al lanzar una instancia
+        let (a, b) = (manager(&http, &paths, &env), manager(&http, &paths, &env));
+        let downloads = std::sync::atomic::AtomicU64::new(0);
+        let progress = |done: u64, _: u64| {
+            if done == 0 {
+                downloads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        };
+
+        let (x, y) = tokio::join!(
+            a.install_from(Provider::Temurin, 21, Some(&base), &progress),
+            b.install_from(Provider::Temurin, 21, Some(&base), &progress),
+        );
+        assert_eq!(x.unwrap(), y.unwrap());
+        assert_eq!(downloads.load(std::sync::atomic::Ordering::Relaxed), 1);
+
+        a.remove(Provider::Temurin, 21).await.unwrap();
+        let (installed, removed) = tokio::join!(
+            a.install_from(Provider::Temurin, 21, Some(&base), &progress),
+            b.remove(Provider::Temurin, 21),
+        );
+        // El borrado espera a que la instalación acabe bien
+        installed.unwrap();
+        removed.unwrap();
+        assert!(a.list().await.is_empty());
     }
 
     #[tokio::test]
