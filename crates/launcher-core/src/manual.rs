@@ -14,12 +14,22 @@ use crate::{Error, Result};
 
 const FOLDERS: [&str; 4] = ["mods", "resourcepacks", "shaderpacks", "saves"];
 
-/// Solo se abren páginas de CurseForge dentro de la app.
-pub fn is_curseforge_url(url: &reqwest::Url) -> bool {
+fn is_https_in(url: &reqwest::Url, domain: &str) -> bool {
     url.scheme() == "https"
         && url
             .host_str()
-            .is_some_and(|h| h == "curseforge.com" || h.ends_with(".curseforge.com"))
+            .and_then(|h| h.strip_suffix(domain))
+            .is_some_and(|sub| sub.is_empty() || sub.ends_with('.'))
+}
+
+/// Solo se abren páginas de CurseForge dentro de la app.
+pub fn is_curseforge_url(url: &reqwest::Url) -> bool {
+    is_https_in(url, "curseforge.com")
+}
+
+/// Página de CurseForge o archivo de su servidor de descargas.
+pub fn is_curseforge_link(url: &reqwest::Url) -> bool {
+    is_curseforge_url(url) || is_https_in(url, "forgecdn.net")
 }
 
 fn extension(name: &str) -> Option<String> {
@@ -174,5 +184,9 @@ mod tests {
         assert!(!ok("http://www.curseforge.com/x"));
         assert!(!ok("https://notcurseforge.com/x"));
         assert!(!ok("https://curseforge.com.evil.net/x"));
+        let link = |u: &str| is_curseforge_link(&u.parse().unwrap());
+        assert!(link("https://mediafilez.forgecdn.net/files/1/2/a.jar"));
+        assert!(!ok("https://mediafilez.forgecdn.net/files/1/2/a.jar"));
+        assert!(!link("https://evilforgecdn.net/a.jar"));
     }
 }

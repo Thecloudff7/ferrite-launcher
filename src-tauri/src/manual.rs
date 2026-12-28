@@ -138,7 +138,11 @@ pub async fn open_manual_downloads(
             pending,
         });
     }
-    show_current(&app)
+    show_current(&app)?;
+    if let Some(w) = app.get_webview_window(LABEL) {
+        let _ = w.set_focus();
+    }
+    Ok(())
 }
 
 fn page_url(file: &BlockedFile) -> CmdResult<Url> {
@@ -149,7 +153,8 @@ fn page_url(file: &BlockedFile) -> CmdResult<Url> {
     Ok(url)
 }
 
-/// Lleva la ventana al primer mod pendiente, o la cierra si no queda ninguno.
+/// Lleva la ventana al primer mod pendiente, o la cierra si no queda ninguno. No la pone
+/// delante: así se puede seguir con otra cosa mientras pasa de un mod a otro.
 fn show_current(app: &AppHandle) -> CmdResult<()> {
     let state = app.state::<AppState>();
     let current = state.manual.lock().session.as_ref().and_then(|s| {
@@ -175,22 +180,77 @@ fn show_current(app: &AppHandle) -> CmdResult<()> {
         Some(w) => {
             w.set_title(&title).map_err(err)?;
             w.navigate(url).map_err(err)?;
-            let _ = w.set_focus();
         }
         None => {
             let download_app = app.clone();
-            WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
+            let link_app = app.clone();
+            let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
                 .title(title)
                 .inner_size(1100.0, 760.0)
                 .data_directory(state.paths.browser_dir())
-                // Los anuncios abren ventanas nuevas
-                .on_new_window(|_, _| NewWindowResponse::Deny)
+                // Los anuncios abren ventanas nuevas. Un enlace de CurseForge se sigue en esta
+                .on_new_window(move |url, _| {
+                    if manual::is_curseforge_link(&url)
+                        && let Some(w) = link_app.get_webview_window(LABEL)
+                    {
+                        let _ = w.navigate(url);
+                    }
+                    NewWindowResponse::Deny
+                })
                 .on_download(move |_, event| on_download(&download_app, event))
                 .build()
                 .map_err(err)?;
+            download_unsupported_files(&window)?;
         }
     }
     emit(app, &instance_id, Some(&file), Progress::Open, None);
+    Ok(())
+}
+
+/// WebKitGTK solo descarga lo que el servidor marca como adjunto (`Content-Disposition`). Lo
+/// demás que no sabe mostrar, como un `.jar` o un `.zip` sueltos, lo ignora sin avisar y la
+/// página se queda en «Downloading...». Aquí se le pide que lo descargue. WebView2 y WKWebView
+/// ya lo hacen.
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd"
+))]
+fn download_unsupported_files(window: &tauri::WebviewWindow) -> CmdResult<()> {
+    use webkit2gtk::glib::prelude::Cast;
+    use webkit2gtk::{
+        PolicyDecisionExt, PolicyDecisionType, ResponsePolicyDecision, ResponsePolicyDecisionExt,
+        WebViewExt,
+    };
+
+    window
+        .with_webview(|webview| {
+            webview.inner().connect_decide_policy(|_, decision, kind| {
+                if kind != PolicyDecisionType::Response {
+                    return false;
+                }
+                let unsupported = decision
+                    .downcast_ref::<ResponsePolicyDecision>()
+                    .is_some_and(|r| !r.is_mime_type_supported());
+                if unsupported {
+                    decision.download();
+                }
+                unsupported
+            });
+        })
+        .map_err(err)
+}
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd"
+)))]
+fn download_unsupported_files(_window: &tauri::WebviewWindow) -> CmdResult<()> {
     Ok(())
 }
 
