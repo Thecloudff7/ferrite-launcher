@@ -5,8 +5,8 @@
   import { STAGES, STAGE_ORDER, STEP_TITLES, percent } from "$lib/stages";
   import { gb, instLoader } from "$lib/format";
   import { lib } from "$lib/library.svelte";
+  import { level, split } from "$lib/log";
 
-    type Level = "info" | "warn" | "error" | "launcher";
   type Filter = "all" | "info" | "warn" | "error";
 
   let filter = $state<Filter>("all");
@@ -20,19 +20,6 @@
   const lines = $derived(inst ? (lib.logs[inst.id] ?? []) : []);
   // Instancias con registro en esta sesión, para cambiar de una a otra
   const withLogs = $derived(lib.instances.filter((i) => lib.logs[i.id]?.length || lib.running[i.id]));
-
-  function level(line: string): Level {
-    if (line.startsWith("[launcher]")) return "launcher";
-    if (/\/(ERROR|FATAL)\]|\bERROR\b|Exception|^\s+at /.test(line)) return "error";
-    if (/\/WARN\]|\bWARN(ING)?\b/.test(line)) return "warn";
-    return "info";
-  }
-
-  // "[12:00:01] [Render thread/INFO]: mensaje" → prefijo atenuado + mensaje
-  function split(line: string): [string, string] {
-    const m = /^(\[[^\]]*\]\s*\[[^\]]*\]:?)\s?(.*)$/.exec(line);
-    return m ? [m[1], m[2]] : ["", line];
-  }
 
   const parsed = $derived(lines.map((l, i) => ({ i, level: level(l), parts: split(l) })));
   const counts = $derived({

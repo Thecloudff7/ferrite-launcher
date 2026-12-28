@@ -1,0 +1,90 @@
+/* Modo terminal: una sola letra, un solo tamaño y marcos de una línea. Los colores salen de la
+   paleta elegida, sobre un fondo casi negro. Va después de app.css y de retro.css, y como este
+   pisa los estilos propios de cada componente. */
+:root[data-tui] {
+  --font-term: "JetBrains Mono Variable", "Cascadia Mono", "SF Mono", Consolas, monospace;
+  --font-ui: var(--font-term); --font-mono: var(--font-term);
+  --tone: #19130e;
+  --bg: color-mix(in srgb, var(--tone) 65%, #000); --side: var(--bg);
+  --surface: color-mix(in srgb, var(--text) 6%, var(--bg));
+  --control: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --control-hover: color-mix(in srgb, var(--accent) 26%, var(--bg));
+  --selected: var(--control);
+  --primary: var(--accent); --primary-ink: var(--accent-ink);
+  --radius: 0px; --radius-sm: 0px; --radius-lg: 0px;
+  --shadow: none;
+}
+:root[data-tui][data-theme="amber"] { --tone: #121622; }
+:root[data-tui][data-theme="steel"] { --tone: #0f1a22; }
+:root[data-tui][data-theme="graphite"] { --tone: #17181a; }
+
+:root[data-tui] body { font: 13px/20px var(--font-term); font-variant-ligatures: none; }
+:root[data-tui] * { border-radius: 0 !important; transition: none !important; letter-spacing: 0 !important; }
+:root[data-tui] :is(h1, h2, h3, strong, small, span, p, label, button, input, select, textarea, li, dt, dd, div) { font-size: 13px !important; }
+:root[data-tui] :is(h1, h2, h3, p, span, small, strong, button, .secondary, .total strong) { line-height: 20px; }
+:root[data-tui] :is(h1, h2, h3) { font-weight: 700; }
+:root[data-tui] h1 { color: var(--accent); }
+
+/* Marco con el título metido en el borde */
+.tui-panel { position: relative; padding: 11px 0 9px; border: 1px solid var(--line); }
+.tui-title, .tui-foot { position: absolute; left: 1ch; max-width: calc(100% - 2ch); padding: 0 1ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--bg); color: var(--muted); }
+.tui-title { top: -11px; }
+.tui-foot { left: auto; right: 1ch; bottom: -11px; color: var(--faint); }
+:root[data-tui] button.tui-foot { background: var(--bg); padding: 0 1ch; }
+.tui-panel.active { border-color: var(--accent); }
+.tui-panel.active > .tui-title { color: var(--accent); }
+
+/* Texto que se puede pulsar, sin forma de botón */
+:root[data-tui] button.plain { min-height: 0; background-image: none; border: 0; font-weight: inherit; line-height: 20px; }
+:where(:root[data-tui]) button.plain { gap: 0; padding: 0; background: transparent; white-space: pre; }
+:root[data-tui] button.plain:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+
+/* Botones y campos: contorno fino, y lo elegido en vídeo inverso */
+:where(:root[data-tui]) button { min-height: 28px; padding-block: 3px; background: transparent; border-color: var(--line); font-weight: 400; }
+:root[data-tui] button.icon { min-width: 28px; padding: 5px; }
+:root[data-tui] button.ghost { border-color: transparent; }
+:root[data-tui] button.primary { min-height: 28px; padding-block: 3px; font-weight: 700; }
+:root[data-tui] button.primary:hover:not(:disabled) { background: var(--text); border-color: var(--text); filter: none; }
+:root[data-tui] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { min-height: 28px; padding-block: 3px; background: transparent; }
+:root[data-tui] select option { background: var(--bg); }
+:root[data-tui] .search { background: transparent; }
+:root[data-tui] .search input { min-height: 26px; }
+:root[data-tui] :is(.pills, .chips, .segmented) button { min-height: 0; padding: 0 1ch; border: 0; background: transparent; }
+:root[data-tui] :is(.pills, .chips, .segmented) button.on:is(.on, :hover):not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+:root[data-tui] :is(.pills, .chips, .segmented) button.on * { color: inherit; }
+:root[data-tui] :is(.pills, .mainnav, .nav, .segmented) button > svg { display: none; }
+:root[data-tui] .state { padding: 0 1ch; }
+:root[data-tui] input[type="checkbox"] { appearance: none; width: 3ch; height: 20px; border: 0; background: transparent; color: var(--accent); font: 13px/20px var(--font-term); }
+:root[data-tui] input[type="checkbox"]::before { content: "[ ]"; color: var(--muted); }
+:root[data-tui] input[type="checkbox"]:checked::before { content: "[x]"; color: var(--accent); }
+:root[data-tui] .bar { height: 3px; background: var(--line); }
+
+:root[data-tui] .switch:is(.switch, :hover) { width: 3ch; min-height: 20px; background: transparent; border: 0; filter: none; color: var(--muted); }
+:root[data-tui] .switch span { display: none; }
+:root[data-tui] .switch::before { content: "[ ]"; }
+:root[data-tui] .switch[aria-checked="true"] { color: var(--accent); }
+:root[data-tui] .switch[aria-checked="true"]::before { content: "[x]"; }
+/* El marco ya lleva el título de la página */
+:root[data-tui] .frame h1:not(.meta h1) { display: none; }
+
+/* Listas de secciones de los diálogos */
+:root[data-tui] .dialog :is(.nav, .sources) { gap: 0; }
+:root[data-tui] .dialog :is(.nav button, .source) { min-height: 0; padding: 1px 1ch; border: 0; }
+:root[data-tui] .dialog :is(.nav button, .source).on:is(.on, :hover):not(:disabled) { background: var(--accent); color: var(--accent-ink); font-weight: 400; }
+:root[data-tui] .dialog .source-icon { display: none; }
+
+/* Ventanas emergentes con el mismo marco */
+:root[data-tui] .backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+:root[data-tui] .dialog { border: 1px solid var(--accent); }
+:root[data-tui] .dialog header { min-height: 34px; padding: 0 1ch 0 2ch; margin-bottom: 8px; }
+:root[data-tui] .dialog header strong { color: var(--accent); font-weight: 700; }
+:root[data-tui] .dialog footer { padding: 8px 2ch; }
+:root[data-tui] :is(.menu, .account-menu, .update) { padding: 4px; background: var(--bg); border: 1px solid var(--accent); }
+:root[data-tui] .menu button:is(:hover, :focus-visible):not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+/* Los avisos van sobre el borde de abajo, como el título en el de arriba */
+:root[data-tui] .toasts { left: 2ch; bottom: 3px; }
+:root[data-tui] .toast:is(.toast, :hover) { min-height: 0; padding: 0 1ch; border: 0; background: var(--bg); color: var(--accent); font-weight: 400; }
+:root[data-tui] .window-controls button { width: 40px; min-height: 0; border: 0; }
+
+:root[data-tui] ::-webkit-scrollbar { width: 1ch; height: 1ch; }
+:root[data-tui] ::-webkit-scrollbar-thumb { background: var(--line); border: 0; }
