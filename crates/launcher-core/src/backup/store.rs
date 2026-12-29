@@ -6,30 +6,36 @@ use tokio::sync::Mutex;
 
 use super::ProviderKind;
 use super::oauth::OAuthSession;
+use crate::secret::Vault;
 use crate::{Error, Result};
 
 /// Proveedores conectados en este PC, en `backup_accounts.json`.
 #[derive(Debug, Clone)]
 pub struct ProviderStore {
     path: PathBuf,
+    vault: Vault,
 }
 
 pub type Sessions = BTreeMap<ProviderKind, OAuthSession>;
 
 impl ProviderStore {
-    pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
+    pub fn new(path: impl Into<PathBuf>, vault: Vault) -> Self {
+        let path = path.into();
+        Self { path, vault }
     }
 
     pub async fn load(&self) -> Sessions {
-        match crate::secret::read(&self.path).await {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
-            Err(_) => Sessions::new(),
-        }
+        let merge = |new: &mut Sessions, old| {
+            for (kind, session) in old {
+                new.entry(kind).or_insert(session);
+            }
+        };
+        let loaded = self.vault.load(&self.path, merge).await;
+        loaded.ok().flatten().unwrap_or_default()
     }
 
     pub async fn save(&self, sessions: &Sessions) -> Result<()> {
-        crate::secret::write(&self.path, &serde_json::to_vec_pretty(sessions)?).await
+        self.vault.save(&self.path, sessions).await
     }
 }
 
@@ -109,7 +115,7 @@ mod tests {
     #[tokio::test]
     async fn simultaneous_requests_refresh_once() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = ProviderStore::new(tmp.path().join("b.json"));
+        let store = ProviderStore::new(tmp.path().join("b.json"), Vault::default());
         let sessions = Mutex::new(Sessions::from([(KIND, session("viejo", 10))]));
         let calls = AtomicU32::new(0);
         let get = || {
@@ -128,7 +134,7 @@ mod tests {
     #[tokio::test]
     async fn only_a_rejected_session_is_forgotten() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = ProviderStore::new(tmp.path().join("b.json"));
+        let store = ProviderStore::new(tmp.path().join("b.json"), Vault::default());
         let sessions = Mutex::new(Sessions::from([(KIND, session("viejo", 10))]));
         let fail = async |msg: &str| {
             valid_token(&store, &sessions, KIND, 100, async |_| {
@@ -145,7 +151,7 @@ mod tests {
     #[tokio::test]
     async fn late_rejection_keeps_the_new_session() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = ProviderStore::new(tmp.path().join("b.json"));
+        let store = ProviderStore::new(tmp.path().join("b.json"), Vault::default());
         let sessions = Mutex::new(Sessions::from([(KIND, session("nuevo", 10))]));
         forget_token(&store, &sessions, KIND, "viejo")
             .await
@@ -160,7 +166,7 @@ mod tests {
     #[tokio::test]
     async fn roundtrip() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = ProviderStore::new(tmp.path().join("b.json"));
+        let store = ProviderStore::new(tmp.path().join("b.json"), Vault::default());
         assert!(store.load().await.is_empty());
         let mut s = Sessions::new();
         s.insert(

@@ -19,6 +19,7 @@ use launcher_core::curseforge::CurseForge;
 use launcher_core::instance::InstanceManager;
 use launcher_core::meta::VersionManifest;
 use launcher_core::paths::LauncherPaths;
+use launcher_core::secret::Vault;
 use launcher_core::stats::StatsStore;
 use launcher_core::usage::InstanceUsage;
 use tauri::Manager;
@@ -28,6 +29,7 @@ pub struct AppState {
     pub paths: LauncherPaths,
     pub http: reqwest::Client,
     pub accounts: Mutex<AccountStore>,
+    pub vault: Vault,
     pub instances: InstanceManager,
     /// Lista de versiones de Mojang, cacheada mientras la app está abierta.
     pub manifest: Mutex<Option<VersionManifest>>,
@@ -103,8 +105,15 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let paths = LauncherPaths::from_system()?;
-            let accounts =
-                tauri::async_runtime::block_on(AccountStore::load(paths.accounts_file()))?;
+            let vault = tauri::async_runtime::block_on(Vault::open(&[
+                paths.accounts_file(),
+                paths.cloud_file(),
+                paths.backup_accounts_file(),
+            ]));
+            let accounts = tauri::async_runtime::block_on(AccountStore::load(
+                paths.accounts_file(),
+                vault.clone(),
+            ))?;
             // Prioridad: variable al ejecutar > variable al compilar > ID del proyecto.
             // Una variable vacía cuenta como no definida.
             let non_empty = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_owned());
@@ -146,7 +155,7 @@ pub fn run() {
                 ),
             )
             .map(|cfg| Cloud::new(http.clone(), cfg));
-            let cloud_store = SessionStore::new(paths.cloud_file());
+            let cloud_store = SessionStore::new(paths.cloud_file(), vault.clone());
 
             // Copias en la nube del usuario. Cliente propio sin redirecciones: la subida
             // reanudable de Drive responde 308 sin `Location`.
@@ -174,7 +183,7 @@ pub fn run() {
                     },
                 )));
             }
-            let backup_store = ProviderStore::new(paths.backup_accounts_file());
+            let backup_store = ProviderStore::new(paths.backup_accounts_file(), vault.clone());
             let backup_sessions = tauri::async_runtime::block_on(backup_store.load());
             let cloud_session = tauri::async_runtime::block_on(cloud_store.load());
 
@@ -188,6 +197,7 @@ pub fn run() {
                 paths,
                 http,
                 accounts: Mutex::new(accounts),
+                vault,
                 manifest: Mutex::new(None),
                 usage: InstanceUsage::default(),
                 ms_client_id,

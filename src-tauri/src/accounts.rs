@@ -27,6 +27,8 @@ pub struct AccountView {
 pub struct AccountsView {
     accounts: Vec<AccountView>,
     microsoft_available: bool,
+    /// Hay sesiones guardadas que el llavero del sistema no ha dejado leer
+    sessions_unreadable: bool,
 }
 
 async fn view(state: &AppState) -> AccountsView {
@@ -46,6 +48,7 @@ async fn view(state: &AppState) -> AccountsView {
             })
             .collect(),
         microsoft_available: state.ms_client_id.is_some(),
+        sessions_unreadable: state.vault.unreadable(),
     }
 }
 

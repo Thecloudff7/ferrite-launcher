@@ -29,7 +29,7 @@
 
   type Page = "library" | "console" | "stats" | "settings" | "accounts" | "content" | "backups";
   let page = $state<Page>("library");
-  let accounts = $state<AccountsView>({ accounts: [], microsoft_available: false });
+  let accounts = $state<AccountsView>({ accounts: [], microsoft_available: false, sessions_unreadable: false });
   let accountMenuOpen = $state(false);
   let accountError = $state("");
   let version = $state("");

@@ -15,7 +15,7 @@
   let dataDir = $state("");
 
   // Compartida con la barra de título: el desplegable de la cuenta cambia la activa sin pasar por aquí.
-  let { view = $bindable({ accounts: [], microsoft_available: false }) }: { view?: AccountsView } = $props();
+  let { view = $bindable({ accounts: [], microsoft_available: false, sessions_unreadable: false }) }: { view?: AccountsView } = $props();
 
   const offlineValid = $derived(/^[A-Za-z0-9_]{3,16}$/.test(offlineName.trim()));
   const remaining = $derived(Math.max(0, Math.round((expiresAt - now) / 1000)));
@@ -73,6 +73,9 @@
   </header>
 
   {#if error}<p class="error">{error}</p>{/if}
+  {#if view.sessions_unreadable}
+    <p class="error" role="status">No se han podido abrir tus sesiones guardadas. Desbloquea el llavero del sistema (GNOME Keyring, KWallet…) y vuelve a abrir el launcher. Si ya no tienes ese llavero, inicia sesión otra vez.</p>
+  {/if}
 
   {#if view.accounts.length === 0}
     <div class="empty panel">
