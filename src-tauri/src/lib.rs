@@ -258,6 +258,7 @@ pub fn run() {
             modpacks::curseforge_install,
             modpacks::import_pack_file,
             manual::open_manual_downloads,
+            manual::stop_manual_downloads,
             modpacks::prism_detect,
             modpacks::prism_list,
             modpacks::prism_import,

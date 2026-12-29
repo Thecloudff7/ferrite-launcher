@@ -3,6 +3,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { updater } from "$lib/updater.svelte";
   import Icon from "$lib/Icon.svelte";
+  import { parallel, PARALLEL_OPTIONS } from "$lib/parallel.svelte";
   import JavaPicker from "$lib/JavaPicker.svelte";
   import JavaManager from "$lib/JavaManager.svelte";
   import {
@@ -13,11 +14,12 @@
 
   let { theme = $bindable() }: { theme: ThemeId } = $props();
 
-  type Section = "appearance" | "java" | "about";
-  type IconName = "palette" | "coffee" | "info";
+  type Section = "appearance" | "java" | "downloads" | "about";
+  type IconName = "palette" | "coffee" | "download" | "info";
   const MENU: { id: Section; label: string; icon: IconName }[] = [
     { id: "appearance", label: "Apariencia", icon: "palette" },
     { id: "java", label: "Java y memoria", icon: "coffee" },
+    { id: "downloads", label: "Descargas", icon: "download" },
     { id: "about", label: "Acerca de", icon: "info" },
   ];
   let section = $state<Section>("appearance");
@@ -172,6 +174,19 @@
   {#if managerOpen}
     <JavaManager onclose={() => (managerOpen = false)} onchange={refreshJava} />
   {/if}
+  {:else if section === "downloads"}
+  <section class="section">
+    <h2 class="section-title">Descargas</h2>
+    <div class="row">
+      <div class="desc">
+        <h3><label for="manual-parallel">Mods de descarga manual a la vez</label></h3>
+        <span class="secondary">Los que solo se pueden bajar desde la web de CurseForge. Cada uno se abre en su propia ventana</span>
+      </div>
+      <select id="manual-parallel" bind:value={parallel.value}>
+        {#each PARALLEL_OPTIONS as n (n)}<option value={n}>{n}</option>{/each}
+      </select>
+    </div>
+  </section>
   {:else}
   <section class="section">
     <h2 class="section-title">Acerca de</h2>
