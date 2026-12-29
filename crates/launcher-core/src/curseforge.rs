@@ -3,19 +3,21 @@
 //! La API (<https://docs.curseforge.com/rest-api/>) exige una clave. Un modpack
 //! es un zip con `manifest.json` (versión, loader y lista de `projectID`/`fileID`)
 //! y una carpeta `overrides/`. Algunos autores no permiten descargar sus mods
-//! desde launchers de terceros: esos se devuelven aparte para bajarlos a mano.
+//! desde launchers de terceros: esos se buscan en Modrinth, donde muchos publican el mismo
+//! archivo, y los que no están se devuelven aparte para bajarlos a mano.
 
 use std::collections::HashMap;
 use std::io::{Read, Seek};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::download::{self, Download};
 use crate::instance::{Instance, InstanceManager};
 use crate::loader::{LoaderKind, LoaderSpec};
-use crate::modrinth::{extract_dirs, safe_join};
+use crate::modrinth::{self, extract_dirs, safe_join};
 use crate::{Error, Result};
 
 const API: &str = "https://api.curseforge.com/v1";
@@ -105,7 +107,7 @@ impl CfFile {
         self.hashes
             .iter()
             .find(|h| h.algo == 1)
-            .map(|h| h.value.clone())
+            .map(|h| h.value.to_ascii_lowercase())
     }
 }
 
@@ -388,7 +390,7 @@ impl CurseForge {
 
         let result = async {
             let wanted: Vec<&ManifestFile> = manifest.files.iter().filter(|f| f.required).collect();
-            let mut blocked = Vec::new();
+            let mut missing = Vec::new();
             if !wanted.is_empty() {
                 let file_ids: Vec<u64> = wanted.iter().map(|f| f.file_id).collect();
                 let mod_ids: Vec<u64> = wanted.iter().map(|f| f.project_id).collect();
@@ -412,11 +414,17 @@ impl CurseForge {
                             d.sha1 = f.sha1();
                             downloads.push(d);
                         }
-                        None => blocked.push(blocked_file(m, f, folder)),
+                        None => missing.push((blocked_file(m, f, folder), path)),
                     }
                 }
                 download::download_all(&self.http, downloads, progress).await?;
             }
+            let sha1: Vec<String> = missing.iter().filter_map(|(f, _)| f.sha1.clone()).collect();
+            // Si Modrinth falla, quedan para bajarlos a mano
+            let urls = modrinth::urls_by_sha1(&self.http, &sha1)
+                .await
+                .unwrap_or_default();
+            let blocked = download_from(&self.http, &urls, missing).await;
             let overrides = format!("{}/", manifest.overrides.trim_matches('/'));
             extract_dirs(&mut zip, &game_dir, &[overrides.as_str()])?;
             Ok::<_, Error>(blocked)
@@ -431,6 +439,31 @@ impl CurseForge {
             }
         }
     }
+}
+
+/// Baja los que tengan dirección en `urls` (por sha1) y devuelve los que siguen faltando, en
+/// el mismo orden.
+async fn download_from(
+    http: &reqwest::Client,
+    urls: &HashMap<String, String>,
+    missing: Vec<(BlockedFile, PathBuf)>,
+) -> Vec<BlockedFile> {
+    const CONCURRENCY: usize = 8;
+    futures::stream::iter(missing)
+        .map(|(file, path)| async move {
+            let Some((sha1, url)) = file.sha1.as_ref().and_then(|s| Some((s, urls.get(s)?))) else {
+                return Some(file);
+            };
+            let d = Download::new(url, path).sha1(sha1);
+            match download::download_one(http, &d).await {
+                Ok(()) => None,
+                Err(_) => Some(file),
+            }
+        })
+        .buffered(CONCURRENCY)
+        .filter_map(|f| async { f })
+        .collect()
+        .await
 }
 
 fn read_manifest<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Manifest> {
@@ -560,6 +593,49 @@ mod tests {
         cf.api = api;
         let ids: Vec<u64> = cf.files(7).await.unwrap().iter().map(|f| f.id).collect();
         assert_eq!(ids, (0..120).rev().collect::<Vec<_>>());
+    }
+
+    #[tokio::test]
+    async fn blocked_files_come_from_modrinth_when_identical() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let _ = sock.read(&mut [0u8; 4096]).await;
+                let _ = sock
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 3\r\nconnection: close\r\n\r\nabc",
+                    )
+                    .await;
+            }
+        });
+        let tmp = tempfile::tempdir().unwrap();
+        let good = download::sha1_hex(b"abc");
+        let wrong = "0".repeat(40);
+        let file = |name: &str, sha1: Option<&str>| {
+            let f = BlockedFile {
+                name: name.into(),
+                file_name: name.into(),
+                url: String::new(),
+                download_url: String::new(),
+                folder: "mods".into(),
+                sha1: sha1.map(Into::into),
+            };
+            (f, tmp.path().join(name))
+        };
+        let missing = vec![
+            file("no-esta.jar", Some("f00")),
+            file("igual.jar", Some(&good)),
+            file("distinto.jar", Some(&wrong)),
+            file("sin-hash.jar", None),
+        ];
+        let urls = HashMap::from([(good.clone(), base.clone()), (wrong.clone(), base)]);
+        let left = download_from(&reqwest::Client::new(), &urls, missing).await;
+        let left: Vec<&str> = left.iter().map(|f| f.file_name.as_str()).collect();
+        assert_eq!(left, ["no-esta.jar", "distinto.jar", "sin-hash.jar"]);
+        assert_eq!(std::fs::read(tmp.path().join("igual.jar")).unwrap(), b"abc");
+        assert!(!tmp.path().join("distinto.jar").exists());
     }
 
     #[test]

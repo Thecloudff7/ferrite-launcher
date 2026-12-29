@@ -55,6 +55,9 @@ async fn main() -> Result<()> {
             inst.name, inst.version, inst.loader
         );
         eprintln!("{} mods hay que bajarlos a mano", report.blocked.len());
+        for f in &report.blocked {
+            eprintln!("  {}", f.file_name);
+        }
 
         let env = Env::current();
         Installer {
