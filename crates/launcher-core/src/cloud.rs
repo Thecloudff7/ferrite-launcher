@@ -15,6 +15,7 @@ use serde_json::json;
 
 use crate::instance::{Instance, InstanceSettings, PackSource};
 use crate::loader::LoaderSpec;
+use crate::secret::Vault;
 use crate::stats::InstanceStats;
 use crate::{Error, Result};
 
@@ -451,27 +452,25 @@ pub const SESSION_EXPIRED: &str = "la sesión de la nube ha caducado, vuelve a e
 #[derive(Debug, Clone)]
 pub struct SessionStore {
     path: PathBuf,
+    vault: Vault,
 }
 
 impl SessionStore {
-    pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
+    pub fn new(path: impl Into<PathBuf>, vault: Vault) -> Self {
+        let path = path.into();
+        Self { path, vault }
     }
 
     pub async fn load(&self) -> Option<Session> {
-        let bytes = crate::secret::read(&self.path).await.ok()?;
-        serde_json::from_slice(&bytes).ok()
+        self.vault.load(&self.path, |_, _| {}).await.ok()?
     }
 
     pub async fn save(&self, s: &Session) -> Result<()> {
-        crate::secret::write(&self.path, &serde_json::to_vec_pretty(s)?).await
+        self.vault.save(&self.path, s).await
     }
 
     pub async fn clear(&self) -> Result<()> {
-        match tokio::fs::remove_file(&self.path).await {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
-            _ => Ok(()),
-        }
+        self.vault.clear(&self.path).await
     }
 }
 
@@ -568,7 +567,7 @@ mod tests {
     #[tokio::test]
     async fn session_store_roundtrip() {
         let tmp = tempfile::tempdir().unwrap();
-        let store = SessionStore::new(tmp.path().join("cloud.json"));
+        let store = SessionStore::new(tmp.path().join("cloud.json"), Vault::default());
         assert!(store.load().await.is_none());
         let s = Session {
             access_token: "a".into(),

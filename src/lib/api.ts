@@ -10,6 +10,8 @@ export type Account = {
 export type AccountsView = {
   accounts: Account[];
   microsoft_available: boolean;
+  /** Hay sesiones guardadas que el llavero del sistema no ha dejado leer. */
+  sessions_unreadable: boolean;
 };
 
 export type DeviceCode = {
