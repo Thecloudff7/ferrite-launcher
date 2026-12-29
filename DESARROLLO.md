@@ -53,10 +53,23 @@ MC_LAUNCHER_MS_CLIENT_ID=tu-client-id pnpm tauri dev
 
 También puedes incrustarlo al compilar exportando la misma variable antes de `pnpm tauri build`.
 
-Las cuentas se guardan en `accounts.json` dentro de la carpeta de datos de la app
-(se muestra abajo en la interfaz). En Linux y macOS los archivos con tokens (`accounts.json`,
-`backup_accounts.json` y `cloud.json`) solo los puede leer tu usuario (permisos `0600`).
-Mover los tokens al llavero del sistema está pendiente.
+Las sesiones se guardan en la carpeta de datos de la app (se muestra abajo en la interfaz):
+`accounts.json`, `backup_accounts.json` y `cloud.json`. En Linux y macOS solo los puede leer tu
+usuario (permisos `0600`).
+
+Si hay llavero del sistema, van cifrados y con `.enc` al final del nombre. La clave está en el
+llavero, en la entrada «Ferrite Launcher»:
+
+- **Linux**: GNOME Keyring, KWallet, KeePassXC o cualquier otro con Secret Service. Si no hay, no
+  está configurado o está bloqueado la primera vez, se guardan sin cifrar, como hasta ahora.
+- **Windows**: Administrador de credenciales.
+- **macOS**: no se usa. La app no está firmada y el Llavero pediría la contraseña tras cada
+  actualización.
+
+Las sesiones que ya tenías se cifran solas al abrir la app. Si el llavero no se puede abrir, la app
+arranca sin ellas y avisa en **Cuentas**; los archivos `.enc` no se tocan, y al volver el llavero se
+juntan con lo que hayas añadido mientras tanto. Una versión anterior a este cambio no lee los `.enc`:
+hay que iniciar sesión otra vez.
 
 ## Cuenta del launcher (sincronizar instancias)
 
