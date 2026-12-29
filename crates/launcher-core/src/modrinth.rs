@@ -181,6 +181,36 @@ pub async fn project_of_file(http: &reqwest::Client, sha1: &str) -> Option<Strin
     Some(v.project_id)
 }
 
+/// Direcciones de los archivos que están en Modrinth, por su sha1. Los que no conoce no salen.
+pub async fn urls_by_sha1(
+    http: &reqwest::Client,
+    sha1: &[String],
+) -> Result<HashMap<String, String>> {
+    if sha1.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let found: HashMap<String, ProjectVersion> = http
+        .post(format!("{API}/version_files"))
+        .json(&serde_json::json!({ "hashes": sha1, "algorithm": "sha1" }))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(urls_of(found))
+}
+
+/// Una versión puede traer varios archivos: solo vale el que tiene ese mismo sha1.
+fn urls_of(found: HashMap<String, ProjectVersion>) -> HashMap<String, String> {
+    found
+        .into_iter()
+        .filter_map(|(sha1, v)| {
+            let file = v.files.into_iter().find(|f| f.hashes.sha1 == sha1)?;
+            Some((sha1, file.url))
+        })
+        .collect()
+}
+
 /// Una versión concreta por su id.
 pub async fn version(http: &reqwest::Client, id: &str) -> Result<ProjectVersion> {
     Ok(http
@@ -399,6 +429,20 @@ mod tests {
     use std::io::{Cursor, Write};
 
     use super::*;
+
+    #[test]
+    fn only_the_identical_file_counts() {
+        let version: ProjectVersion = serde_json::from_str(
+            r#"{"id":"v","name":"n","version_number":"1","game_versions":[],"loaders":[],
+            "date_published":"x","files":[
+            {"url":"https://m/a","filename":"a.jar","primary":true,"size":1,"hashes":{"sha1":"aa"}},
+            {"url":"https://m/b","filename":"b.jar","primary":false,"size":1,"hashes":{"sha1":"bb"}}]}"#,
+        )
+        .unwrap();
+        let found = HashMap::from([("bb".into(), version.clone()), ("cc".into(), version)]);
+        let urls = urls_of(found);
+        assert_eq!(urls, HashMap::from([("bb".into(), "https://m/b".into())]));
+    }
 
     fn make_pack(index: &str, extra: &[(&str, &[u8])]) -> Vec<u8> {
         let mut buf = Cursor::new(Vec::new());
